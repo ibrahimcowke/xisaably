@@ -107,6 +107,7 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
   });
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const autoSyncedUidRef = useRef<string | null>(null);
+  const skipAutoPushRef = useRef(true);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -402,6 +403,7 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     setCloudSyncStatus('syncing');
     setCloudSyncError(null);
     try {
+      skipAutoPushRef.current = true;
       const ts = await syncAndMergeWithCloud(firebaseUser.uid);
       recordSyncSuccess(ts);
       await refreshAuth();
@@ -430,6 +432,7 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     setCloudSyncStatus('syncing');
     setCloudSyncError(null);
     try {
+      skipAutoPushRef.current = true;
       const ts = await pullCloudToLocal(firebaseUser.uid);
       if (ts) {
         recordSyncSuccess(ts);
@@ -454,6 +457,29 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     autoSyncedUidRef.current = firebaseUser.uid;
     void syncCloudNow();
   }, [firebaseUser, isOnline, syncCloudNow]);
+
+  // Auto-push local changes to Firestore (debounced 2s) when signed in & online
+  useEffect(() => {
+    if (!firebaseUser || !isOnline || loading) return;
+    if (skipAutoPushRef.current) {
+      skipAutoPushRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void pushCloudNow();
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [
+    firebaseUser,
+    isOnline,
+    loading,
+    personalTransactions,
+    cashBooks,
+    personalBudgets,
+    personalGoals,
+    personalDebts,
+    pushCloudNow,
+  ]);
 
   return (
     <WorkspaceContext.Provider

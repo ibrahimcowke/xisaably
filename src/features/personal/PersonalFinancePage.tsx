@@ -12,6 +12,7 @@ import {
   Cloud,
   Coffee,
   Coins,
+  Copy,
   CreditCard,
   Download,
   Droplets,
@@ -414,6 +415,14 @@ export function PersonalFinancePage({
   const [txBookId, setTxBookId] = useState(DEFAULT_BOOK_ID);
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  };
 
   // Profile Settings Form
   const [profileName, setProfileName] = useState(user?.name || '');
@@ -743,12 +752,14 @@ export function PersonalFinancePage({
     setBookDesc('');
   };
 
-  const handleSaveTx = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveTransaction = async (keepOpen: boolean) => {
     if (!txModalKind) return;
     const acc = accounts.find((a) => a.id === txAccountId) || accounts[0];
     const toAcc = accounts.find((a) => a.id === txToAccountId);
     if (!acc) return;
+
+    const amountMinor = toMinorUnits(txAmount, currency);
+    if (amountMinor <= 0) return;
 
     const record: PersonalTransaction = {
       id: editingTx?.id || uid('ptx'),
@@ -756,7 +767,7 @@ export function PersonalFinancePage({
       kind: txModalKind,
       title: txTitle.trim() || txCategory,
       category: txCategory,
-      amount: toMinorUnits(txAmount, currency),
+      amount: amountMinor,
       accountId: acc.id,
       accountName: acc.name,
       toAccountId: txModalKind === 'transfer' ? toAcc?.id : undefined,
@@ -768,12 +779,38 @@ export function PersonalFinancePage({
     };
 
     await db.personalTransactions.put(record);
-    setTxModalKind(null);
+    const kindLabel =
+      txModalKind === 'income' ? 'Cash In' : txModalKind === 'expense' ? 'Cash Out' : 'Transfer';
+    showToast(`${editingTx ? 'Updated' : 'Saved'} ${kindLabel} (${formatMoney(amountMinor, currency)})`);
+
     setEditingTx(null);
     setTxTitle('');
     setTxAmount('');
     setTxNotes('');
     setTxRecurring('none');
+    if (!keepOpen) {
+      setTxModalKind(null);
+    }
+    await refresh();
+  };
+
+  const handleSaveTx = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveTransaction(false);
+  };
+
+  const handleDuplicateTx = async () => {
+    if (!editingTx) return;
+    const clone: PersonalTransaction = {
+      ...editingTx,
+      id: uid('ptx'),
+      date: today,
+      createdAt: new Date().toISOString(),
+    };
+    await db.personalTransactions.add(clone);
+    setTxModalKind(null);
+    setEditingTx(null);
+    showToast(`Duplicated "${clone.title}" to today`);
     await refresh();
   };
 
@@ -971,6 +1008,18 @@ export function PersonalFinancePage({
                 onChange={(e) => setTxAmount(e.target.value)}
                 className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
               />
+              <div className="flex flex-wrap gap-1 mt-1.5">
+                {(currency === 'SOS' ? [1000, 5000, 10000, 25000, 50000] : [5, 10, 20, 50, 100]).map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setTxAmount(String(amt))}
+                    className="px-2 py-0.5 rounded-[4px] border border-[var(--border)] bg-[var(--surface-elevated)] text-[11px] font-mono-num text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--primary)]"
+                  >
+                    {amt}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -1068,11 +1117,30 @@ export function PersonalFinancePage({
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setTxModalKind(null)}>
-              Cancel
-            </Button>
-            <Button type="submit">Save Entry</Button>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <div>
+              {editingTx && (
+                <Button type="button" variant="secondary" size="sm" onClick={() => void handleDuplicateTx()}>
+                  <Copy className="w-3.5 h-3.5" />
+                  Duplicate
+                </Button>
+              )}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setTxModalKind(null)}>
+                Cancel
+              </Button>
+              {!editingTx && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void saveTransaction(true)}
+                >
+                  Save & Add Another
+                </Button>
+              )}
+              <Button type="submit">Save Entry</Button>
+            </div>
           </div>
         </form>
       </Dialog>
@@ -1529,6 +1597,16 @@ export function PersonalFinancePage({
           </div>
         </form>
       </Dialog>
+
+      {toastMsg && (
+        <div
+          role="status"
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[6px] border border-[var(--primary)]/30 bg-[var(--surface)] shadow-md text-xs font-semibold text-[var(--text)] flex items-center gap-2 no-print animate-fade-slide"
+        >
+          <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
     </>
   );
 
@@ -1784,9 +1862,37 @@ export function PersonalFinancePage({
 
           <FinancialCard>
           {filteredTransactions.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)] py-8 text-center">
-              No personal transactions in this range.
-            </p>
+            <div className="py-8 text-center space-y-3">
+              <p className="text-sm text-[var(--text-muted)]">
+                No cashbook entries match this filter.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 no-print">
+                {(query ||
+                  walletFilter !== 'all' ||
+                  categoryFilter !== 'all' ||
+                  kindFilter !== 'all' ||
+                  preset !== 'all') && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setQuery('');
+                      setWalletFilter('all');
+                      setCategoryFilter('all');
+                      setKindFilter('all');
+                      setPreset('all');
+                    }}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset Filters
+                  </Button>
+                )}
+                <Button size="sm" onClick={() => openTxModal('income')}>
+                  <Plus className="w-3.5 h-3.5" />
+                  Cash In (+)
+                </Button>
+              </div>
+            </div>
           ) : (
             <div className="divide-y divide-[var(--border)]">
               {filteredTransactions.map((tx) => (

@@ -53,7 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: 'personal@hisaably.com',
           passwordHash: '',
           role: 'personal',
-          activeBusinessId: 'biz_baraka_1',
+          activeBusinessId: 'biz_personal_1',
           createdAt: new Date().toISOString(),
         };
         await db.users.put(personalUser);
