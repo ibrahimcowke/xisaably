@@ -64,6 +64,60 @@ export async function ensureDefaultCashBook(): Promise<void> {
   }
 }
 
+const DEMO_PURGE_KEY = 'hisaably_demo_purged_v1';
+
+async function purgeLegacyDemoDataOnce(): Promise<void> {
+  try {
+    if (localStorage.getItem(DEMO_PURGE_KEY) === '1') return;
+  } catch {
+    return;
+  }
+
+  await db.transaction(
+    'rw',
+    [db.personalTransactions, db.personalBudgets, db.personalGoals, db.personalDebts, db.accounts, db.businesses],
+    async () => {
+      await Promise.all([
+        db.personalTransactions.bulkDelete([
+          'ptx_1',
+          'ptx_2',
+          'ptx_3',
+          'ptx_4',
+          'ptx_5',
+          'ptx_6',
+          'ptx_7',
+          'ptx_8',
+        ]),
+        db.personalBudgets.bulkDelete(['pbd_1', 'pbd_2', 'pbd_3', 'pbd_4', 'pbd_5']),
+        db.personalGoals.bulkDelete(['pgl_1', 'pgl_2']),
+        db.personalDebts.bulkDelete(['pdb_1', 'pdb_2']),
+      ]);
+
+      const demoOpeningBalances: Record<string, number> = {
+        acc_cash: 120000,
+        acc_evc: 65000,
+        acc_bank: 320000,
+      };
+      for (const [accId, demoBal] of Object.entries(demoOpeningBalances)) {
+        const acc = await db.accounts.get(accId);
+        if (acc && acc.openingBalance === demoBal) {
+          await db.accounts.update(accId, { openingBalance: 0 });
+        }
+      }
+
+      const allBiz = await db.businesses.toArray();
+      await Promise.all(allBiz.map((b) => db.businesses.update(b.id, { currency: 'USD' })));
+    }
+  );
+
+  try {
+    localStorage.setItem(DEMO_PURGE_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export async function ensurePersonalSeeded(): Promise<void> {
   await ensureDefaultCashBook();
+  await purgeLegacyDemoDataOnce();
 }

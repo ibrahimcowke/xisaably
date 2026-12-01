@@ -1453,20 +1453,37 @@ export function PersonalFinancePage({
               size="sm"
               variant="danger"
               onClick={async () => {
-                if (!window.confirm('Clear all personal transactions, budgets, goals, and IOUs?')) return;
+                if (!window.confirm('Clear all transactions, budgets, goals, IOUs, and reset balances to zero?')) return;
                 await db.transaction(
                   'rw',
-                  [db.personalTransactions, db.personalBudgets, db.personalGoals, db.personalDebts],
+                  [
+                    db.personalTransactions,
+                    db.personalBudgets,
+                    db.personalGoals,
+                    db.personalDebts,
+                    db.cashBooks,
+                    db.accounts,
+                    db.businesses,
+                  ],
                   async () => {
                     await Promise.all([
                       db.personalTransactions.clear(),
                       db.personalBudgets.clear(),
                       db.personalGoals.clear(),
                       db.personalDebts.clear(),
+                      db.cashBooks.clear(),
                     ]);
+                    await ensureDefaultCashBook();
+                    const allAccs = await db.accounts.toArray();
+                    await Promise.all(
+                      allAccs.map((a) => db.accounts.update(a.id, { openingBalance: 0 }))
+                    );
+                    if (activeBusiness) {
+                      await db.businesses.update(activeBusiness.id, { currency: 'USD' });
+                    }
                   }
                 );
-                setBackupMsg('All data cleared.');
+                setBackupMsg('All data and balances cleared.');
                 await refresh();
               }}
             >
