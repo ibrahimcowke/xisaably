@@ -40,8 +40,8 @@ export function MetricCard({
 }) {
   const toneRing =
     tone === 'primary'
-      ? 'border-[var(--primary)]/25 bg-[var(--primary-soft)]/40'
-      : 'border-[var(--border)] bg-[var(--surface)]';
+      ? 'border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
+      : 'border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]';
 
   const valueColor =
     tone === 'success'
@@ -60,20 +60,24 @@ export function MetricCard({
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`w-full text-start rounded-2xl border p-4 transition-all ${toneRing} ${
-        onClick ? 'hover:border-[var(--border-strong)] hover:shadow-sm active:scale-[0.99] cursor-pointer' : ''
+      className={`group w-full text-start rounded-[6px] border p-3.5 transition-colors ${toneRing} ${
+        onClick ? 'hover:border-[var(--border-strong)] cursor-pointer' : ''
       }`}
     >
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
           {label}
         </span>
-        {icon && <span className="text-[var(--text-muted)]">{icon}</span>}
+        {icon && (
+          <span className="w-6 h-6 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)]">
+            {icon}
+          </span>
+        )}
       </div>
-      <div className={`text-xl sm:text-2xl font-bold tabular-nums tracking-tight ${valueColor}`}>
+      <div className={`text-lg sm:text-xl font-bold tabular-nums tracking-tight ${valueColor}`}>
         {value}
       </div>
-      {subvalue && <div className="text-xs text-[var(--text-muted)] mt-1">{subvalue}</div>}
+      {subvalue && <div className="text-xs text-[var(--text-muted)] mt-1 leading-snug">{subvalue}</div>}
     </Tag>
   );
 }
@@ -93,7 +97,7 @@ export function FinancialCard({
 }) {
   return (
     <section
-      className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 ${className}`}
+      className={`rounded-[6px] border border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 ${className}`}
     >
       {(title || action) && (
         <div className="flex items-start justify-between gap-3 mb-4">
@@ -158,8 +162,8 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-4 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-elevated)]">
-      <div className="w-12 h-12 rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center mb-3">
+    <div className="flex flex-col items-center justify-center text-center py-10 px-4 rounded-[6px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-elevated)]">
+      <div className="w-10 h-10 rounded-[6px] bg-[var(--surface)] border border-[var(--border)] text-[var(--primary)] flex items-center justify-center mb-3">
         {icon}
       </div>
       <h3 className="text-base font-semibold text-[var(--text)]">{title}</h3>
@@ -220,7 +224,7 @@ export function SearchBar({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full h-10 ps-10 pe-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)]"
+        className="w-full h-9 ps-9 pe-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
       />
     </div>
   );
@@ -252,27 +256,27 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/40 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div className="fixed inset-0 no-print" onClick={onClose} />
       <div
-        className={`relative w-full ${maxWidth} max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl animate-sheet-up`}
+        className={`relative w-full ${maxWidth} max-h-[92vh] overflow-y-auto rounded-t-[6px] sm:rounded-[6px] border border-[var(--border)] bg-[var(--surface)] shadow-md`}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-[var(--border)] bg-[var(--surface)] no-print">
-          <h3 className="text-base font-semibold text-[var(--text)]">{title}</h3>
+        <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--surface)] no-print">
+          <h3 className="text-sm font-semibold text-[var(--text)]">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--border)]/50"
+            className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-4 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5">{children}</div>
       </div>
     </div>
   );
@@ -289,7 +293,7 @@ export function Button({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const base =
-    'inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-all focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/40 disabled:opacity-50 disabled:pointer-events-none cursor-pointer';
+    'inline-flex items-center justify-center gap-1.5 font-medium rounded-[6px] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/30 disabled:opacity-50 disabled:pointer-events-none cursor-pointer';
   const variants = {
     primary: 'bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-xs',
     secondary:

@@ -3,9 +3,14 @@ import type {
   Account,
   AuditLogEntry,
   Business,
+  CashBook,
   CheckRecord,
   Customer,
   JournalEntry,
+  PersonalBudget,
+  PersonalDebt,
+  PersonalGoal,
+  PersonalTransaction,
   Product,
   StockMovement,
   SyncQueueItem,
@@ -27,6 +32,11 @@ export class HisaablyDatabase extends Dexie {
   auditLogs!: Table<AuditLogEntry, string>;
   syncQueue!: Table<SyncQueueItem, string>;
   checks!: Table<CheckRecord, string>;
+  personalTransactions!: Table<PersonalTransaction, string>;
+  personalBudgets!: Table<PersonalBudget, string>;
+  personalGoals!: Table<PersonalGoal, string>;
+  personalDebts!: Table<PersonalDebt, string>;
+  cashBooks!: Table<CashBook, string>;
 
   constructor() {
     super('HisaablyDB');
@@ -48,6 +58,18 @@ export class HisaablyDatabase extends Dexie {
 
     this.version(2).stores({
       checks: 'id, businessId, [businessId+status], [businessId+dueDate], checkNumber',
+    });
+
+    this.version(3).stores({
+      personalTransactions: 'id, kind, category, accountId, date',
+      personalBudgets: 'id, category, month',
+      personalGoals: 'id, name',
+      personalDebts: 'id, direction, status',
+    });
+
+    this.version(4).stores({
+      cashBooks: 'id, name, createdAt',
+      personalTransactions: 'id, bookId, kind, category, accountId, date',
     });
   }
 }

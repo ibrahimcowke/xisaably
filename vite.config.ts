@@ -4,4 +4,26 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-firebase',
+              test: /node_modules[\\/](firebase|@firebase)/,
+            },
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](react|react-dom|react-router|react-router-dom)/,
+            },
+            {
+              name: 'vendor-data',
+              test: /node_modules[\\/](dexie|lucide-react)/,
+            },
+          ],
+        },
+      },
+    },
+  },
 })

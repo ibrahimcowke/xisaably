@@ -1,35 +1,35 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { toMinorUnits } from '../../lib/formatting/money';
+import type { User as FirebaseUser } from 'firebase/auth';
 import { db } from '../../services/database/db';
-import { uid } from '../../services/database/engine';
 import { ensureSeeded } from '../../services/database/seed';
-import type { Business, CurrencyCode, User, UserRole } from '../../types/domain';
+import { ensurePersonalSeeded } from '../../services/database/seedPersonal';
+import {
+  isFirebaseConfigured,
+  signInWithGooglePopup,
+  signOutFromFirebase,
+  subscribeFirebaseAuth,
+} from '../../services/firebase/firebase';
+import type { Business, CurrencyCode, User } from '../../types/domain';
 
 interface AuthContextValue {
   user: User | null;
-  businesses: Business[];
+  firebaseUser: FirebaseUser | null;
+  isFirebaseReady: boolean;
+  authError: string | null;
   activeBusiness: Business | null;
   loading: boolean;
-  switchRole: (role: UserRole) => Promise<void>;
-  switchBusiness: (businessId: string) => Promise<void>;
-  createBusiness: (input: {
-    name: string;
-    businessType: string;
-    phone: string;
-    address: string;
-    currency: CurrencyCode;
-    openingCash?: number;
-  }) => Promise<Business>;
-  updateBusiness: (patch: Partial<Business>) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  signOutGoogle: () => Promise<void>;
+  updatePreferences: (patch: Partial<Business>) => Promise<void>;
   refreshAuth: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const ACTIVE_UID_KEY = 'hisaably_active_uid';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [activeBusiness, setActiveBusiness] = useState<Business | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -37,29 +37,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       await ensureSeeded();
-      const preferredUid = localStorage.getItem(ACTIVE_UID_KEY) || 'usr_owner_1';
-      let foundUser = await db.users.get(preferredUid);
-      if (!foundUser) {
-        foundUser = await db.users.toCollection().first();
-      }
-      if (!foundUser) return;
+      await ensurePersonalSeeded();
 
-      setUser(foundUser);
-      let userBusinesses: Business[] = [];
-      if (foundUser.role === 'owner') {
-        userBusinesses = await db.businesses.where('ownerId').equals(foundUser.id).toArray();
-      } else if (foundUser.activeBusinessId) {
-        const b = await db.businesses.get(foundUser.activeBusinessId);
-        if (b) userBusinesses = [b];
-      }
-      if (userBusinesses.length === 0) {
-        userBusinesses = await db.businesses.toArray();
+      let personalUser = await db.users.get('usr_personal_1');
+      if (!personalUser) {
+        personalUser = {
+          id: 'usr_personal_1',
+          name: 'Personal Cashbook',
+          email: 'personal@hisaably.com',
+          passwordHash: '',
+          role: 'personal',
+          activeBusinessId: 'biz_baraka_1',
+          createdAt: new Date().toISOString(),
+        };
+        await db.users.put(personalUser);
       }
 
-      setBusinesses(userBusinesses);
-      const currentBiz =
-        userBusinesses.find((b) => b.id === foundUser.activeBusinessId) || userBusinesses[0] || null;
-      setActiveBusiness(currentBiz);
+      setUser(personalUser);
+      const biz =
+        (personalUser.activeBusinessId
+          ? await db.businesses.get(personalUser.activeBusinessId)
+          : undefined) || (await db.businesses.toCollection().first());
+
+      if (biz) {
+        setActiveBusiness(biz);
+      } else {
+        const fallback: Business = {
+          id: 'biz_personal_1',
+          ownerId: personalUser.id,
+          name: 'Hisaably Personal',
+          businessType: 'Personal',
+          phone: '',
+          address: '',
+          currency: 'USD' as CurrencyCode,
+          valuationMethod: 'weighted_average',
+          createdAt: new Date().toISOString(),
+        };
+        await db.businesses.put(fallback);
+        setActiveBusiness(fallback);
+      }
     } finally {
       setLoading(false);
     }
@@ -69,79 +85,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void loadSession();
   }, [loadSession]);
 
-  const switchRole = async (role: UserRole) => {
-    if (role === 'staff') {
-      const existingStaff = await db.users.where('role').equals('staff').first();
-      if (!existingStaff) {
-        const staffUser: User = {
-          id: 'usr_staff_1',
-          name: 'Halima Cashier',
-          email: 'cashier@hisaably.com',
-          passwordHash: '',
-          role: 'staff',
-          activeBusinessId: activeBusiness?.id || 'biz_baraka_1',
-          createdAt: new Date().toISOString(),
-        };
-        await db.users.put(staffUser);
+  useEffect(() => {
+    const unsub = subscribeFirebaseAuth(async (fbUser) => {
+      setFirebaseUser(fbUser);
+      if (fbUser) {
+        await db.users.update('usr_personal_1', {
+          name: fbUser.displayName || 'Personal Cashbook',
+          email: fbUser.email || 'personal@hisaably.com',
+        });
+        const updated = await db.users.get('usr_personal_1');
+        if (updated) setUser(updated);
       }
-      localStorage.setItem(ACTIVE_UID_KEY, 'usr_staff_1');
-      await loadSession();
-      return;
-    }
-    const target = await db.users.where('role').equals(role).first();
-    if (target) {
-      localStorage.setItem(ACTIVE_UID_KEY, target.id);
-      await loadSession();
-    }
-  };
-
-  const switchBusiness = async (businessId: string) => {
-    if (!user) return;
-    await db.users.update(user.id, { activeBusinessId: businessId });
-    await loadSession();
-  };
-
-  const createBusiness = async (input: {
-    name: string;
-    businessType: string;
-    phone: string;
-    address: string;
-    currency: CurrencyCode;
-    openingCash?: number;
-  }): Promise<Business> => {
-    if (!user) throw new Error('Workspace not ready');
-    const bizId = uid('biz');
-    const biz: Business = {
-      id: bizId,
-      ownerId: user.id,
-      name: input.name.trim(),
-      businessType: input.businessType.trim(),
-      phone: input.phone.trim(),
-      address: input.address.trim(),
-      currency: input.currency,
-      valuationMethod: 'weighted_average',
-      createdAt: new Date().toISOString(),
-    };
-
-    await db.transaction('rw', [db.businesses, db.accounts, db.users], async () => {
-      await db.businesses.add(biz);
-      await db.accounts.add({
-        id: uid('acc'),
-        businessId: bizId,
-        name: 'Main Cash Register',
-        type: 'cash',
-        openingBalance: toMinorUnits(input.openingCash || 0, input.currency),
-        isDefault: true,
-        createdAt: new Date().toISOString(),
-      });
-      await db.users.update(user.id, { activeBusinessId: bizId });
     });
+    return unsub;
+  }, []);
 
-    await loadSession();
-    return biz;
+  const signInWithGoogle = async () => {
+    setAuthError(null);
+    try {
+      await signInWithGooglePopup();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
+      setAuthError(msg);
+      throw err;
+    }
   };
 
-  const updateBusiness = async (patch: Partial<Business>) => {
+  const signOutGoogle = async () => {
+    setAuthError(null);
+    await signOutFromFirebase();
+  };
+
+  const updatePreferences = async (patch: Partial<Business>) => {
     if (!activeBusiness) return;
     await db.businesses.update(activeBusiness.id, patch);
     await loadSession();
@@ -151,13 +126,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
-        businesses,
+        firebaseUser,
+        isFirebaseReady: isFirebaseConfigured,
+        authError,
         activeBusiness,
         loading,
-        switchRole,
-        switchBusiness,
-        createBusiness,
-        updateBusiness,
+        signInWithGoogle,
+        signOutGoogle,
+        updatePreferences,
         refreshAuth: loadSession,
       }}
     >

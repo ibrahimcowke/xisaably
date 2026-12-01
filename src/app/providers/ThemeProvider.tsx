@@ -8,31 +8,26 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
-const STORAGE_KEY = 'hisaably_theme';
+const STORAGE_KEY = 'hisaably_theme_v2';
+
+const VALID_MODES: ThemeMode[] = ['cream', 'light', 'dark', 'ocean'];
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
-    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light';
+    return saved && VALID_MODES.includes(saved) ? saved : 'cream';
   });
 
-  const [systemDark, setSystemDark] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : false
-  );
+  const resolved: 'light' | 'dark' = mode === 'dark' ? 'dark' : 'light';
 
   useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
-
-  const resolved: 'light' | 'dark' = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', resolved === 'dark');
+    const root = document.documentElement;
+    root.classList.remove('dark', 'theme-light', 'theme-ocean');
+    if (mode === 'dark') root.classList.add('dark');
+    else if (mode === 'light') root.classList.add('theme-light');
+    else if (mode === 'ocean') root.classList.add('theme-ocean');
     localStorage.setItem(STORAGE_KEY, mode);
-  }, [mode, resolved]);
+  }, [mode]);
 
   const setMode = (m: ThemeMode) => setModeState(m);
 

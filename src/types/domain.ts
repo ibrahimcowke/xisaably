@@ -2,9 +2,9 @@ export type CurrencyCode = 'USD' | 'SOS' | 'EUR' | 'GBP' | 'AED' | 'SAR';
 
 export type LanguageCode = 'en' | 'so' | 'ar';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = 'cream' | 'light' | 'dark' | 'ocean';
 
-export type UserRole = 'owner' | 'staff' | 'customer';
+export type UserRole = 'owner' | 'staff' | 'customer' | 'personal';
 
 export type SyncStatus = 'synced' | 'syncing' | 'pending' | 'failed';
 
@@ -311,5 +311,62 @@ export interface CheckRecord {
   status: CheckStatus;
   linkedTransactionId?: string;
   notes?: string;
+  createdAt: string;
+}
+
+export type PersonalTxKind = 'income' | 'expense' | 'transfer';
+
+export interface CashBook {
+  id: string;
+  name: string;
+  description?: string;
+  color?: string;
+  isDefault?: boolean;
+  createdAt: string;
+}
+
+export interface PersonalTransaction {
+  id: string;
+  bookId?: string;
+  kind: PersonalTxKind;
+  title: string;
+  category: string;
+  amount: number; // integer minor units
+  accountId: string;
+  accountName: string;
+  toAccountId?: string;
+  toAccountName?: string;
+  date: string; // YYYY-MM-DD
+  recurring: 'none' | 'weekly' | 'monthly';
+  notes?: string;
+  createdAt: string;
+}
+
+export interface PersonalBudget {
+  id: string;
+  category: string;
+  monthlyLimit: number; // integer minor units
+  month: string; // YYYY-MM
+}
+
+export interface PersonalGoal {
+  id: string;
+  name: string;
+  targetAmount: number; // integer minor units
+  savedAmount: number; // integer minor units
+  deadline?: string; // YYYY-MM-DD
+  createdAt: string;
+}
+
+export interface PersonalDebt {
+  id: string;
+  direction: 'lent' | 'borrowed';
+  personName: string;
+  phone?: string;
+  amount: number; // integer minor units
+  paidAmount: number; // integer minor units
+  dueDate?: string;
+  notes?: string;
+  status: 'open' | 'settled';
   createdAt: string;
 }

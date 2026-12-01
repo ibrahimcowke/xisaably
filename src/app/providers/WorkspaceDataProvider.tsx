@@ -4,13 +4,20 @@ import { getReceivablesAging } from '../../lib/accounting/receivables';
 import { formatMoney } from '../../lib/formatting/money';
 import { processSyncQueue } from '../../services/database/backup';
 import { db } from '../../services/database/db';
+import { uid } from '../../services/database/engine';
+import { DEFAULT_BOOK_ID, ensurePersonalSeeded } from '../../services/database/seedPersonal';
 import type {
   Account,
   AuditLogEntry,
+  CashBook,
   CheckRecord,
   Customer,
   JournalEntry,
   NotificationItem,
+  PersonalBudget,
+  PersonalDebt,
+  PersonalGoal,
+  PersonalTransaction,
   Product,
   StockMovement,
   SyncQueueItem,
@@ -30,6 +37,17 @@ interface WorkspaceContextValue {
   auditLogs: AuditLogEntry[];
   syncQueue: SyncQueueItem[];
   checks: CheckRecord[];
+  personalTransactions: PersonalTransaction[];
+  personalBudgets: PersonalBudget[];
+  personalGoals: PersonalGoal[];
+  personalDebts: PersonalDebt[];
+  cashBooks: CashBook[];
+  activeBookId: string;
+  activeBook: CashBook | null;
+  setActiveBookId: (id: string) => void;
+  createBook: (name: string, description?: string, color?: string) => Promise<CashBook>;
+  renameBook: (id: string, name: string, description?: string) => Promise<void>;
+  deleteBook: (id: string) => Promise<void>;
   notifications: NotificationItem[];
   isOnline: boolean;
   pendingSyncCount: number;
@@ -54,6 +72,18 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [syncQueue, setSyncQueue] = useState<SyncQueueItem[]>([]);
   const [checks, setChecks] = useState<CheckRecord[]>([]);
+  const [personalTransactions, setPersonalTransactions] = useState<PersonalTransaction[]>([]);
+  const [personalBudgets, setPersonalBudgets] = useState<PersonalBudget[]>([]);
+  const [personalGoals, setPersonalGoals] = useState<PersonalGoal[]>([]);
+  const [personalDebts, setPersonalDebts] = useState<PersonalDebt[]>([]);
+  const [cashBooks, setCashBooks] = useState<CashBook[]>([]);
+  const [activeBookId, setActiveBookIdState] = useState<string>(() => {
+    try {
+      return localStorage.getItem('hisaably_active_book_id') || DEFAULT_BOOK_ID;
+    } catch {
+      return DEFAULT_BOOK_ID;
+    }
+  });
   const [loading, setLoading] = useState(true);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -77,7 +107,24 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
 
     setLoading(true);
     try {
-      const [accs, prods, moves, custs, vens, txs, jes, audits, queue, chks] = await Promise.all([
+      await ensurePersonalSeeded();
+      const [
+        accs,
+        prods,
+        moves,
+        custs,
+        vens,
+        txs,
+        jes,
+        audits,
+        queue,
+        chks,
+        pTxs,
+        pBuds,
+        pGoals,
+        pDebts,
+        books,
+      ] = await Promise.all([
         db.accounts.where('businessId').equals(businessId).toArray(),
         db.products.where('businessId').equals(businessId).toArray(),
         db.stockMovements.where('businessId').equals(businessId).toArray(),
@@ -88,11 +135,18 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
         db.auditLogs.where('businessId').equals(businessId).toArray(),
         db.syncQueue.where('businessId').equals(businessId).toArray(),
         db.checks.where('businessId').equals(businessId).toArray(),
+        db.personalTransactions.toArray(),
+        db.personalBudgets.toArray(),
+        db.personalGoals.toArray(),
+        db.personalDebts.toArray(),
+        db.cashBooks.toArray(),
       ]);
 
       txs.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
       audits.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       chks.sort((a, b) => b.dueDate.localeCompare(a.dueDate));
+      pTxs.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+      books.sort((a, b) => (a.isDefault ? -1 : b.isDefault ? 1 : a.createdAt.localeCompare(b.createdAt)));
 
       setAccounts(accs);
       setProducts(prods);
@@ -104,6 +158,15 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
       setAuditLogs(audits);
       setSyncQueue(queue);
       setChecks(chks);
+      setPersonalTransactions(pTxs);
+      setPersonalBudgets(pBuds);
+      setPersonalGoals(pGoals);
+      setPersonalDebts(pDebts);
+      setCashBooks(books);
+      setActiveBookIdState((prev) => {
+        if (prev === 'all' || books.some((b) => b.id === prev)) return prev;
+        return books[0]?.id ?? DEFAULT_BOOK_ID;
+      });
     } finally {
       setLoading(false);
     }
@@ -234,6 +297,73 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     return items;
   }, [activeBusiness, products, stockMovements, customers, transactions, pendingSyncCount]);
 
+  const setActiveBookId = useCallback((id: string) => {
+    setActiveBookIdState(id);
+    try {
+      localStorage.setItem('hisaably_active_book_id', id);
+    } catch {
+      // ignore storage quota errors
+    }
+  }, []);
+
+  const createBook = useCallback(
+    async (name: string, description?: string, color?: string): Promise<CashBook> => {
+      const book: CashBook = {
+        id: uid('book'),
+        name: name.trim() || 'New Book',
+        description: description?.trim() || undefined,
+        color: color || '#0E5A43',
+        createdAt: new Date().toISOString(),
+      };
+      await db.cashBooks.add(book);
+      setActiveBookId(book.id);
+      await refresh();
+      return book;
+    },
+    [refresh, setActiveBookId]
+  );
+
+  const renameBook = useCallback(
+    async (id: string, name: string, description?: string): Promise<void> => {
+      await db.cashBooks.update(id, {
+        name: name.trim(),
+        description: description?.trim() || undefined,
+      });
+      await refresh();
+    },
+    [refresh]
+  );
+
+  const deleteBook = useCallback(
+    async (id: string): Promise<void> => {
+      const all = await db.cashBooks.toArray();
+      if (all.length <= 1) return;
+      const target = all.find((b) => b.id === id);
+      if (!target) return;
+
+      const txs = await db.personalTransactions.toArray();
+      const idsToDelete = txs
+        .filter((t) => (t.bookId ?? DEFAULT_BOOK_ID) === id)
+        .map((t) => t.id);
+      if (idsToDelete.length > 0) {
+        await db.personalTransactions.bulkDelete(idsToDelete);
+      }
+      await db.cashBooks.delete(id);
+
+      const remaining = all.filter((b) => b.id !== id);
+      if (activeBookId === id && remaining[0]) {
+        setActiveBookId(remaining[0].id);
+      }
+      await refresh();
+    },
+    [activeBookId, refresh, setActiveBookId]
+  );
+
+  const activeBook = useMemo(
+    () => (activeBookId === 'all' ? null : cashBooks.find((b) => b.id === activeBookId) ?? cashBooks[0] ?? null),
+    [activeBookId, cashBooks]
+  );
+
   return (
     <WorkspaceContext.Provider
       value={{
@@ -247,6 +377,17 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
         auditLogs,
         syncQueue,
         checks,
+        personalTransactions,
+        personalBudgets,
+        personalGoals,
+        personalDebts,
+        cashBooks,
+        activeBookId,
+        activeBook,
+        setActiveBookId,
+        createBook,
+        renameBook,
+        deleteBook,
         notifications,
         isOnline,
         pendingSyncCount,

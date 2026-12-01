@@ -207,6 +207,7 @@ export async function recordCustomerPayment(input: {
   amount: number;
   accountId: string;
   accountName: string;
+  linkedTransactionId?: string;
   notes?: string;
   user: { id: string; name: string };
 }): Promise<Transaction> {
@@ -228,6 +229,7 @@ export async function recordCustomerPayment(input: {
     remainingAmount: 0,
     cogsTotal: 0,
     status: 'paid',
+    linkedTransactionId: input.linkedTransactionId,
     notes: input.notes,
     createdBy: input.user.id,
     createdAt: new Date().toISOString(),
@@ -357,6 +359,7 @@ export async function recordVendorPayment(input: {
   amount: number;
   accountId: string;
   accountName: string;
+  linkedTransactionId?: string;
   notes?: string;
   user: { id: string; name: string };
 }): Promise<Transaction> {
@@ -378,6 +381,7 @@ export async function recordVendorPayment(input: {
     remainingAmount: 0,
     cogsTotal: 0,
     status: 'paid',
+    linkedTransactionId: input.linkedTransactionId,
     notes: input.notes,
     createdBy: input.user.id,
     createdAt: new Date().toISOString(),

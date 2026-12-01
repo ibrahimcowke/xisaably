@@ -1,0 +1,2638 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowLeftRight,
+  Award,
+  Baby,
+  BookOpen,
+  Briefcase,
+  Building2,
+  Car,
+  Check,
+  ChevronDown,
+  Coffee,
+  Coins,
+  CreditCard,
+  Download,
+  Droplets,
+  Dumbbell,
+  FileSpreadsheet,
+  Film,
+  Gift,
+  GraduationCap,
+  HandHeart,
+  HeartPulse,
+  Home,
+  Landmark,
+  Laptop,
+  PartyPopper,
+  Pencil,
+  Phone,
+  PiggyBank,
+  Pill,
+  Plane,
+  Plus,
+  Printer,
+  Receipt,
+  Repeat,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Shirt,
+  ShoppingBag,
+  ShoppingCart,
+  Smartphone,
+  Sparkles,
+  Target,
+  Trash2,
+  TrendingUp,
+  Upload,
+  Users,
+  Utensils,
+  Wallet,
+  Wifi,
+  Wrench,
+  Zap,
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../app/providers/AuthProvider';
+import { useI18n } from '../../app/providers/I18nProvider';
+import { useTheme } from '../../app/providers/ThemeProvider';
+import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
+import { DonutChart } from '../../components/charts/DonutChart';
+import { TrendChart } from '../../components/charts/TrendChart';
+import {
+  Button,
+  Dialog,
+  FinancialCard,
+  MetricCard,
+  PageHeader,
+  SearchBar,
+} from '../../components/ui/Primitives';
+import { formatDisplayDate, getPresetDateRange, toISODate, type DateRangePreset } from '../../lib/formatting/date';
+import { formatMoney, fromMinorUnits, toMinorUnits } from '../../lib/formatting/money';
+import { db } from '../../services/database/db';
+import { uid } from '../../services/database/engine';
+import {
+  DEFAULT_BOOK_ID,
+  ensureDefaultCashBook,
+  PERSONAL_EXPENSE_CATEGORIES,
+  PERSONAL_INCOME_CATEGORIES,
+} from '../../services/database/seedPersonal';
+import { exportToCSV, exportToExcel, downloadFile } from '../../services/exports/exportService';
+import type {
+  Account,
+  AccountType,
+  CashBook,
+  CurrencyCode,
+  LanguageCode,
+  PersonalBudget,
+  PersonalDebt,
+  PersonalGoal,
+  PersonalTransaction,
+  PersonalTxKind,
+  ThemeMode,
+} from '../../types/domain';
+
+const SPEND_COLORS = ['#0E5A43', '#10B981', '#0EA5E9', '#F59E0B', '#EF4444', '#8B5CF6'];
+
+function CategoryIcon({ category, className = 'w-4 h-4' }: { category: string; className?: string }) {
+  switch (category) {
+    case 'Salary':
+      return <Briefcase className={className} />;
+    case 'Freelance':
+      return <Laptop className={className} />;
+    case 'Business Draw':
+      return <Building2 className={className} />;
+    case 'Bonus & Commission':
+      return <Award className={className} />;
+    case 'Rental':
+    case 'Housing & Rent':
+      return <Home className={className} />;
+    case 'Investment':
+      return <TrendingUp className={className} />;
+    case 'Dividends':
+      return <Landmark className={className} />;
+    case 'Side Hustle':
+      return <Sparkles className={className} />;
+    case 'Refunds':
+      return <RotateCcw className={className} />;
+    case 'Gift':
+      return <Gift className={className} />;
+    case 'Allowance':
+      return <Wallet className={className} />;
+    case 'Scholarship / Grant':
+      return <GraduationCap className={className} />;
+    case 'Other Income':
+      return <Coins className={className} />;
+    case 'Food & Dining':
+      return <Utensils className={className} />;
+    case 'Coffee & Tea':
+      return <Coffee className={className} />;
+    case 'Groceries':
+      return <ShoppingCart className={className} />;
+    case 'Utilities':
+      return <Zap className={className} />;
+    case 'Water & Gas':
+      return <Droplets className={className} />;
+    case 'Internet & Phone':
+      return <Wifi className={className} />;
+    case 'Mobile Top-Up':
+      return <Phone className={className} />;
+    case 'Transport & Fuel':
+      return <Car className={className} />;
+    case 'Flights & Travel':
+      return <Plane className={className} />;
+    case 'Healthcare':
+      return <HeartPulse className={className} />;
+    case 'Pharmacy':
+      return <Pill className={className} />;
+    case 'Insurance':
+      return <ShieldCheck className={className} />;
+    case 'Education':
+      return <GraduationCap className={className} />;
+    case 'Books & Courses':
+      return <BookOpen className={className} />;
+    case 'Family & Support':
+      return <Users className={className} />;
+    case 'Kids & Baby':
+      return <Baby className={className} />;
+    case 'Gifts & Occasions':
+      return <PartyPopper className={className} />;
+    case 'Shopping':
+      return <ShoppingBag className={className} />;
+    case 'Clothing':
+      return <Shirt className={className} />;
+    case 'Electronics':
+      return <Smartphone className={className} />;
+    case 'Subscriptions':
+      return <Repeat className={className} />;
+    case 'Entertainment':
+      return <Film className={className} />;
+    case 'Fitness & Gym':
+      return <Dumbbell className={className} />;
+    case 'Charity / Zakat':
+      return <HandHeart className={className} />;
+    case 'Taxes & Fees':
+      return <Landmark className={className} />;
+    case 'Bank Fees':
+      return <CreditCard className={className} />;
+    case 'Maintenance & Repair':
+      return <Wrench className={className} />;
+    case 'Transfer':
+      return <ArrowLeftRight className={className} />;
+    default:
+      return <Receipt className={className} />;
+  }
+}
+
+const CATEGORY_SYNONYMS: Record<string, string[]> = {
+  Salary: ['payroll', 'paycheck', 'wage', 'mushaar', 'monthly pay', 'ratib'],
+  Freelance: ['consulting', 'contract', 'client', 'design', 'dev', 'project'],
+  'Business Draw': ['profit', 'owner', 'draw', 'shop'],
+  Rental: ['tenant', 'lease', 'apartment', 'house'],
+  'Food & Dining': ['lunch', 'dinner', 'breakfast', 'restaurant', 'pizza', 'burger', 'meal', 'cunto'],
+  'Coffee & Tea': ['cafe', 'espresso', 'latte', 'shaah', 'qaxwo'],
+  Groceries: ['supermarket', 'market', 'vegetables', 'fruit', 'milk', 'bread', 'suuq'],
+  'Housing & Rent': ['rent', 'kiro', 'mortgage', 'home', 'apartment'],
+  Utilities: ['electricity', 'power', 'solar', 'bill', 'koronto'],
+  'Water & Gas': ['water', 'gas', 'biyo', 'cooking gas'],
+  'Internet & Phone': ['wifi', 'fiber', 'data', 'sim', 'hormuud', 'somtel'],
+  'Mobile Top-Up': ['airtime', 'recharge', 'evc', 'topup', 'credit'],
+  'Transport & Fuel': ['uber', 'taxi', 'bajaj', 'bus', 'fuel', 'petrol', 'diesel', 'baabuur'],
+  'Flights & Travel': ['flight', 'ticket', 'hotel', 'airport', 'trip', 'travel'],
+  Healthcare: ['doctor', 'hospital', 'clinic', 'dental', 'isbitaal'],
+  Pharmacy: ['medicine', 'drug', 'vitamin', 'dawo'],
+  Education: ['school', 'tuition', 'university', 'college', 'jaamacad', 'iskool'],
+  'Family & Support': ['parents', 'mother', 'father', 'biil', 'support', 'family', 'hooyo'],
+  Subscriptions: ['netflix', 'spotify', 'youtube', 'icloud', 'chatgpt', 'saas'],
+  'Charity / Zakat': ['zakat', 'sadaqah', 'donation', 'mosque', 'masjid', 'charity'],
+  'Taxes & Fees': ['tax', 'gov', 'fee', 'license', 'canshuur'],
+  'Bank Fees': ['atm', 'transfer fee', 'commission', 'bank'],
+  'Maintenance & Repair': ['repair', 'fix', 'plumber', 'electrician', 'car wash'],
+};
+
+function matchesSmartCategory(category: string, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  if (category.toLowerCase().includes(q)) return true;
+  const syns = CATEGORY_SYNONYMS[category] || [];
+  return syns.some((s) => s.includes(q) || q.includes(s));
+}
+
+function suggestCategoryFromTitle(title: string, options: string[]): string | null {
+  const q = title.trim().toLowerCase();
+  if (q.length < 3) return null;
+  for (const cat of options) {
+    if (cat.toLowerCase().includes(q)) return cat;
+    const syns = CATEGORY_SYNONYMS[cat] || [];
+    if (syns.some((s) => q.includes(s))) return cat;
+  }
+  return null;
+}
+
+function SearchableCategorySelect({
+  value,
+  options,
+  onChange,
+}: {
+  value: string;
+  options: string[];
+  onChange: (cat: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const filtered = useMemo(() => {
+    return options.filter((o) => matchesSmartCategory(o, search));
+  }, [options, search]);
+
+  const trimmed = search.trim();
+  const canAddCustom =
+    trimmed.length >= 2 && !options.some((o) => o.toLowerCase() === trimmed.toLowerCase());
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm flex items-center justify-between gap-2 hover:border-[var(--border-strong)]"
+      >
+        <span className="flex items-center gap-2.5 truncate">
+          <span className="w-6 h-6 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+            <CategoryIcon category={value} className="w-3.5 h-3.5" />
+          </span>
+          <span className="font-medium truncate">{value}</span>
+        </span>
+        <ChevronDown className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+      </button>
+
+      {open && (
+        <>
+          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
+          <div className="absolute z-30 mt-1.5 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl p-2 space-y-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute start-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                autoFocus
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setOpen(false);
+                  if (e.key === 'Enter' && filtered.length > 0) {
+                    e.preventDefault();
+                    onChange(filtered[0]);
+                    setOpen(false);
+                    setSearch('');
+                  }
+                }}
+                placeholder="Smart search (e.g. uber, lunch, zakat, kiro)..."
+                className="w-full h-9 ps-8 pe-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs"
+              />
+            </div>
+
+            <div className="max-h-56 overflow-y-auto divide-y divide-[var(--border)]/40">
+              {filtered.map((cat) => {
+                const selected = cat === value;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      onChange(cat);
+                      setOpen(false);
+                      setSearch('');
+                    }}
+                    className={`w-full text-start px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-xs transition-colors ${
+                      selected
+                        ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold'
+                        : 'hover:bg-[var(--surface-elevated)] text-[var(--text)]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <CategoryIcon category={cat} className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{cat}</span>
+                    </span>
+                    {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+
+              {canAddCustom && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(trimmed);
+                    setOpen(false);
+                    setSearch('');
+                  }}
+                  className="w-full text-start px-2.5 py-2 rounded-xl flex items-center gap-2 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary-soft)]/50"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Use custom "{trimmed}"
+                </button>
+              )}
+
+              {filtered.length === 0 && !canAddCustom && (
+                <p className="text-xs text-[var(--text-muted)] text-center py-4">
+                  No category found.
+                </p>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function PersonalFinancePage({
+  section,
+}: {
+  section: 'home' | 'transactions' | 'budgets' | 'goals' | 'analytics' | 'settings';
+}) {
+  const {
+    activeBusiness,
+    firebaseUser,
+    isFirebaseReady,
+    authError,
+    signInWithGoogle,
+    signOutGoogle,
+    updatePreferences,
+  } = useAuth();
+  const { language, setLanguage } = useI18n();
+  const { mode, setMode } = useTheme();
+  const {
+    accounts,
+    personalTransactions,
+    personalBudgets,
+    personalGoals,
+    personalDebts,
+    cashBooks,
+    activeBookId,
+    activeBook,
+    setActiveBookId,
+    createBook,
+    renameBook,
+    deleteBook,
+    refresh,
+  } = useWorkspace();
+  const navigate = useNavigate();
+
+  const currency = activeBusiness?.currency || 'USD';
+  const today = toISODate();
+  const thisMonth = today.slice(0, 7);
+
+  // Filters & Modals
+  const [preset, setPreset] = useState<DateRangePreset>('this_month');
+  const [customFrom, setCustomFrom] = useState(() => `${today.slice(0, 7)}-01`);
+  const [customTo, setCustomTo] = useState(today);
+  const [kindFilter, setKindFilter] = useState<'all' | PersonalTxKind>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [walletFilter, setWalletFilter] = useState<string>('all');
+  const [query, setQuery] = useState('');
+  const [txModalKind, setTxModalKind] = useState<PersonalTxKind | null>(null);
+  const [editingTx, setEditingTx] = useState<PersonalTransaction | null>(null);
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [debtOpen, setDebtOpen] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [bookModalOpen, setBookModalOpen] = useState(false);
+  const [editingBook, setEditingBook] = useState<CashBook | null>(null);
+  const [bookName, setBookName] = useState('');
+  const [bookDesc, setBookDesc] = useState('');
+  const [txBookId, setTxBookId] = useState(DEFAULT_BOOK_ID);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+
+  // Partial / Full IOU Payment Modal
+  const [payingDebt, setPayingDebt] = useState<PersonalDebt | null>(null);
+  const [debtPayAmt, setDebtPayAmt] = useState('');
+  const [debtPayAccId, setDebtPayAccId] = useState('');
+
+  // Goal Contribution Modal
+  const [contributingGoal, setContributingGoal] = useState<PersonalGoal | null>(null);
+  const [goalContribAmt, setGoalContribAmt] = useState('');
+
+  // Wallet Form
+  const [wName, setWName] = useState('');
+  const [wType, setWType] = useState<AccountType>('cash');
+  const [wOpening, setWOpening] = useState('0');
+
+  // Transaction Form
+  const [txTitle, setTxTitle] = useState('');
+  const [txCategory, setTxCategory] = useState('Salary');
+  const [txAmount, setTxAmount] = useState('');
+  const [txAccountId, setTxAccountId] = useState('');
+  const [txToAccountId, setTxToAccountId] = useState('');
+  const [txDate, setTxDate] = useState(today);
+  const [txRecurring, setTxRecurring] = useState<'none' | 'weekly' | 'monthly'>('none');
+  const [txNotes, setTxNotes] = useState('');
+
+  // Budget Form
+  const [bCategory, setBCategory] = useState(PERSONAL_EXPENSE_CATEGORIES[0]);
+  const [bLimit, setBLimit] = useState('');
+
+  // Goal Form
+  const [gName, setGName] = useState('');
+  const [gTarget, setGTarget] = useState('');
+  const [gSaved, setGSaved] = useState('0');
+  const [gDeadline, setGDeadline] = useState('');
+
+  // Debt Form
+  const [dDirection, setDDirection] = useState<'lent' | 'borrowed'>('lent');
+  const [dPerson, setDPerson] = useState('');
+  const [dPhone, setDPhone] = useState('');
+  const [dAmount, setDAmount] = useState('');
+  const [dDueDate, setDDueDate] = useState('');
+
+  const range = useMemo(
+    () => (preset === 'custom' ? { from: customFrom, to: customTo } : getPresetDateRange(preset)),
+    [preset, customFrom, customTo]
+  );
+  const monthRange = useMemo(() => getPresetDateRange('this_month'), []);
+
+  const scopedTransactions = useMemo(() => {
+    if (activeBookId === 'all') return personalTransactions;
+    return personalTransactions.filter((tx) => (tx.bookId || DEFAULT_BOOK_ID) === activeBookId);
+  }, [personalTransactions, activeBookId]);
+
+  const dueRecurring = useMemo(() => {
+    const latestByKey = new Map<string, PersonalTransaction>();
+    for (const tx of scopedTransactions) {
+      if (tx.recurring === 'none') continue;
+      const key = `${tx.bookId || DEFAULT_BOOK_ID}:${tx.kind}:${tx.title}:${tx.category}`;
+      const existing = latestByKey.get(key);
+      if (!existing || tx.date > existing.date) {
+        latestByKey.set(key, tx);
+      }
+    }
+    const todayMs = new Date(`${today}T00:00:00`).getTime();
+    const due: PersonalTransaction[] = [];
+    for (const tx of latestByKey.values()) {
+      const txMs = new Date(`${tx.date}T00:00:00`).getTime();
+      const diffDays = Math.floor((todayMs - txMs) / 86_400_000);
+      if ((tx.recurring === 'weekly' && diffDays >= 7) || (tx.recurring === 'monthly' && diffDays >= 28)) {
+        due.push(tx);
+      }
+    }
+    return due;
+  }, [scopedTransactions, today]);
+
+  const bookSummaries = useMemo(() => {
+    return cashBooks.map((book) => {
+      let cashIn = 0;
+      let cashOut = 0;
+      let count = 0;
+      for (const tx of personalTransactions) {
+        if ((tx.bookId || DEFAULT_BOOK_ID) !== book.id) continue;
+        count += 1;
+        if (tx.kind === 'income') cashIn += tx.amount;
+        else if (tx.kind === 'expense') cashOut += tx.amount;
+      }
+      return { book, cashIn, cashOut, balance: cashIn - cashOut, count };
+    });
+  }, [cashBooks, personalTransactions]);
+
+  const summary = useMemo(() => {
+    let monthIncome = 0;
+    let monthExpense = 0;
+    let totalIncome = 0;
+    let totalExpense = 0;
+
+    const expenseByCat = new Map<string, number>();
+    const incomeByCat = new Map<string, number>();
+
+    for (const tx of scopedTransactions) {
+      if (tx.kind === 'income') {
+        totalIncome += tx.amount;
+        if (tx.date >= monthRange.from && tx.date <= monthRange.to) {
+          monthIncome += tx.amount;
+          incomeByCat.set(tx.category, (incomeByCat.get(tx.category) || 0) + tx.amount);
+        }
+      } else if (tx.kind === 'expense') {
+        totalExpense += tx.amount;
+        if (tx.date >= monthRange.from && tx.date <= monthRange.to) {
+          monthExpense += tx.amount;
+          expenseByCat.set(tx.category, (expenseByCat.get(tx.category) || 0) + tx.amount);
+        }
+      }
+    }
+
+    const monthSavings = monthIncome - monthExpense;
+    const savingsRate = monthIncome > 0 ? Math.round((monthSavings / monthIncome) * 100) : 0;
+
+    const totalGoalsSaved = personalGoals.reduce((s, g) => s + g.savedAmount, 0);
+    const totalLent = personalDebts
+      .filter((d) => d.direction === 'lent' && d.status === 'open')
+      .reduce((s, d) => s + Math.max(0, d.amount - d.paidAmount), 0);
+    const totalBorrowed = personalDebts
+      .filter((d) => d.direction === 'borrowed' && d.status === 'open')
+      .reduce((s, d) => s + Math.max(0, d.amount - d.paidAmount), 0);
+
+    const netCash = totalIncome - totalExpense;
+    const netWorth = netCash + totalGoalsSaved + totalLent - totalBorrowed;
+
+    // Live per-wallet balances
+    const walletBalances = accounts.map((acc) => {
+      let bal = acc.openingBalance;
+      for (const tx of scopedTransactions) {
+        if (tx.kind === 'income' && tx.accountId === acc.id) bal += tx.amount;
+        else if (tx.kind === 'expense' && tx.accountId === acc.id) bal -= tx.amount;
+        else if (tx.kind === 'transfer') {
+          if (tx.accountId === acc.id) bal -= tx.amount;
+          if (tx.toAccountId === acc.id) bal += tx.amount;
+        }
+      }
+      return { account: acc, balance: bal };
+    });
+
+    const spendSegments = Array.from(expenseByCat.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([label, value], idx) => ({
+        label,
+        value,
+        color: SPEND_COLORS[idx % SPEND_COLORS.length],
+      }));
+
+    const chartData = Array.from({ length: 7 }).map((_, idx) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - idx));
+      const iso = toISODate(d);
+      let inc = 0;
+      let exp = 0;
+      for (const tx of scopedTransactions) {
+        if (tx.date !== iso) continue;
+        if (tx.kind === 'income') inc += tx.amount;
+        else if (tx.kind === 'expense') exp += tx.amount;
+      }
+      return {
+        label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        primary: inc,
+        secondary: exp,
+      };
+    });
+
+    const budgetAlerts = personalBudgets
+      .map((b) => {
+        const spent = expenseByCat.get(b.category) || 0;
+        const pct = b.monthlyLimit > 0 ? Math.round((spent / b.monthlyLimit) * 100) : 0;
+        return { budget: b, spent, pct };
+      })
+      .filter((a) => a.pct >= 80)
+      .sort((a, b) => b.pct - a.pct);
+
+    return {
+      monthIncome,
+      monthExpense,
+      monthSavings,
+      savingsRate,
+      netCash,
+      netWorth,
+      totalGoalsSaved,
+      totalLent,
+      totalBorrowed,
+      expenseByCat,
+      incomeByCat,
+      walletBalances,
+      spendSegments,
+      chartData,
+      budgetAlerts,
+    };
+  }, [accounts, scopedTransactions, personalBudgets, personalGoals, personalDebts, monthRange.from, monthRange.to]);
+
+  const allUsedCategories = useMemo(
+    () => Array.from(new Set(scopedTransactions.map((tx) => tx.category))).sort(),
+    [scopedTransactions]
+  );
+
+  const filteredTransactions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    // Compute chronological running balance for the selected wallet (or all wallets)
+    const opening =
+      walletFilter === 'all'
+        ? accounts.reduce((s, a) => s + a.openingBalance, 0)
+        : accounts.find((a) => a.id === walletFilter)?.openingBalance || 0;
+
+    const chronological = [...scopedTransactions].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
+    );
+
+    const runningMap = new Map<string, number>();
+    let running = opening;
+    for (const tx of chronological) {
+      let delta = 0;
+      if (walletFilter === 'all') {
+        if (tx.kind === 'income') delta = tx.amount;
+        else if (tx.kind === 'expense') delta = -tx.amount;
+      } else {
+        if (tx.kind === 'income' && tx.accountId === walletFilter) delta = tx.amount;
+        else if (tx.kind === 'expense' && tx.accountId === walletFilter) delta = -tx.amount;
+        else if (tx.kind === 'transfer') {
+          if (tx.accountId === walletFilter) delta -= tx.amount;
+          if (tx.toAccountId === walletFilter) delta += tx.amount;
+        }
+      }
+      running += delta;
+      runningMap.set(tx.id, running);
+    }
+
+    return scopedTransactions
+      .filter((tx) => {
+        if (walletFilter === 'all') return true;
+        return tx.accountId === walletFilter || tx.toAccountId === walletFilter;
+      })
+      .filter((tx) => tx.date >= range.from && tx.date <= range.to)
+      .filter((tx) => (kindFilter === 'all' ? true : tx.kind === kindFilter))
+      .filter((tx) => (categoryFilter === 'all' ? true : tx.category === categoryFilter))
+      .filter(
+        (tx) =>
+          !q ||
+          tx.title.toLowerCase().includes(q) ||
+          tx.category.toLowerCase().includes(q) ||
+          tx.accountName.toLowerCase().includes(q)
+      )
+      .map((tx) => ({ ...tx, runningBalance: runningMap.get(tx.id) ?? 0 }));
+  }, [scopedTransactions, accounts, walletFilter, range.from, range.to, kindFilter, categoryFilter, query]);
+
+  const filteredTotals = useMemo(() => {
+    let inc = 0;
+    let exp = 0;
+    for (const tx of filteredTransactions) {
+      if (tx.kind === 'income') inc += tx.amount;
+      else if (tx.kind === 'expense') exp += tx.amount;
+    }
+    return { inc, exp, net: inc - exp };
+  }, [filteredTransactions]);
+
+  const openTxModal = (kind: PersonalTxKind) => {
+    setEditingTx(null);
+    setTxModalKind(kind);
+    setTxTitle('');
+    setTxAmount('');
+    setTxNotes('');
+    setTxDate(today);
+    setTxRecurring('none');
+    setTxCategory(
+      kind === 'income'
+        ? PERSONAL_INCOME_CATEGORIES[0]
+        : kind === 'expense'
+        ? PERSONAL_EXPENSE_CATEGORIES[0]
+        : 'Transfer'
+    );
+    setTxAccountId(accounts[0]?.id || '');
+    setTxToAccountId(accounts[1]?.id || accounts[0]?.id || '');
+    setTxBookId(activeBookId === 'all' ? cashBooks[0]?.id || DEFAULT_BOOK_ID : activeBookId);
+  };
+
+  const openEditTx = (tx: PersonalTransaction) => {
+    setEditingTx(tx);
+    setTxModalKind(tx.kind);
+    setTxTitle(tx.title);
+    setTxCategory(tx.category);
+    setTxAmount(String(fromMinorUnits(tx.amount, currency)));
+    setTxAccountId(tx.accountId);
+    setTxToAccountId(tx.toAccountId || '');
+    setTxBookId(tx.bookId || DEFAULT_BOOK_ID);
+    setTxDate(tx.date);
+    setTxRecurring(tx.recurring);
+    setTxNotes(tx.notes || '');
+  };
+
+  const openBookModal = (book?: CashBook) => {
+    setEditingBook(book || null);
+    setBookName(book?.name || '');
+    setBookDesc(book?.description || '');
+    setBookModalOpen(true);
+  };
+
+  const handleSaveBook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bookName.trim()) return;
+    if (editingBook) {
+      await renameBook(editingBook.id, bookName, bookDesc);
+    } else {
+      await createBook(bookName, bookDesc);
+    }
+    setBookModalOpen(false);
+    setEditingBook(null);
+    setBookName('');
+    setBookDesc('');
+  };
+
+  const handleSaveTx = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!txModalKind) return;
+    const acc = accounts.find((a) => a.id === txAccountId) || accounts[0];
+    const toAcc = accounts.find((a) => a.id === txToAccountId);
+    if (!acc) return;
+
+    const record: PersonalTransaction = {
+      id: editingTx?.id || uid('ptx'),
+      bookId: txBookId || DEFAULT_BOOK_ID,
+      kind: txModalKind,
+      title: txTitle.trim() || txCategory,
+      category: txCategory,
+      amount: toMinorUnits(txAmount, currency),
+      accountId: acc.id,
+      accountName: acc.name,
+      toAccountId: txModalKind === 'transfer' ? toAcc?.id : undefined,
+      toAccountName: txModalKind === 'transfer' ? toAcc?.name : undefined,
+      date: txDate,
+      recurring: txRecurring,
+      notes: txNotes.trim() || undefined,
+      createdAt: editingTx?.createdAt || new Date().toISOString(),
+    };
+
+    await db.personalTransactions.put(record);
+    setTxModalKind(null);
+    setEditingTx(null);
+    setTxTitle('');
+    setTxAmount('');
+    setTxNotes('');
+    setTxRecurring('none');
+    await refresh();
+  };
+
+  const handleSaveWallet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeBusiness) return;
+    const acc: Account = {
+      id: uid('acc'),
+      businessId: activeBusiness.id,
+      name: wName.trim(),
+      type: wType,
+      openingBalance: toMinorUnits(wOpening || 0, currency),
+      createdAt: new Date().toISOString(),
+    };
+    await db.accounts.add(acc);
+    setWalletOpen(false);
+    setWName('');
+    setWOpening('0');
+    await refresh();
+  };
+
+  const handleSaveBudget = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const existing = personalBudgets.find((b) => b.category === bCategory && b.month === thisMonth);
+    const record: PersonalBudget = {
+      id: existing?.id || uid('pbd'),
+      category: bCategory,
+      monthlyLimit: toMinorUnits(bLimit, currency),
+      month: thisMonth,
+    };
+    await db.personalBudgets.put(record);
+    setBudgetOpen(false);
+    setBLimit('');
+    await refresh();
+  };
+
+  const handleSaveGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const record: PersonalGoal = {
+      id: uid('pgl'),
+      name: gName.trim(),
+      targetAmount: toMinorUnits(gTarget, currency),
+      savedAmount: toMinorUnits(gSaved || 0, currency),
+      deadline: gDeadline || undefined,
+      createdAt: new Date().toISOString(),
+    };
+    await db.personalGoals.add(record);
+    setGoalOpen(false);
+    setGName('');
+    setGTarget('');
+    setGSaved('0');
+    setGDeadline('');
+    await refresh();
+  };
+
+  const handleSaveDebt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const record: PersonalDebt = {
+      id: uid('pdb'),
+      direction: dDirection,
+      personName: dPerson.trim(),
+      phone: dPhone.trim() || undefined,
+      amount: toMinorUnits(dAmount, currency),
+      paidAmount: 0,
+      dueDate: dDueDate || undefined,
+      status: 'open',
+      createdAt: new Date().toISOString(),
+    };
+    await db.personalDebts.add(record);
+    setDebtOpen(false);
+    setDPerson('');
+    setDPhone('');
+    setDAmount('');
+    setDDueDate('');
+    await refresh();
+  };
+
+  const handlePayDebt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payingDebt) return;
+    const acc = accounts.find((a) => a.id === debtPayAccId) || accounts[0];
+    if (!acc) return;
+    const payMinor = toMinorUnits(debtPayAmt, currency);
+    if (payMinor <= 0) return;
+
+    const newPaid = Math.min(payingDebt.amount, payingDebt.paidAmount + payMinor);
+    const isSettled = newPaid >= payingDebt.amount;
+
+    await db.transaction('rw', [db.personalDebts, db.personalTransactions], async () => {
+      await db.personalDebts.update(payingDebt.id, {
+        paidAmount: newPaid,
+        status: isSettled ? 'settled' : 'open',
+      });
+      await db.personalTransactions.add({
+        id: uid('ptx'),
+        kind: payingDebt.direction === 'lent' ? 'income' : 'expense',
+        title:
+          payingDebt.direction === 'lent'
+            ? `IOU Repayment from ${payingDebt.personName}`
+            : `IOU Repayment to ${payingDebt.personName}`,
+        category: payingDebt.direction === 'lent' ? 'Other Income' : 'Other',
+        amount: payMinor,
+        accountId: acc.id,
+        accountName: acc.name,
+        date: today,
+        recurring: 'none',
+        createdAt: new Date().toISOString(),
+      });
+    });
+
+    setPayingDebt(null);
+    setDebtPayAmt('');
+    await refresh();
+  };
+
+  const handleGoalContribute = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contributingGoal) return;
+    const addMinor = toMinorUnits(goalContribAmt, currency);
+    if (addMinor <= 0) return;
+    await db.personalGoals.update(contributingGoal.id, {
+      savedAmount: Math.min(contributingGoal.targetAmount, contributingGoal.savedAmount + addMinor),
+    });
+    setContributingGoal(null);
+    setGoalContribAmt('');
+    await refresh();
+  };
+
+  const modals = (
+    <>
+      <Dialog
+        open={!!txModalKind}
+        onClose={() => setTxModalKind(null)}
+        title={
+          txModalKind === 'income'
+            ? 'Add Personal Income'
+            : txModalKind === 'expense'
+            ? 'Add Personal Expense'
+            : 'Transfer Between Wallets'
+        }
+      >
+        <form onSubmit={handleSaveTx} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Title / Description
+            </label>
+            <input
+              required
+              value={txTitle}
+              onChange={(e) => {
+                const nextTitle = e.target.value;
+                setTxTitle(nextTitle);
+                if (!editingTx && txModalKind && txModalKind !== 'transfer') {
+                  const opts =
+                    txModalKind === 'income'
+                      ? PERSONAL_INCOME_CATEGORIES
+                      : PERSONAL_EXPENSE_CATEGORIES;
+                  const suggested = suggestCategoryFromTitle(nextTitle, opts);
+                  if (suggested) setTxCategory(suggested);
+                }
+              }}
+              placeholder={txModalKind === 'income' ? 'Monthly Salary' : 'Groceries / Uber / Dinner'}
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {txModalKind !== 'transfer' && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Category
+                </label>
+                <SearchableCategorySelect
+                  value={txCategory}
+                  options={
+                    txModalKind === 'income'
+                      ? PERSONAL_INCOME_CATEGORIES
+                      : PERSONAL_EXPENSE_CATEGORIES
+                  }
+                  onChange={setTxCategory}
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Amount ({currency})
+              </label>
+              <input
+                type="number"
+                required
+                min="0.01"
+                step="any"
+                value={txAmount}
+                onChange={(e) => setTxAmount(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                {txModalKind === 'transfer' ? 'From Wallet' : 'Wallet / Account'}
+              </label>
+              <select
+                value={txAccountId}
+                onChange={(e) => setTxAccountId(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              >
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {txModalKind === 'transfer' ? (
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  To Wallet
+                </label>
+                <select
+                  value={txToAccountId}
+                  onChange={(e) => setTxToAccountId(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+                >
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Recurring
+                </label>
+                <select
+                  value={txRecurring}
+                  onChange={(e) => setTxRecurring(e.target.value as 'none' | 'weekly' | 'monthly')}
+                  className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+                >
+                  <option value="none">One-time</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Date</label>
+            <input
+              type="date"
+              value={txDate}
+              onChange={(e) => setTxDate(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
+
+          {cashBooks.length > 1 && (
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Cashbook
+              </label>
+              <select
+                value={txBookId}
+                onChange={(e) => setTxBookId(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              >
+                {cashBooks.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Notes / Remark (Optional)
+            </label>
+            <input
+              type="text"
+              placeholder="Receipt #, reference, or note"
+              value={txNotes}
+              onChange={(e) => setTxNotes(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setTxModalKind(null)}>
+              Cancel
+            </Button>
+            <Button type="submit">Save Entry</Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog open={budgetOpen} onClose={() => setBudgetOpen(false)} title="Set Monthly Budget">
+        <form onSubmit={handleSaveBudget} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Expense Category
+            </label>
+            <SearchableCategorySelect
+              value={bCategory}
+              options={PERSONAL_EXPENSE_CATEGORIES}
+              onChange={setBCategory}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Monthly Limit ({currency})
+            </label>
+            <input
+              type="number"
+              required
+              min="1"
+              step="any"
+              value={bLimit}
+              onChange={(e) => setBLimit(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setBudgetOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">Save Budget</Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog open={goalOpen} onClose={() => setGoalOpen(false)} title="New Savings Goal">
+        <form onSubmit={handleSaveGoal} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Goal Name
+            </label>
+            <input
+              required
+              value={gName}
+              onChange={(e) => setGName(e.target.value)}
+              placeholder="Emergency Fund / Umrah / Car"
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Target Amount
+              </label>
+              <input
+                type="number"
+                required
+                min="1"
+                step="any"
+                value={gTarget}
+                onChange={(e) => setGTarget(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Already Saved
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={gSaved}
+                onChange={(e) => setGSaved(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Target Date (Optional)
+            </label>
+            <input
+              type="date"
+              value={gDeadline}
+              onChange={(e) => setGDeadline(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setGoalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">Create Goal</Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog open={debtOpen} onClose={() => setDebtOpen(false)} title="Record Personal IOU / Loan">
+        <form onSubmit={handleSaveDebt} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Type</label>
+            <select
+              value={dDirection}
+              onChange={(e) => setDDirection(e.target.value as 'lent' | 'borrowed')}
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            >
+              <option value="lent">Money I Lent (They owe me)</option>
+              <option value="borrowed">Money I Borrowed (I owe them)</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Person Name
+              </label>
+              <input
+                required
+                value={dPerson}
+                onChange={(e) => setDPerson(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Amount
+              </label>
+              <input
+                type="number"
+                required
+                min="0.01"
+                step="any"
+                value={dAmount}
+                onChange={(e) => setDAmount(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Phone (Optional)
+              </label>
+              <input
+                value={dPhone}
+                onChange={(e) => setDPhone(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Due Date
+              </label>
+              <input
+                type="date"
+                value={dDueDate}
+                onChange={(e) => setDDueDate(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setDebtOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">Save IOU</Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog open={walletOpen} onClose={() => setWalletOpen(false)} title="Add Wallet / Account">
+        <form onSubmit={handleSaveWallet} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Wallet Name
+            </label>
+            <input
+              required
+              value={wName}
+              onChange={(e) => setWName(e.target.value)}
+              placeholder="EVC Plus / Cash / Bank"
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Type</label>
+              <select
+                value={wType}
+                onChange={(e) => setWType(e.target.value as AccountType)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              >
+                <option value="cash">Cash</option>
+                <option value="evc_plus">EVC Plus</option>
+                <option value="mobile_money">Mobile Money</option>
+                <option value="bank">Bank</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Opening Balance
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                value={wOpening}
+                onChange={(e) => setWOpening(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setWalletOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">Add Wallet</Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog open={backupOpen} onClose={() => setBackupOpen(false)} title="Backup & Data Management">
+        <div className="space-y-4 text-sm">
+          <p className="text-xs text-[var(--text-secondary)]">
+            Export your personal income, expenses, budgets, goals, and IOUs as a JSON backup file, restore a previous backup, or clear sample data to start fresh.
+          </p>
+          {backupMsg && (
+            <div className="p-2.5 rounded-xl bg-[var(--primary-soft)] text-xs text-[var(--primary)]">
+              {backupMsg}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              onClick={async () => {
+                const payload = {
+                  app: 'HisaablyPersonal',
+                  version: 2,
+                  exportedAt: new Date().toISOString(),
+                  cashBooks,
+                  personalTransactions,
+                  personalBudgets,
+                  personalGoals,
+                  personalDebts,
+                };
+                downloadFile(
+                  `Hisaably_Personal_Backup_${today}.json`,
+                  JSON.stringify(payload, null, 2),
+                  'application/json'
+                );
+                setBackupMsg('Backup exported successfully.');
+              }}
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export JSON
+            </Button>
+            <label className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[var(--border)] text-xs font-medium cursor-pointer hover:bg-[var(--surface-elevated)]">
+              <Upload className="w-3.5 h-3.5" />
+              Restore JSON
+              <input
+                type="file"
+                accept=".json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const parsed = JSON.parse(await file.text());
+                    if (parsed.app !== 'HisaablyPersonal') throw new Error('Invalid backup file');
+                    await db.transaction(
+                      'rw',
+                      [db.cashBooks, db.personalTransactions, db.personalBudgets, db.personalGoals, db.personalDebts],
+                      async () => {
+                        await Promise.all([
+                          db.cashBooks.clear(),
+                          db.personalTransactions.clear(),
+                          db.personalBudgets.clear(),
+                          db.personalGoals.clear(),
+                          db.personalDebts.clear(),
+                        ]);
+                        if (parsed.cashBooks?.length) {
+                          await db.cashBooks.bulkPut(parsed.cashBooks);
+                        } else {
+                          await ensureDefaultCashBook();
+                        }
+                        if (parsed.personalTransactions?.length)
+                          await db.personalTransactions.bulkPut(parsed.personalTransactions);
+                        if (parsed.personalBudgets?.length)
+                          await db.personalBudgets.bulkPut(parsed.personalBudgets);
+                        if (parsed.personalGoals?.length)
+                          await db.personalGoals.bulkPut(parsed.personalGoals);
+                        if (parsed.personalDebts?.length)
+                          await db.personalDebts.bulkPut(parsed.personalDebts);
+                      }
+                    );
+                    setBackupMsg('Backup restored.');
+                    await refresh();
+                  } catch {
+                    setBackupMsg('Invalid backup file.');
+                  }
+                }}
+              />
+            </label>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={async () => {
+                if (!window.confirm('Clear all personal transactions, budgets, goals, and IOUs?')) return;
+                await db.transaction(
+                  'rw',
+                  [db.personalTransactions, db.personalBudgets, db.personalGoals, db.personalDebts],
+                  async () => {
+                    await Promise.all([
+                      db.personalTransactions.clear(),
+                      db.personalBudgets.clear(),
+                      db.personalGoals.clear(),
+                      db.personalDebts.clear(),
+                    ]);
+                  }
+                );
+                setBackupMsg('All data cleared.');
+                await refresh();
+              }}
+            >
+              Start Fresh
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={!!payingDebt}
+        onClose={() => setPayingDebt(null)}
+        title={
+          payingDebt
+            ? `${payingDebt.direction === 'lent' ? 'Receive Repayment' : 'Pay Back'} — ${
+                payingDebt.personName
+              }`
+            : ''
+        }
+      >
+        <form onSubmit={handlePayDebt} className="space-y-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Amount ({currency})
+              </label>
+              <input
+                type="number"
+                required
+                min="0.01"
+                step="any"
+                value={debtPayAmt}
+                onChange={(e) => setDebtPayAmt(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Wallet
+              </label>
+              <select
+                value={debtPayAccId}
+                onChange={(e) => setDebtPayAccId(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              >
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setPayingDebt(null)}>
+              Cancel
+            </Button>
+            <Button type="submit">Record Repayment</Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={!!contributingGoal}
+        onClose={() => setContributingGoal(null)}
+        title={contributingGoal ? `Add Savings — ${contributingGoal.name}` : ''}
+      >
+        <form onSubmit={handleGoalContribute} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Amount to Add ({currency})
+            </label>
+            <input
+              type="number"
+              required
+              min="0.01"
+              step="any"
+              value={goalContribAmt}
+              onChange={(e) => setGoalContribAmt(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setContributingGoal(null)}>
+              Cancel
+            </Button>
+            <Button type="submit">Save Contribution</Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={bookModalOpen}
+        onClose={() => setBookModalOpen(false)}
+        title={editingBook ? `Rename Book — ${editingBook.name}` : 'Create New Cashbook'}
+      >
+        <form onSubmit={handleSaveBook} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Book Name
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Shop Book, Home Expenses, Travel 2026"
+              value={bookName}
+              onChange={(e) => setBookName(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Description (Optional)
+            </label>
+            <input
+              type="text"
+              placeholder="What is this book used for?"
+              value={bookDesc}
+              onChange={(e) => setBookDesc(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setBookModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit">{editingBook ? 'Save Book' : 'Create Book'}</Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  );
+
+  if (section === 'transactions') {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          title={activeBook ? `${activeBook.name} — Cashbook` : 'All Cashbooks — Ledger'}
+          subtitle="Cash In (+), Cash Out (−), and live running balance per entry"
+          actions={
+            <>
+              <Button variant="secondary" size="sm" onClick={() => openBookModal()}>
+                <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
+                + New Book
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  exportToCSV(
+                    'Hisaably_Cashbook',
+                    ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
+                    filteredTransactions.map((t) => [
+                      t.date,
+                      t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
+                      t.category,
+                      t.title,
+                      t.accountName,
+                      fromMinorUnits(t.amount, currency),
+                      fromMinorUnits(t.runningBalance, currency),
+                    ])
+                  )
+                }
+              >
+                <Download className="w-3.5 h-3.5" />
+                CSV
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  exportToExcel(
+                    'Hisaably_Cashbook',
+                    'Cashbook',
+                    ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
+                    filteredTransactions.map((t) => [
+                      t.date,
+                      t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
+                      t.category,
+                      t.title,
+                      t.accountName,
+                      fromMinorUnits(t.amount, currency),
+                      fromMinorUnits(t.runningBalance, currency),
+                    ])
+                  )
+                }
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                Excel
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => window.print()}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print / PDF
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => openTxModal('expense')}>
+                <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
+                Cash Out (−)
+              </Button>
+              <Button size="sm" onClick={() => openTxModal('income')}>
+                <Plus className="w-3.5 h-3.5" />
+                Cash In (+)
+              </Button>
+            </>
+          }
+        />
+
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          {(['today', 'this_week', 'this_month', 'last_month', 'all', 'custom'] as DateRangePreset[]).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPreset(p)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border capitalize ${
+                preset === p
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+              }`}
+            >
+              {p.replace(/_/g, ' ')}
+            </button>
+          ))}
+          {preset === 'custom' && (
+            <div className="flex items-center gap-1.5 text-xs">
+              <input
+                type="date"
+                aria-label="From date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs"
+              />
+              <span className="text-[var(--text-muted)]">to</span>
+              <input
+                type="date"
+                aria-label="To date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs"
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex-1">
+            <SearchBar value={query} onChange={setQuery} placeholder="Search title, category, or wallet..." />
+          </div>
+          <select
+            value={walletFilter}
+            onChange={(e) => setWalletFilter(e.target.value)}
+            className="h-9 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs font-medium"
+          >
+            <option value="all">All Books / Wallets</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="h-9 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs font-medium"
+          >
+            <option value="all">All Categories</option>
+            {allUsedCategories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <div className="flex gap-1.5">
+            {(['all', 'income', 'expense', 'transfer'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setKindFilter(k)}
+                className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${
+                  kindFilter === k
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                    : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="print-container space-y-4">
+          <div className="hidden print-only border-b border-black/20 pb-2 mb-2">
+            <div className="text-lg font-bold">
+              Hisaably — {activeBook ? activeBook.name : 'All Cashbooks'} Statement
+            </div>
+            <div className="text-xs text-gray-600">
+              Period: {formatDisplayDate(range.from)} – {formatDisplayDate(range.to)} · Generated {formatDisplayDate(today)}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+            <MetricCard
+              label="Total Cash In (+)"
+              value={formatMoney(filteredTotals.inc, currency)}
+              tone="success"
+            />
+            <MetricCard
+              label="Total Cash Out (−)"
+              value={formatMoney(filteredTotals.exp, currency)}
+              tone="danger"
+            />
+            <div className="col-span-2 sm:col-span-1">
+              <MetricCard
+                label="Net Cash Flow"
+                value={formatMoney(filteredTotals.net, currency, { showSign: true })}
+              />
+            </div>
+          </div>
+
+          <FinancialCard>
+          {filteredTransactions.length === 0 ? (
+            <p className="text-sm text-[var(--text-muted)] py-8 text-center">
+              No personal transactions in this range.
+            </p>
+          ) : (
+            <div className="divide-y divide-[var(--border)]">
+              {filteredTransactions.map((tx) => (
+                <div key={tx.id} className="py-3 flex items-center justify-between gap-2 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => openEditTx(tx)}
+                    className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 text-start"
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        tx.kind === 'income'
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                          : tx.kind === 'expense'
+                          ? 'bg-red-500/12 text-red-700 dark:text-red-300'
+                          : 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                      }`}
+                    >
+                      {tx.kind === 'transfer' ? (
+                        <ArrowLeftRight className="w-4 h-4" />
+                      ) : (
+                        <CategoryIcon category={tx.category} className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm truncate">{tx.title}</div>
+                      <div className="text-xs text-[var(--text-muted)] truncate">
+                        {formatDisplayDate(tx.date)} • {tx.category} • {tx.accountName}
+                      </div>
+                      {tx.notes && (
+                        <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                          {tx.notes}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                    <div className="text-end me-1">
+                      <div
+                        className={`font-bold tabular-nums text-sm ${
+                          tx.kind === 'income'
+                            ? 'text-[var(--success)]'
+                            : tx.kind === 'expense'
+                            ? 'text-[var(--danger)]'
+                            : 'text-[var(--text)]'
+                        }`}
+                      >
+                        {tx.kind === 'income' ? '+' : tx.kind === 'expense' ? '-' : ''}
+                        {formatMoney(tx.amount, currency)}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                        Bal: {formatMoney(tx.runningBalance, currency)}
+                      </div>
+                    </div>
+                    {tx.recurring !== 'none' && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        title={`Repeat (${tx.recurring})`}
+                        onClick={async () => {
+                          await db.personalTransactions.add({
+                            ...tx,
+                            id: uid('ptx'),
+                            date: today,
+                            createdAt: new Date().toISOString(),
+                          });
+                          await refresh();
+                        }}
+                      >
+                        <Repeat className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      title="Edit"
+                      onClick={() => openEditTx(tx)}
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      title="Delete"
+                      onClick={async () => {
+                        await db.personalTransactions.delete(tx.id);
+                        await refresh();
+                      }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          </FinancialCard>
+        </div>
+
+        {/* Mobile Sticky Quick-Entry Bar */}
+        <div className="lg:hidden fixed bottom-[calc(60px+env(safe-area-inset-bottom))] inset-x-0 z-20 px-3 pb-2 pointer-events-none no-print">
+          <div className="grid grid-cols-2 gap-2 pointer-events-auto p-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm shadow-md">
+            <Button size="md" onClick={() => openTxModal('income')} className="w-full">
+              <Plus className="w-4 h-4" />
+              Cash In (+)
+            </Button>
+            <Button size="md" variant="danger" onClick={() => openTxModal('expense')} className="w-full">
+              <Plus className="w-4 h-4" />
+              Cash Out (−)
+            </Button>
+          </div>
+        </div>
+        {modals}
+      </div>
+    );
+  }
+
+  if (section === 'budgets') {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          title="Monthly Budgets"
+          subtitle={`Spending limits for ${thisMonth}`}
+          actions={
+            <Button onClick={() => setBudgetOpen(true)}>
+              <Plus className="w-4 h-4" />
+              Set Budget
+            </Button>
+          }
+        />
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {personalBudgets.map((b) => {
+            const spent = summary.expenseByCat.get(b.category) || 0;
+            const pct = b.monthlyLimit > 0 ? Math.min(100, Math.round((spent / b.monthlyLimit) * 100)) : 0;
+            const over = spent > b.monthlyLimit;
+            return (
+              <FinancialCard key={b.id}>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="font-semibold text-sm flex items-center gap-2">
+                    <CategoryIcon category={b.category} className="w-4 h-4 text-[var(--primary)]" />
+                    {b.category}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-xs font-bold tabular-nums ${
+                        over ? 'text-[var(--danger)]' : 'text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {formatMoney(spent, currency)} / {formatMoney(b.monthlyLimit, currency)} ({pct}%)
+                    </span>
+                    <button
+                      type="button"
+                      title="Edit Budget"
+                      onClick={() => {
+                        setBCategory(b.category);
+                        setBLimit(String(fromMinorUnits(b.monthlyLimit, currency)));
+                        setBudgetOpen(true);
+                      }}
+                      className="p-1 text-[var(--text-muted)] hover:text-[var(--text)]"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Delete Budget"
+                      onClick={async () => {
+                        await db.personalBudgets.delete(b.id);
+                        await refresh();
+                      }}
+                      className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      over ? 'bg-[var(--danger)]' : pct >= 80 ? 'bg-[var(--warning)]' : 'bg-[var(--primary)]'
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="text-xs text-[var(--text-muted)] mt-2">
+                  {over
+                    ? `Over budget by ${formatMoney(spent - b.monthlyLimit, currency)}`
+                    : `${formatMoney(b.monthlyLimit - spent, currency)} remaining`}
+                </div>
+              </FinancialCard>
+            );
+          })}
+        </div>
+        {modals}
+      </div>
+    );
+  }
+
+  if (section === 'goals') {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Savings Goals & Personal IOUs"
+          subtitle="Track reserve targets and money lent or borrowed"
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setDebtOpen(true)}>
+                <Plus className="w-4 h-4" />
+                Add IOU / Loan
+              </Button>
+              <Button onClick={() => setGoalOpen(true)}>
+                <Target className="w-4 h-4" />
+                New Goal
+              </Button>
+            </>
+          }
+        />
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {personalGoals.map((g) => {
+            const pct = g.targetAmount > 0 ? Math.min(100, Math.round((g.savedAmount / g.targetAmount) * 100)) : 0;
+            return (
+              <FinancialCard
+                key={g.id}
+                title={g.name}
+                subtitle={g.deadline ? `Target date: ${formatDisplayDate(g.deadline)}` : undefined}
+                action={
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setContributingGoal(g);
+                        setGoalContribAmt('100');
+                      }}
+                    >
+                      <PiggyBank className="w-3.5 h-3.5 text-[var(--primary)]" />
+                      Add
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        await db.personalGoals.delete(g.id);
+                        await refresh();
+                      }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    </Button>
+                  </div>
+                }
+              >
+                <div className="flex justify-between text-xs mb-2">
+                  <span className="font-semibold tabular-nums">
+                    {formatMoney(g.savedAmount, currency)} saved
+                  </span>
+                  <span className="text-[var(--text-muted)] tabular-nums">
+                    Goal: {formatMoney(g.targetAmount, currency)} ({pct}%)
+                  </span>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[var(--primary)] transition-all duration-500"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </FinancialCard>
+            );
+          })}
+        </div>
+
+        <FinancialCard title="Personal Debts & IOUs (Lent vs Borrowed)">
+          {personalDebts.length === 0 ? (
+            <p className="text-sm text-[var(--text-muted)] py-6 text-center">No IOUs recorded.</p>
+          ) : (
+            <div className="divide-y divide-[var(--border)]">
+              {personalDebts.map((d) => {
+                const rem = Math.max(0, d.amount - d.paidAmount);
+                return (
+                  <div key={d.id} className="py-3 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                            d.direction === 'lent'
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {d.direction === 'lent' ? 'Lent' : 'Borrowed'}
+                        </span>
+                        <span className="font-semibold text-sm">{d.personName}</span>
+                      </div>
+                      <div className="text-xs text-[var(--text-muted)] mt-0.5">
+                        Total {formatMoney(d.amount, currency)} • Paid {formatMoney(d.paidAmount, currency)}
+                        {d.dueDate ? ` • Due ${formatDisplayDate(d.dueDate)}` : ''}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold tabular-nums text-sm">
+                        {formatMoney(rem, currency)}
+                      </span>
+                      {d.status === 'open' && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setPayingDebt(d);
+                            setDebtPayAmt(String(fromMinorUnits(rem, currency)));
+                            setDebtPayAccId(accounts[0]?.id || '');
+                          }}
+                        >
+                          Pay / Settle
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={async () => {
+                          await db.personalDebts.delete(d.id);
+                          await refresh();
+                        }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </FinancialCard>
+        {modals}
+      </div>
+    );
+  }
+
+  if (section === 'analytics') {
+    const incomeList = Array.from(summary.incomeByCat.entries()).sort((a, b) => b[1] - a[1]);
+    const expenseList = Array.from(summary.expenseByCat.entries()).sort((a, b) => b[1] - a[1]);
+
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          title="Personal Financial Analytics"
+          subtitle="Income sources, spending breakdown, and savings performance"
+        />
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <MetricCard
+            label="This Month Income"
+            value={formatMoney(summary.monthIncome, currency)}
+            tone="success"
+          />
+          <MetricCard
+            label="This Month Expenses"
+            value={formatMoney(summary.monthExpense, currency)}
+            tone="danger"
+          />
+          <MetricCard
+            label="Monthly Savings"
+            value={formatMoney(summary.monthSavings, currency)}
+            tone="primary"
+          />
+          <MetricCard label="Savings Rate" value={`${summary.savingsRate}%`} />
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <FinancialCard title="Income by Source (This Month)">
+            {incomeList.length === 0 ? (
+              <p className="text-sm text-[var(--text-muted)]">No income this month.</p>
+            ) : (
+              <div className="divide-y divide-[var(--border)]">
+                {incomeList.map(([cat, amt]) => (
+                  <div key={cat} className="py-2.5 flex justify-between text-sm">
+                    <span className="font-medium">{cat}</span>
+                    <span className="font-bold tabular-nums text-[var(--success)]">
+                      {formatMoney(amt, currency)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </FinancialCard>
+
+          <FinancialCard title="Expenses by Category (This Month)">
+            {expenseList.length === 0 ? (
+              <p className="text-sm text-[var(--text-muted)]">No expenses this month.</p>
+            ) : (
+              <div className="divide-y divide-[var(--border)]">
+                {expenseList.map(([cat, amt]) => (
+                  <div key={cat} className="py-2.5 flex justify-between text-sm">
+                    <span className="font-medium">{cat}</span>
+                    <span className="font-bold tabular-nums text-[var(--danger)]">
+                      {formatMoney(amt, currency)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </FinancialCard>
+        </div>
+
+        {/* Mobile Sticky Quick-Entry Bar */}
+        <div className="lg:hidden fixed bottom-[calc(60px+env(safe-area-inset-bottom))] inset-x-0 z-20 px-3 pb-2 pointer-events-none no-print">
+          <div className="grid grid-cols-2 gap-2 pointer-events-auto p-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm shadow-md">
+            <Button size="md" onClick={() => openTxModal('income')} className="w-full">
+              <Plus className="w-4 h-4" />
+              Cash In (+)
+            </Button>
+            <Button size="md" variant="danger" onClick={() => openTxModal('expense')} className="w-full">
+              <Plus className="w-4 h-4" />
+              Cash Out (−)
+            </Button>
+          </div>
+        </div>
+        {modals}
+      </div>
+    );
+  }
+
+  if (section === 'settings') {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          title="Settings & Google Account"
+          subtitle="Manage Firebase Google Sign-In, multi-books, wallets, appearance, currency, and backups"
+        />
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* Multi-Books Manager */}
+          <FinancialCard
+            title="Cashbooks (Multi-Books)"
+            subtitle="Keep separate cashbooks for personal, business, travel, or projects"
+            action={
+              <Button size="sm" onClick={() => openBookModal()}>
+                <Plus className="w-3.5 h-3.5" />
+                New Book
+              </Button>
+            }
+          >
+            <div className="space-y-2">
+              {bookSummaries.map(({ book, cashIn, cashOut, balance, count }) => {
+                const isActive = activeBookId === book.id;
+                return (
+                  <div
+                    key={book.id}
+                    className={`flex items-center justify-between gap-3 p-2.5 rounded-[6px] border text-xs ${
+                      isActive
+                        ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
+                        : 'border-[var(--border)] bg-[var(--surface-elevated)]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setActiveBookId(book.id)}
+                      className="min-w-0 text-left flex-1"
+                    >
+                      <div className="flex items-center gap-2">
+                        <BookOpen className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                        <span className="font-semibold text-[var(--text)] truncate">{book.name}</span>
+                        {isActive && (
+                          <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--primary)] text-white text-[10px] font-semibold">
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                        {count} entries · In {formatMoney(cashIn, currency)} · Out {formatMoney(cashOut, currency)}
+                      </div>
+                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`font-mono-num font-bold ${
+                          balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
+                        }`}
+                      >
+                        {formatMoney(balance, currency)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openBookModal(book)}
+                        aria-label={`Rename ${book.name}`}
+                        className="p-1 rounded-[4px] hover:bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      {cashBooks.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (confirm(`Delete "${book.name}" and its ${count} entries?`)) {
+                              void deleteBook(book.id);
+                            }
+                          }}
+                          aria-label={`Delete ${book.name}`}
+                          className="p-1 rounded-[4px] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </FinancialCard>
+
+          {/* Firebase Google Login */}
+          <FinancialCard
+            title="Google Account (Firebase Auth)"
+            subtitle="Sign in with your Google account to personalize your cashbook"
+          >
+            {authError && (
+              <div className="mb-3 p-2.5 rounded-[6px] border border-[var(--danger)]/30 bg-red-500/10 text-xs text-[var(--danger)]">
+                {authError}
+              </div>
+            )}
+
+            {firebaseUser ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3 p-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)]">
+                  {firebaseUser.photoURL ? (
+                    <img
+                      src={firebaseUser.photoURL}
+                      alt={firebaseUser.displayName || 'Google User'}
+                      className="w-10 h-10 rounded-full"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-bold">
+                      {(firebaseUser.displayName || 'U').slice(0, 1)}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm truncate">{firebaseUser.displayName}</div>
+                    <div className="text-xs text-[var(--text-secondary)] truncate">
+                      {firebaseUser.email}
+                    </div>
+                  </div>
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => void signOutGoogle()}>
+                  Sign Out of Google
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {isFirebaseReady
+                    ? 'Firebase is connected. Click below to sign in with Google.'
+                    : 'Firebase environment variables are not configured.'}
+                </p>
+                <Button
+                  onClick={() => void signInWithGoogle()}
+                  disabled={!isFirebaseReady}
+                >
+                  Continue with Google
+                </Button>
+              </div>
+            )}
+          </FinancialCard>
+
+          {/* Theme, Language & Currency */}
+          <FinancialCard title="Appearance, Language & Currency">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Theme
+                </label>
+                <select
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as ThemeMode)}
+                  className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                >
+                  <option value="cream">Yellow Cream</option>
+                  <option value="light">Crisp White</option>
+                  <option value="dark">Dark</option>
+                  <option value="ocean">Ocean Blue</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Language
+                </label>
+                <select
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                  className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                >
+                  <option value="en">English (LTR)</option>
+                  <option value="so">Somali (LTR)</option>
+                  <option value="ar">Arabic (RTL)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Currency
+                </label>
+                <select
+                  value={currency}
+                  onChange={(e) => void updatePreferences({ currency: e.target.value as CurrencyCode })}
+                  className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                >
+                  <option value="USD">USD ($)</option>
+                  <option value="SOS">SOS (Sh)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="GBP">GBP (£)</option>
+                  <option value="AED">AED</option>
+                  <option value="SAR">SAR</option>
+                </select>
+              </div>
+            </div>
+          </FinancialCard>
+
+          {/* Wallets / Books Management */}
+          <FinancialCard
+            title="Cashbooks & Wallets"
+            action={
+              <Button size="sm" onClick={() => setWalletOpen(true)}>
+                <Plus className="w-3.5 h-3.5" />
+                Add Wallet
+              </Button>
+            }
+          >
+            <div className="divide-y divide-[var(--border)]">
+              {summary.walletBalances.map(({ account, balance }) => (
+                <div key={account.id} className="py-2.5 flex items-center justify-between text-sm">
+                  <div>
+                    <div className="font-semibold">{account.name}</div>
+                    <div className="text-xs text-[var(--text-muted)] capitalize">
+                      {account.type.replace('_', ' ')}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold tabular-nums">{formatMoney(balance, currency)}</span>
+                    {summary.walletBalances.length > 1 && (
+                      <button
+                        type="button"
+                        title="Delete Wallet"
+                        onClick={async () => {
+                          await db.accounts.delete(account.id);
+                          await refresh();
+                        }}
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </FinancialCard>
+
+          {/* Backup & Data */}
+          <FinancialCard title="Backup & Data Management">
+            <p className="text-xs text-[var(--text-secondary)] mb-3">
+              Export all personal cashbook entries, budgets, goals, and IOUs to JSON, restore from a file, or clear sample data.
+            </p>
+            <Button size="sm" variant="secondary" onClick={() => setBackupOpen(true)}>
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
+              Open Backup & Reset
+            </Button>
+          </FinancialCard>
+        </div>
+        {modals}
+      </div>
+    );
+  }
+
+  // Personal Home Dashboard
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+            {activeBook ? activeBook.name : 'All Cashbooks'}
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text)]">
+            Income, Expenses & Savings
+          </h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => openTxModal('income')}>
+            <Plus className="w-3.5 h-3.5" />
+            Cash In (+)
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => openTxModal('expense')}>
+            <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
+            Cash Out (−)
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => openTxModal('transfer')}>
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            Transfer
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => openBookModal()}>
+            <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
+            + New Book
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => setWalletOpen(true)}>
+            <Wallet className="w-3.5 h-3.5 text-[var(--primary)]" />
+            + Wallet
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setBackupOpen(true)} title="Backup & Data">
+            <ShieldCheck className="w-4 h-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Multi-Books Switcher Strip */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {bookSummaries.map(({ book, balance }) => {
+          const isActive = activeBookId === book.id;
+          return (
+            <button
+              key={book.id}
+              type="button"
+              onClick={() => setActiveBookId(book.id)}
+              className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] border text-xs font-medium transition-colors ${
+                isActive
+                  ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
+                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>{book.name}</span>
+              <span
+                className={`font-mono-num text-[11px] ${
+                  isActive ? 'text-white/90' : balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
+                }`}
+              >
+                {formatMoney(balance, currency)}
+              </span>
+            </button>
+          );
+        })}
+        {cashBooks.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setActiveBookId('all')}
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border text-xs font-medium transition-colors ${
+              activeBookId === 'all'
+                ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
+                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+            }`}
+          >
+            All Books ({cashBooks.length})
+          </button>
+        )}
+      </div>
+
+      {/* Budget Warning Strip (when >= 80% spent) */}
+      {summary.budgetAlerts.length > 0 && (
+        <div className="p-3 rounded-[6px] border border-[var(--warning)]/30 bg-[var(--surface-elevated)] text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <strong>Budget Alert:</strong>{' '}
+            {summary.budgetAlerts
+              .map((a) => `${a.budget.category} (${a.pct}%)`)
+              .join(', ')}
+          </span>
+          <Button size="sm" variant="secondary" onClick={() => navigate('/budgets')}>
+            Review Budgets
+          </Button>
+        </div>
+      )}
+
+      {/* Due Recurring Entries Strip */}
+      {dueRecurring.length > 0 && (
+        <div className="p-3 rounded-[6px] border border-[var(--primary)]/30 bg-[var(--primary-soft)] text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Repeat className="w-4 h-4 text-[var(--primary)] shrink-0" />
+            <span>
+              <strong>Recurring Due ({dueRecurring.length}):</strong>{' '}
+              {dueRecurring
+                .slice(0, 3)
+                .map((tx) => `${tx.title} (${formatMoney(tx.amount, currency)})`)
+                .join(', ')}
+            </span>
+          </div>
+          <Button
+            size="sm"
+            onClick={async () => {
+              const now = new Date().toISOString();
+              await db.personalTransactions.bulkAdd(
+                dueRecurring.map((tx) => ({
+                  ...tx,
+                  id: uid('ptx'),
+                  date: today,
+                  createdAt: now,
+                }))
+              );
+              await refresh();
+            }}
+          >
+            Post Due ({dueRecurring.length})
+          </Button>
+        </div>
+      )}
+
+      {/* 4 Signature Pastel KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <button
+          type="button"
+          onClick={() => navigate('/analytics')}
+          className="text-start rounded-xl bg-[#DCE6F2] text-slate-900 p-4 transition-opacity hover:opacity-95"
+        >
+          <div className="text-xs font-medium text-slate-700">Personal Net Worth</div>
+          <div className="text-xl sm:text-2xl font-bold tabular-nums mt-2">
+            {formatMoney(summary.netWorth, currency)}
+          </div>
+          <div className="text-[11px] text-slate-600 mt-1">{summary.savingsRate}% savings rate</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/transactions')}
+          className="text-start rounded-xl bg-[#E85D3F] text-white p-4 transition-opacity hover:opacity-95"
+        >
+          <div className="text-xs font-medium text-white/90">Month Expenses</div>
+          <div className="text-xl sm:text-2xl font-bold tabular-nums mt-2">
+            {formatMoney(summary.monthExpense, currency)}
+          </div>
+          <div className="text-[11px] text-white/80 mt-1">This month outflow</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/goals')}
+          className="text-start rounded-xl bg-[#F6DF78] text-slate-900 p-4 transition-opacity hover:opacity-95"
+        >
+          <div className="text-xs font-medium text-slate-800">Goals Saved</div>
+          <div className="text-xl sm:text-2xl font-bold tabular-nums mt-2">
+            {formatMoney(summary.totalGoalsSaved, currency)}
+          </div>
+          <div className="text-[11px] text-slate-700 mt-1">
+            Net IOUs: {formatMoney(summary.totalLent - summary.totalBorrowed, currency)}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/transactions')}
+          className="text-start rounded-xl bg-[#FCD5B5] text-slate-900 p-4 transition-opacity hover:opacity-95"
+        >
+          <div className="text-xs font-medium text-slate-800">Month Income</div>
+          <div className="text-xl sm:text-2xl font-bold tabular-nums mt-2">
+            {formatMoney(summary.monthIncome, currency)}
+          </div>
+          <div className="text-[11px] text-slate-700 mt-1">This month collected</div>
+        </button>
+      </div>
+
+      {/* Chart + Category Breakdown */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <FinancialCard
+          title="7-Day Income vs Expenses"
+          subtitle="Daily personal cash flow"
+          className="xl:col-span-7"
+        >
+          <TrendChart
+            data={summary.chartData}
+            currency={currency}
+            primaryLabel="Income"
+            secondaryLabel="Expense"
+          />
+        </FinancialCard>
+
+        <FinancialCard
+          title="Top Spending Categories (This Month)"
+          action={
+            <Button variant="ghost" size="sm" onClick={() => navigate('/analytics')}>
+              Analytics
+            </Button>
+          }
+          className="xl:col-span-5"
+        >
+          <DonutChart
+            segments={summary.spendSegments}
+            currency={currency}
+            centerLabel="Spent"
+            centerValue={formatMoney(summary.monthExpense, currency, { compact: true })}
+          />
+        </FinancialCard>
+      </div>
+
+      <FinancialCard
+        title="Recent Personal Activity"
+        action={
+          <Button variant="ghost" size="sm" onClick={() => navigate('/transactions')}>
+            <Wallet className="w-3.5 h-3.5" />
+            All
+          </Button>
+        }
+      >
+        <div className="divide-y divide-[var(--border)]">
+          {scopedTransactions.slice(0, 5).map((tx) => (
+            <div key={tx.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+              <div className="min-w-0">
+                <div className="font-medium truncate">{tx.title}</div>
+                <div className="text-xs text-[var(--text-muted)]">
+                  {formatDisplayDate(tx.date)} • {tx.category}
+                </div>
+              </div>
+              <span
+                className={`font-bold tabular-nums shrink-0 ${
+                  tx.kind === 'income' ? 'text-[var(--success)]' : 'text-[var(--danger)]'
+                }`}
+              >
+                {tx.kind === 'income' ? '+' : '-'}
+                {formatMoney(tx.amount, currency)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </FinancialCard>
+
+      {/* Mobile Sticky Quick-Entry Bar */}
+      <div className="lg:hidden fixed bottom-[calc(60px+env(safe-area-inset-bottom))] inset-x-0 z-20 px-3 pb-2 pointer-events-none no-print">
+        <div className="grid grid-cols-2 gap-2 pointer-events-auto p-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm shadow-md">
+          <Button size="md" onClick={() => openTxModal('income')} className="w-full">
+            <Plus className="w-4 h-4" />
+            Cash In (+)
+          </Button>
+          <Button size="md" variant="danger" onClick={() => openTxModal('expense')} className="w-full">
+            <Plus className="w-4 h-4" />
+            Cash Out (−)
+          </Button>
+        </div>
+      </div>
+      {modals}
+    </div>
+  );
+}

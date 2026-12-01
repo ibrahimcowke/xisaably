@@ -3,38 +3,77 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  /* Default: Warm Yellow / Cream Theme */
   :root {
-    --bg: #F6F7F5;
-    --surface: #FFFFFF;
-    --surface-elevated: #FBFCFA;
-    --border: #E4E7E2;
-    --border-strong: #CDD3CA;
-    --primary: #0E5A43;
-    --primary-hover: #0A4634;
-    --primary-soft: #E8F3EE;
-    --text: #111614;
-    --text-secondary: #5B6560;
-    --text-muted: #7C8781;
+    --bg: #FEFCE8;
+    --surface: #FFFBEB;
+    --surface-elevated: #FEF3C7;
+    --sidebar-bg: #FEF9C3;
+    --border: #FDE68A;
+    --border-strong: #F59E0B;
+    --primary: #E85D3F;
+    --primary-hover: #D44C2E;
+    --primary-soft: #FFEDD5;
+    --text: #1C1917;
+    --text-secondary: #57534E;
+    --text-muted: #78716C;
     --success: #15803D;
     --warning: #B45309;
-    --danger: #B91C1C;
+    --danger: #DC2626;
+  }
+
+  .theme-light {
+    --bg: #FFFFFF;
+    --surface: #FFFFFF;
+    --surface-elevated: #F8F9FB;
+    --sidebar-bg: #F9FAFB;
+    --border: #EAECF0;
+    --border-strong: #D0D5DD;
+    --primary: #E85D3F;
+    --primary-hover: #D44C2E;
+    --primary-soft: #FDF0EB;
+    --text: #101828;
+    --text-secondary: #475467;
+    --text-muted: #667085;
+    --success: #15803D;
+    --warning: #B45309;
+    --danger: #D92D20;
+  }
+
+  .theme-ocean {
+    --bg: #F0F9FF;
+    --surface: #F8FAFC;
+    --surface-elevated: #E0F2FE;
+    --sidebar-bg: #E0F2FE;
+    --border: #BAE6FD;
+    --border-strong: #7DD3FC;
+    --primary: #0284C7;
+    --primary-hover: #0369A1;
+    --primary-soft: #E0F2FE;
+    --text: #0F172A;
+    --text-secondary: #334155;
+    --text-muted: #64748B;
+    --success: #15803D;
+    --warning: #B45309;
+    --danger: #DC2626;
   }
 
   .dark {
-    --bg: #0D1110;
-    --surface: #151A18;
-    --surface-elevated: #1C2220;
-    --border: #252D29;
-    --border-strong: #323D38;
-    --primary: #10B981;
-    --primary-hover: #059669;
-    --primary-soft: rgba(16, 185, 129, 0.14);
-    --text: #F4F7F5;
-    --text-secondary: #A3AEA8;
-    --text-muted: #738079;
+    --bg: #111318;
+    --surface: #191C24;
+    --surface-elevated: #222631;
+    --sidebar-bg: #14171E;
+    --border: #2B303D;
+    --border-strong: #3A4152;
+    --primary: #F06A4D;
+    --primary-hover: #E05538;
+    --primary-soft: rgba(240, 106, 77, 0.16);
+    --text: #F3F4F6;
+    --text-secondary: #9CA3AF;
+    --text-muted: #6B7280;
     --success: #22C55E;
     --warning: #F59E0B;
-    --danger: #EF4444;
+    --danger: #F87171;
   }
 
   html {
@@ -60,6 +99,34 @@
   .font-mono-num {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (max-width: 639px) {
+    input:not([type='checkbox']):not([type='radio']):not([type='file']),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select,
+  textarea {
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  }
+
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
   }
 }
 
