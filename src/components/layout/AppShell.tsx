@@ -81,10 +81,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [searchQuery, personalTransactions, personalGoals, personalDebts]);
 
   const navLinkClass = (active: boolean) =>
-    `flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-      active
-        ? 'bg-[var(--surface)] text-[var(--text)] font-semibold shadow-xs border border-[var(--border)]'
-        : 'text-[var(--text-secondary)] hover:bg-[var(--surface)]/70 hover:text-[var(--text)]'
+    `flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${active
+      ? 'bg-[var(--surface)] text-[var(--text)] font-semibold shadow-xs border border-[var(--border)]'
+      : 'text-[var(--text-secondary)] hover:bg-[var(--surface)]/70 hover:text-[var(--text)]'
     }`;
 
   return (
@@ -135,9 +134,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <NavLink to="/settings" className={navLinkClass(location.pathname.startsWith('/settings'))}>
             <Settings
-              className={`w-4 h-4 shrink-0 ${
-                location.pathname.startsWith('/settings') ? 'text-[var(--primary)]' : ''
-              }`}
+              className={`w-4 h-4 shrink-0 ${location.pathname.startsWith('/settings') ? 'text-[var(--primary)]' : ''
+                }`}
             />
             <span>Settings</span>
           </NavLink>
@@ -209,7 +207,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="w-7 h-7 rounded-[6px] bg-[var(--primary)] text-white flex items-center justify-center font-bold text-sm">
                 H
               </div>
-              <span className="font-display font-bold text-sm">{t('app.name')}</span>
+              <span className="hidden sm:inline font-display font-bold text-sm">{t('app.name')}</span>
             </div>
 
             <button
@@ -234,7 +232,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 aria-label="Active Book"
                 value={activeBookId}
                 onChange={(e) => setActiveBookId(e.target.value)}
-                className="bg-transparent text-xs font-medium text-[var(--text)] focus:outline-none max-w-[110px] sm:max-w-[150px]"
+                className="bg-transparent text-xs font-medium text-[var(--text)] focus:outline-none max-w-[165px] sm:max-w-[180px]"
               >
                 {cashBooks.map((book) => (
                   <option key={book.id} value={book.id}>
@@ -297,10 +295,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               to="/settings"
               aria-label="Settings"
               className={({ isActive }) =>
-                `lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-[6px] border transition-colors ${
-                  isActive
-                    ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
-                    : 'bg-[var(--surface-elevated)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                `lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-[6px] border transition-colors ${isActive
+                  ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
+                  : 'bg-[var(--surface-elevated)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`
               }
             >
@@ -327,9 +324,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <NavLink
               key={item.to}
               to={item.to}
-              className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 rounded-[6px] min-w-[56px] min-h-[44px] ${
-                active ? 'text-[var(--primary)] font-semibold' : 'text-[var(--text-secondary)]'
-              }`}
+              className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 rounded-[6px] min-w-[56px] min-h-[44px] ${active ? 'text-[var(--primary)] font-semibold' : 'text-[var(--text-secondary)]'
+                }`}
             >
               <Icon className="w-5 h-5" />
               <span className="text-[11px] truncate max-w-[64px]">{item.label}</span>

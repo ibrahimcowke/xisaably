@@ -1534,88 +1534,129 @@ export function PersonalFinancePage({
 
   if (section === 'transactions') {
     return (
-      <div className="space-y-5">
-        <PageHeader
-          title={activeBook ? `${activeBook.name} — Cashbook` : 'All Cashbooks — Ledger'}
-          subtitle="Cash In (+), Cash Out (−), and live running balance per entry"
-          actions={
-            <>
-              <Button variant="secondary" size="sm" onClick={() => openBookModal()}>
-                <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
-                + New Book
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  exportToCSV(
-                    'Hisaably_Cashbook',
-                    ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
-                    filteredTransactions.map((t) => [
-                      t.date,
-                      t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
-                      t.category,
-                      t.title,
-                      t.accountName,
-                      fromMinorUnits(t.amount, currency),
-                      fromMinorUnits(t.runningBalance, currency),
-                    ])
-                  )
-                }
-              >
-                <Download className="w-3.5 h-3.5" />
-                CSV
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  exportToExcel(
-                    'Hisaably_Cashbook',
-                    'Cashbook',
-                    ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
-                    filteredTransactions.map((t) => [
-                      t.date,
-                      t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
-                      t.category,
-                      t.title,
-                      t.accountName,
-                      fromMinorUnits(t.amount, currency),
-                      fromMinorUnits(t.runningBalance, currency),
-                    ])
-                  )
-                }
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                Excel
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => window.print()}
-              >
-                <Printer className="w-3.5 h-3.5" />
-                Print / PDF
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => openTxModal('expense')}>
-                <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
-                Cash Out (−)
-              </Button>
-              <Button size="sm" onClick={() => openTxModal('income')}>
-                <Plus className="w-3.5 h-3.5" />
-                Cash In (+)
-              </Button>
-            </>
-          }
-        />
+      <div className="space-y-3.5 sm:space-y-5">
+        <div className="sm:hidden flex items-center justify-between gap-2 no-print">
+          <div className="min-w-0">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--primary)] truncate">
+              {activeBook ? activeBook.name : 'All Cashbooks'}
+            </div>
+            <h1 className="font-display text-lg font-bold text-[var(--text)] truncate">
+              Cashbook Ledger
+            </h1>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                exportToCSV(
+                  'Hisaably_Cashbook',
+                  ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
+                  filteredTransactions.map((t) => [
+                    t.date,
+                    t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
+                    t.category,
+                    t.title,
+                    t.accountName,
+                    fromMinorUnits(t.amount, currency),
+                    fromMinorUnits(t.runningBalance, currency),
+                  ])
+                )
+              }
+            >
+              <Download className="w-3.5 h-3.5" />
+              CSV
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => window.print()} aria-label="Print">
+              <Printer className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2 no-print">
+        <div className="hidden sm:block">
+          <PageHeader
+            title={activeBook ? `${activeBook.name} — Cashbook` : 'All Cashbooks — Ledger'}
+            subtitle="Cash In (+), Cash Out (−), and live running balance per entry"
+            actions={
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    exportToCSV(
+                      'Hisaably_Cashbook',
+                      ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
+                      filteredTransactions.map((t) => [
+                        t.date,
+                        t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
+                        t.category,
+                        t.title,
+                        t.accountName,
+                        fromMinorUnits(t.amount, currency),
+                        fromMinorUnits(t.runningBalance, currency),
+                      ])
+                    )
+                  }
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  CSV
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    exportToExcel(
+                      'Hisaably_Cashbook',
+                      'Cashbook',
+                      ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
+                      filteredTransactions.map((t) => [
+                        t.date,
+                        t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
+                        t.category,
+                        t.title,
+                        t.accountName,
+                        fromMinorUnits(t.amount, currency),
+                        fromMinorUnits(t.runningBalance, currency),
+                      ])
+                    )
+                  }
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  Excel
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => window.print()}>
+                  <Printer className="w-3.5 h-3.5" />
+                  Print / PDF
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => openTxModal('expense')}
+                  className="hidden lg:inline-flex"
+                >
+                  <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
+                  Cash Out (−)
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => openTxModal('income')}
+                  className="hidden lg:inline-flex"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Cash In (+)
+                </Button>
+              </>
+            }
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap no-print">
           {(['today', 'this_week', 'this_month', 'last_month', 'all', 'custom'] as DateRangePreset[]).map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => setPreset(p)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border capitalize ${
+              className={`shrink-0 px-3 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${
                 preset === p
                   ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                   : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
@@ -1625,7 +1666,7 @@ export function PersonalFinancePage({
             </button>
           ))}
           {preset === 'custom' && (
-            <div className="flex items-center gap-1.5 text-xs">
+            <div className="flex items-center gap-1.5 text-xs shrink-0">
               <input
                 type="date"
                 aria-label="From date"
@@ -1645,41 +1686,43 @@ export function PersonalFinancePage({
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 no-print">
           <div className="flex-1">
             <SearchBar value={query} onChange={setQuery} placeholder="Search title, category, or wallet..." />
           </div>
-          <select
-            value={walletFilter}
-            onChange={(e) => setWalletFilter(e.target.value)}
-            className="h-9 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs font-medium"
-          >
-            <option value="all">All Books / Wallets</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-9 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs font-medium"
-          >
-            <option value="all">All Categories</option>
-            {allUsedCategories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <div className="flex gap-1.5">
+          <div className="grid grid-cols-2 sm:flex gap-2">
+            <select
+              value={walletFilter}
+              onChange={(e) => setWalletFilter(e.target.value)}
+              className="h-9 px-2.5 sm:px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs font-medium min-w-0"
+            >
+              <option value="all">All Wallets</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="h-9 px-2.5 sm:px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs font-medium min-w-0"
+            >
+              <option value="all">All Categories</option>
+              {allUsedCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-4 sm:flex gap-1.5">
             {(['all', 'income', 'expense', 'transfer'] as const).map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setKindFilter(k)}
-                className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${
+                className={`px-2 sm:px-3 py-1.5 rounded-[6px] text-xs font-semibold border capitalize text-center ${
                   kindFilter === k
                     ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                     : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
@@ -1701,7 +1744,28 @@ export function PersonalFinancePage({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+          <div className="sm:hidden grid grid-cols-3 divide-x divide-[var(--border)] rounded-[8px] border border-[var(--border)] bg-[var(--surface)] py-2.5 px-1 text-center">
+            <div className="px-1">
+              <div className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Cash In</div>
+              <div className="text-xs font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
+                +{formatMoney(filteredTotals.inc, currency)}
+              </div>
+            </div>
+            <div className="px-1">
+              <div className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Cash Out</div>
+              <div className="text-xs font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
+                -{formatMoney(filteredTotals.exp, currency)}
+              </div>
+            </div>
+            <div className="px-1">
+              <div className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Net</div>
+              <div className="text-xs font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
+                {formatMoney(filteredTotals.net, currency, { showSign: true })}
+              </div>
+            </div>
+          </div>
+
+          <div className="hidden sm:grid sm:grid-cols-3 gap-3">
             <MetricCard
               label="Total Cash In (+)"
               value={formatMoney(filteredTotals.inc, currency)}
@@ -1712,12 +1776,10 @@ export function PersonalFinancePage({
               value={formatMoney(filteredTotals.exp, currency)}
               tone="danger"
             />
-            <div className="col-span-2 sm:col-span-1">
-              <MetricCard
-                label="Net Cash Flow"
-                value={formatMoney(filteredTotals.net, currency, { showSign: true })}
-              />
-            </div>
+            <MetricCard
+              label="Net Cash Flow"
+              value={formatMoney(filteredTotals.net, currency, { showSign: true })}
+            />
           </div>
 
           <FinancialCard>
@@ -2564,22 +2626,26 @@ export function PersonalFinancePage({
 
   // Personal Home Dashboard
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="hidden sm:flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--primary)] truncate">
             {activeBook ? activeBook.name : 'All Cashbooks'}
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text)]">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text)] truncate">
             Income, Expenses & Savings
           </h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button size="sm" onClick={() => openTxModal('income')}>
             <Plus className="w-3.5 h-3.5" />
             Cash In (+)
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => openTxModal('expense')}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => openTxModal('expense')}
+          >
             <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
             Cash Out (−)
           </Button>
@@ -2590,8 +2656,61 @@ export function PersonalFinancePage({
         </div>
       </div>
 
+      {/* Mobile Cashbook Hero Summary Card */}
+      <div className="sm:hidden rounded-[8px] border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--primary)]">
+              {activeBook ? activeBook.name : 'All Cashbooks'} · Net Balance
+            </div>
+            <div
+              className={`text-2xl font-bold font-mono-num tracking-tight mt-0.5 ${
+                summary.netCash >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
+              }`}
+            >
+              {formatMoney(summary.netCash, currency)}
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => openTxModal('transfer')}
+              aria-label="Transfer"
+              className="p-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/transactions')}
+              className="px-2.5 py-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-semibold text-[var(--primary)]"
+            >
+              Ledger
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-[var(--border)]">
+          <div>
+            <div className="text-[11px] text-[var(--text-muted)]">Month Cash In (+)</div>
+            <div className="text-sm font-bold font-mono-num text-[var(--success)]">
+              +{formatMoney(summary.monthIncome, currency)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] text-[var(--text-muted)]">Month Cash Out (−)</div>
+            <div className="text-sm font-bold font-mono-num text-[var(--danger)]">
+              -{formatMoney(summary.monthExpense, currency)}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Multi-Books Switcher Strip */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div
+        className={`${
+          cashBooks.length <= 1 ? 'hidden sm:flex' : 'flex'
+        } items-center gap-2 overflow-x-auto pb-1`}
+      >
         {bookSummaries.map(({ book, balance }) => {
           const isActive = activeBookId === book.id;
           return (
@@ -2681,7 +2800,7 @@ export function PersonalFinancePage({
       )}
 
       {/* 4 Signature Pastel KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
         <button
           type="button"
           onClick={() => navigate('/analytics')}
