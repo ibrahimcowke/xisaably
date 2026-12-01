@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getLowStockProducts } from '../../lib/accounting/inventory';
 import { getReceivablesAging } from '../../lib/accounting/receivables';
 import { formatMoney } from '../../lib/formatting/money';
@@ -6,6 +6,12 @@ import { processSyncQueue } from '../../services/database/backup';
 import { db } from '../../services/database/db';
 import { uid } from '../../services/database/engine';
 import { DEFAULT_BOOK_ID, ensurePersonalSeeded } from '../../services/database/seedPersonal';
+import {
+  pullCloudToLocal,
+  pushLocalToCloud,
+  syncAndMergeWithCloud,
+} from '../../services/firebase/cloudSync';
+import { formatFirebaseError } from '../../services/firebase/firebase';
 import type {
   Account,
   AuditLogEntry,
@@ -48,6 +54,12 @@ interface WorkspaceContextValue {
   createBook: (name: string, description?: string, color?: string) => Promise<CashBook>;
   renameBook: (id: string, name: string, description?: string) => Promise<void>;
   deleteBook: (id: string) => Promise<void>;
+  cloudSyncStatus: 'idle' | 'syncing' | 'synced' | 'error';
+  lastCloudSyncAt: string | null;
+  cloudSyncError: string | null;
+  syncCloudNow: () => Promise<void>;
+  pushCloudNow: () => Promise<void>;
+  pullCloudNow: () => Promise<void>;
   notifications: NotificationItem[];
   isOnline: boolean;
   pendingSyncCount: number;
@@ -59,7 +71,7 @@ interface WorkspaceContextValue {
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceDataProvider({ children }: { children: React.ReactNode }) {
-  const { activeBusiness } = useAuth();
+  const { activeBusiness, firebaseUser, refreshAuth } = useAuth();
   const businessId = activeBusiness?.id;
 
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -85,6 +97,16 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     }
   });
   const [loading, setLoading] = useState(true);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const [lastCloudSyncAt, setLastCloudSyncAt] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('hisaably_last_cloud_sync') || null;
+    } catch {
+      return null;
+    }
+  });
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const autoSyncedUidRef = useRef<string | null>(null);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -364,6 +386,75 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     [activeBookId, cashBooks]
   );
 
+  const recordSyncSuccess = useCallback((ts: string) => {
+    setCloudSyncStatus('synced');
+    setCloudSyncError(null);
+    setLastCloudSyncAt(ts);
+    try {
+      localStorage.setItem('hisaably_last_cloud_sync', ts);
+    } catch {
+      // ignore storage quota errors
+    }
+  }, []);
+
+  const syncCloudNow = useCallback(async () => {
+    if (!firebaseUser) return;
+    setCloudSyncStatus('syncing');
+    setCloudSyncError(null);
+    try {
+      const ts = await syncAndMergeWithCloud(firebaseUser.uid);
+      recordSyncSuccess(ts);
+      await refreshAuth();
+      await refresh();
+    } catch (err) {
+      setCloudSyncStatus('error');
+      setCloudSyncError(formatFirebaseError(err));
+    }
+  }, [firebaseUser, recordSyncSuccess, refresh, refreshAuth]);
+
+  const pushCloudNow = useCallback(async () => {
+    if (!firebaseUser) return;
+    setCloudSyncStatus('syncing');
+    setCloudSyncError(null);
+    try {
+      const ts = await pushLocalToCloud(firebaseUser.uid);
+      recordSyncSuccess(ts);
+    } catch (err) {
+      setCloudSyncStatus('error');
+      setCloudSyncError(formatFirebaseError(err));
+    }
+  }, [firebaseUser, recordSyncSuccess]);
+
+  const pullCloudNow = useCallback(async () => {
+    if (!firebaseUser) return;
+    setCloudSyncStatus('syncing');
+    setCloudSyncError(null);
+    try {
+      const ts = await pullCloudToLocal(firebaseUser.uid);
+      if (ts) {
+        recordSyncSuccess(ts);
+        await refreshAuth();
+        await refresh();
+      } else {
+        setCloudSyncStatus('idle');
+        setCloudSyncError('No cloud backup found for this Google account yet.');
+      }
+    } catch (err) {
+      setCloudSyncStatus('error');
+      setCloudSyncError(formatFirebaseError(err));
+    }
+  }, [firebaseUser, recordSyncSuccess, refresh, refreshAuth]);
+
+  useEffect(() => {
+    if (!firebaseUser) {
+      autoSyncedUidRef.current = null;
+      return;
+    }
+    if (!isOnline || autoSyncedUidRef.current === firebaseUser.uid) return;
+    autoSyncedUidRef.current = firebaseUser.uid;
+    void syncCloudNow();
+  }, [firebaseUser, isOnline, syncCloudNow]);
+
   return (
     <WorkspaceContext.Provider
       value={{
@@ -388,6 +479,12 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
         createBook,
         renameBook,
         deleteBook,
+        cloudSyncStatus,
+        lastCloudSyncAt,
+        cloudSyncError,
+        syncCloudNow,
+        pushCloudNow,
+        pullCloudNow,
         notifications,
         isOnline,
         pendingSyncCount,

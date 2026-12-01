@@ -4,10 +4,13 @@ import { db } from '../../services/database/db';
 import { ensureSeeded } from '../../services/database/seed';
 import { ensurePersonalSeeded } from '../../services/database/seedPersonal';
 import {
+  completeGoogleRedirect,
+  formatFirebaseError,
   isFirebaseConfigured,
   signInWithGooglePopup,
   signOutFromFirebase,
   subscribeFirebaseAuth,
+  updateFirebaseDisplayName,
 } from '../../services/firebase/firebase';
 import type { Business, CurrencyCode, User } from '../../types/domain';
 
@@ -15,12 +18,14 @@ interface AuthContextValue {
   user: User | null;
   firebaseUser: FirebaseUser | null;
   isFirebaseReady: boolean;
+  authLoading: boolean;
   authError: string | null;
   activeBusiness: Business | null;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
   signOutGoogle: () => Promise<void>;
   updatePreferences: (patch: Partial<Business>) => Promise<void>;
+  updateUserProfile: (profile: { name: string; phone?: string; businessName?: string }) => Promise<void>;
   refreshAuth: () => Promise<void>;
 }
 
@@ -29,6 +34,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeBusiness, setActiveBusiness] = useState<Business | null>(null);
   const [loading, setLoading] = useState(true);
@@ -86,6 +92,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadSession]);
 
   useEffect(() => {
+    void completeGoogleRedirect().catch((err) => {
+      setAuthError(formatFirebaseError(err));
+    });
     const unsub = subscribeFirebaseAuth(async (fbUser) => {
       setFirebaseUser(fbUser);
       if (fbUser) {
@@ -102,23 +111,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithGoogle = async () => {
     setAuthError(null);
+    setAuthLoading(true);
     try {
       await signInWithGooglePopup();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
-      setAuthError(msg);
-      throw err;
+      setAuthError(formatFirebaseError(err));
+    } finally {
+      setAuthLoading(false);
     }
   };
 
   const signOutGoogle = async () => {
     setAuthError(null);
-    await signOutFromFirebase();
+    setAuthLoading(true);
+    try {
+      await signOutFromFirebase();
+    } finally {
+      setAuthLoading(false);
+    }
   };
 
   const updatePreferences = async (patch: Partial<Business>) => {
     if (!activeBusiness) return;
     await db.businesses.update(activeBusiness.id, patch);
+    await loadSession();
+  };
+
+  const updateUserProfile = async (profile: {
+    name: string;
+    phone?: string;
+    businessName?: string;
+  }) => {
+    const cleanName = profile.name.trim();
+    if (cleanName) {
+      await db.users.update('usr_personal_1', { name: cleanName });
+      if (firebaseUser) {
+        await updateFirebaseDisplayName(cleanName).catch(() => {});
+      }
+    }
+    if (activeBusiness) {
+      await db.businesses.update(activeBusiness.id, {
+        ...(profile.businessName !== undefined ? { name: profile.businessName.trim() || activeBusiness.name } : {}),
+        ...(profile.phone !== undefined ? { phone: profile.phone.trim() } : {}),
+      });
+    }
     await loadSession();
   };
 
@@ -128,12 +164,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         firebaseUser,
         isFirebaseReady: isFirebaseConfigured,
+        authLoading,
         authError,
         activeBusiness,
         loading,
         signInWithGoogle,
         signOutGoogle,
         updatePreferences,
+        updateUserProfile,
         refreshAuth: loadSession,
       }}
     >

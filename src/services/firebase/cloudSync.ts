@@ -1,0 +1,169 @@
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import type {
+  CashBook,
+  CurrencyCode,
+  PersonalBudget,
+  PersonalDebt,
+  PersonalGoal,
+  PersonalTransaction,
+} from '../../types/domain';
+import { db } from '../database/db';
+import { ensureDefaultCashBook } from '../database/seedPersonal';
+import { firestore } from './firebase';
+
+export interface CloudCashbookSnapshot {
+  version: number;
+  updatedAt: string;
+  cashBooks: CashBook[];
+  personalTransactions: PersonalTransaction[];
+  personalBudgets: PersonalBudget[];
+  personalGoals: PersonalGoal[];
+  personalDebts: PersonalDebt[];
+  profile?: {
+    name?: string;
+    phone?: string;
+    businessName?: string;
+    currency?: CurrencyCode;
+  };
+}
+
+function getSnapshotRef(uid: string) {
+  if (!firestore) throw new Error('Firestore is not initialized.');
+  return doc(firestore, 'users', uid, 'cashbook', 'snapshot');
+}
+
+function mergeById<T extends { id: string }>(localItems: T[], cloudItems: T[]): T[] {
+  const map = new Map<string, T>();
+  for (const item of localItems) map.set(item.id, item);
+  for (const item of cloudItems) map.set(item.id, item);
+  return Array.from(map.values());
+}
+
+export async function buildLocalSnapshot(): Promise<CloudCashbookSnapshot> {
+  const [
+    cashBooks,
+    personalTransactions,
+    personalBudgets,
+    personalGoals,
+    personalDebts,
+    user,
+    business,
+  ] = await Promise.all([
+    db.cashBooks.toArray(),
+    db.personalTransactions.toArray(),
+    db.personalBudgets.toArray(),
+    db.personalGoals.toArray(),
+    db.personalDebts.toArray(),
+    db.users.get('usr_personal_1'),
+    db.businesses.toCollection().first(),
+  ]);
+
+  return {
+    version: 2,
+    updatedAt: new Date().toISOString(),
+    cashBooks,
+    personalTransactions,
+    personalBudgets,
+    personalGoals,
+    personalDebts,
+    profile: {
+      name: user?.name,
+      phone: business?.phone,
+      businessName: business?.name,
+      currency: business?.currency,
+    },
+  };
+}
+
+async function applySnapshotToLocal(snapshot: CloudCashbookSnapshot): Promise<void> {
+  await db.transaction(
+    'rw',
+    [db.cashBooks, db.personalTransactions, db.personalBudgets, db.personalGoals, db.personalDebts],
+    async () => {
+      await Promise.all([
+        db.cashBooks.clear(),
+        db.personalTransactions.clear(),
+        db.personalBudgets.clear(),
+        db.personalGoals.clear(),
+        db.personalDebts.clear(),
+      ]);
+      if (snapshot.cashBooks?.length) {
+        await db.cashBooks.bulkPut(snapshot.cashBooks);
+      } else {
+        await ensureDefaultCashBook();
+      }
+      if (snapshot.personalTransactions?.length) {
+        await db.personalTransactions.bulkPut(snapshot.personalTransactions);
+      }
+      if (snapshot.personalBudgets?.length) {
+        await db.personalBudgets.bulkPut(snapshot.personalBudgets);
+      }
+      if (snapshot.personalGoals?.length) {
+        await db.personalGoals.bulkPut(snapshot.personalGoals);
+      }
+      if (snapshot.personalDebts?.length) {
+        await db.personalDebts.bulkPut(snapshot.personalDebts);
+      }
+    }
+  );
+
+  if (snapshot.profile) {
+    if (snapshot.profile.name) {
+      await db.users.update('usr_personal_1', { name: snapshot.profile.name });
+    }
+    const biz = await db.businesses.toCollection().first();
+    if (biz) {
+      await db.businesses.update(biz.id, {
+        ...(snapshot.profile.businessName ? { name: snapshot.profile.businessName } : {}),
+        ...(snapshot.profile.phone !== undefined ? { phone: snapshot.profile.phone } : {}),
+        ...(snapshot.profile.currency ? { currency: snapshot.profile.currency } : {}),
+      });
+    }
+  }
+}
+
+export async function pushLocalToCloud(uid: string): Promise<string> {
+  const snapshot = await buildLocalSnapshot();
+  await setDoc(getSnapshotRef(uid), snapshot);
+  return snapshot.updatedAt;
+}
+
+export async function pullCloudToLocal(uid: string): Promise<string | null> {
+  const snap = await getDoc(getSnapshotRef(uid));
+  if (!snap.exists()) return null;
+  const data = snap.data() as CloudCashbookSnapshot;
+  await applySnapshotToLocal(data);
+  return data.updatedAt || new Date().toISOString();
+}
+
+export async function syncAndMergeWithCloud(uid: string): Promise<string> {
+  const ref = getSnapshotRef(uid);
+  const local = await buildLocalSnapshot();
+  const snap = await getDoc(ref);
+
+  if (!snap.exists()) {
+    await setDoc(ref, local);
+    return local.updatedAt;
+  }
+
+  const cloud = snap.data() as CloudCashbookSnapshot;
+  const merged: CloudCashbookSnapshot = {
+    version: 2,
+    updatedAt: new Date().toISOString(),
+    cashBooks: mergeById(local.cashBooks, cloud.cashBooks || []),
+    personalTransactions: mergeById(local.personalTransactions, cloud.personalTransactions || []),
+    personalBudgets: mergeById(local.personalBudgets, cloud.personalBudgets || []),
+    personalGoals: mergeById(local.personalGoals, cloud.personalGoals || []),
+    personalDebts: mergeById(local.personalDebts, cloud.personalDebts || []),
+    profile: {
+      name: cloud.profile?.name || local.profile?.name,
+      phone: cloud.profile?.phone || local.profile?.phone,
+      businessName: cloud.profile?.businessName || local.profile?.businessName,
+      currency: cloud.profile?.currency || local.profile?.currency,
+    },
+  };
+
+  await applySnapshotToLocal(merged);
+  await setDoc(ref, merged);
+  return merged.updatedAt;
+}

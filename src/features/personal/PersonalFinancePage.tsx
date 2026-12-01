@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   Award,
@@ -9,6 +9,7 @@ import {
   Car,
   Check,
   ChevronDown,
+  Cloud,
   Coffee,
   Coins,
   CreditCard,
@@ -33,6 +34,7 @@ import {
   Plus,
   Printer,
   Receipt,
+  RefreshCw,
   Repeat,
   RotateCcw,
   Search,
@@ -56,7 +58,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { useI18n } from '../../app/providers/I18nProvider';
-import { useTheme } from '../../app/providers/ThemeProvider';
+import { THEME_OPTIONS, useTheme } from '../../app/providers/ThemeProvider';
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { DonutChart } from '../../components/charts/DonutChart';
 import { TrendChart } from '../../components/charts/TrendChart';
@@ -90,7 +92,6 @@ import type {
   PersonalGoal,
   PersonalTransaction,
   PersonalTxKind,
-  ThemeMode,
 } from '../../types/domain';
 
 const SPEND_COLORS = ['#0E5A43', '#10B981', '#0EA5E9', '#F59E0B', '#EF4444', '#8B5CF6'];
@@ -352,13 +353,16 @@ export function PersonalFinancePage({
   section: 'home' | 'transactions' | 'budgets' | 'goals' | 'analytics' | 'settings';
 }) {
   const {
+    user,
     activeBusiness,
     firebaseUser,
     isFirebaseReady,
+    authLoading,
     authError,
     signInWithGoogle,
     signOutGoogle,
     updatePreferences,
+    updateUserProfile,
   } = useAuth();
   const { language, setLanguage } = useI18n();
   const { mode, setMode } = useTheme();
@@ -375,6 +379,12 @@ export function PersonalFinancePage({
     createBook,
     renameBook,
     deleteBook,
+    cloudSyncStatus,
+    lastCloudSyncAt,
+    cloudSyncError,
+    syncCloudNow,
+    pushCloudNow,
+    pullCloudNow,
     refresh,
   } = useWorkspace();
   const navigate = useNavigate();
@@ -404,6 +414,18 @@ export function PersonalFinancePage({
   const [txBookId, setTxBookId] = useState(DEFAULT_BOOK_ID);
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
+
+  // Profile Settings Form
+  const [profileName, setProfileName] = useState(user?.name || '');
+  const [profileBusinessName, setProfileBusinessName] = useState(activeBusiness?.name || '');
+  const [profilePhone, setProfilePhone] = useState(activeBusiness?.phone || '');
+  const [profileSavedMsg, setProfileSavedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setProfileName(user?.name || '');
+    setProfileBusinessName(activeBusiness?.name || '');
+    setProfilePhone(activeBusiness?.phone || '');
+  }, [user?.name, activeBusiness?.name, activeBusiness?.phone]);
 
   // Partial / Full IOU Payment Modal
   const [payingDebt, setPayingDebt] = useState<PersonalDebt | null>(null);
@@ -2212,10 +2234,83 @@ export function PersonalFinancePage({
             </div>
           </FinancialCard>
 
-          {/* Firebase Google Login */}
+          {/* Profile Settings */}
           <FinancialCard
-            title="Google Account (Firebase Auth)"
-            subtitle="Sign in with your Google account to personalize your cashbook"
+            title="Profile Settings"
+            subtitle="Customize your display name, workspace label, and phone number"
+          >
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await updateUserProfile({
+                  name: profileName,
+                  businessName: profileBusinessName,
+                  phone: profilePhone,
+                });
+                setProfileSavedMsg('Profile saved.');
+                setTimeout(() => setProfileSavedMsg(null), 3000);
+              }}
+              className="space-y-3"
+            >
+              {profileSavedMsg && (
+                <div className="p-2 rounded-[6px] bg-[var(--primary-soft)] text-xs font-medium text-[var(--primary)]">
+                  {profileSavedMsg}
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                  Your Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  placeholder="e.g. Ibrahim Hassan"
+                  className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Workspace / Ledger Title
+                  </label>
+                  <input
+                    type="text"
+                    value={profileBusinessName}
+                    onChange={(e) => setProfileBusinessName(e.target.value)}
+                    placeholder="Hisaably Personal"
+                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={profilePhone}
+                    onChange={(e) => setProfilePhone(e.target.value)}
+                    placeholder="+252 61 ..."
+                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  {user?.email || 'personal@hisaably.com'}
+                </span>
+                <Button size="sm" type="submit">
+                  Save Profile
+                </Button>
+              </div>
+            </form>
+          </FinancialCard>
+
+          {/* Firebase Google Login & Cloud Sync */}
+          <FinancialCard
+            title="Google Account & Cloud Sync"
+            subtitle="Sign in with Google to sync your cashbooks across mobile and desktop"
           >
             {authError && (
               <div className="mb-3 p-2.5 rounded-[6px] border border-[var(--danger)]/30 bg-red-500/10 text-xs text-[var(--danger)]">
@@ -2225,41 +2320,114 @@ export function PersonalFinancePage({
 
             {firebaseUser ? (
               <div className="space-y-3">
-                <div className="flex items-center gap-3 p-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)]">
-                  {firebaseUser.photoURL ? (
-                    <img
-                      src={firebaseUser.photoURL}
-                      alt={firebaseUser.displayName || 'Google User'}
-                      className="w-10 h-10 rounded-full"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-bold">
-                      {(firebaseUser.displayName || 'U').slice(0, 1)}
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <div className="font-semibold text-sm truncate">{firebaseUser.displayName}</div>
-                    <div className="text-xs text-[var(--text-secondary)] truncate">
-                      {firebaseUser.email}
+                <div className="flex items-center justify-between gap-3 p-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)]">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {firebaseUser.photoURL ? (
+                      <img
+                        src={firebaseUser.photoURL}
+                        alt={firebaseUser.displayName || 'Google User'}
+                        className="w-10 h-10 rounded-full shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-bold shrink-0">
+                        {(firebaseUser.displayName || 'U').slice(0, 1)}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm truncate">
+                        {firebaseUser.displayName || user?.name}
+                      </div>
+                      <div className="text-xs text-[var(--text-secondary)] truncate">
+                        {firebaseUser.email}
+                      </div>
                     </div>
                   </div>
+                  <span
+                    className={`shrink-0 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${
+                      cloudSyncStatus === 'synced'
+                        ? 'bg-emerald-500/15 text-[var(--success)]'
+                        : cloudSyncStatus === 'syncing'
+                        ? 'bg-amber-500/15 text-[var(--warning)]'
+                        : cloudSyncStatus === 'error'
+                        ? 'bg-red-500/15 text-[var(--danger)]'
+                        : 'bg-[var(--surface)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {cloudSyncStatus === 'syncing'
+                      ? 'Syncing...'
+                      : cloudSyncStatus === 'synced'
+                      ? 'Synced'
+                      : cloudSyncStatus === 'error'
+                      ? 'Sync Error'
+                      : 'Ready'}
+                  </span>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => void signOutGoogle()}>
-                  Sign Out of Google
-                </Button>
+
+                {cloudSyncError && (
+                  <div className="p-2.5 rounded-[6px] border border-[var(--danger)]/30 bg-red-500/10 text-xs text-[var(--danger)]">
+                    {cloudSyncError}
+                  </div>
+                )}
+
+                <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+                  <Cloud className="w-3.5 h-3.5 text-[var(--primary)]" />
+                  <span>
+                    Last synced:{' '}
+                    {lastCloudSyncAt ? new Date(lastCloudSyncAt).toLocaleString() : 'Not synced yet'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => void syncCloudNow()}
+                    disabled={cloudSyncStatus === 'syncing'}
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${cloudSyncStatus === 'syncing' ? 'animate-spin' : ''}`}
+                    />
+                    Sync & Merge
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void pushCloudNow()}
+                    disabled={cloudSyncStatus === 'syncing'}
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    Push to Cloud
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void pullCloudNow()}
+                    disabled={cloudSyncStatus === 'syncing'}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Pull from Cloud
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void signOutGoogle()}
+                    disabled={authLoading}
+                  >
+                    Sign Out
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="space-y-3">
                 <p className="text-xs text-[var(--text-secondary)]">
                   {isFirebaseReady
-                    ? 'Firebase is connected. Click below to sign in with Google.'
+                    ? 'Sign in with Google to back up and sync your cashbooks, wallets, budgets, goals, and IOUs across devices.'
                     : 'Firebase environment variables are not configured.'}
                 </p>
                 <Button
                   onClick={() => void signInWithGoogle()}
-                  disabled={!isFirebaseReady}
+                  disabled={!isFirebaseReady || authLoading}
                 >
-                  Continue with Google
+                  {authLoading ? 'Connecting to Google...' : 'Continue with Google'}
                 </Button>
               </div>
             )}
@@ -2267,52 +2435,73 @@ export function PersonalFinancePage({
 
           {/* Theme, Language & Currency */}
           <FinancialCard title="Appearance, Language & Currency">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <div className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  Theme
-                </label>
-                <select
-                  value={mode}
-                  onChange={(e) => setMode(e.target.value as ThemeMode)}
-                  className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                >
-                  <option value="cream">Yellow Cream</option>
-                  <option value="light">Crisp White</option>
-                  <option value="dark">Dark</option>
-                  <option value="ocean">Ocean Blue</option>
-                </select>
+                <div className="text-xs font-medium text-[var(--text-secondary)] mb-2">
+                  Color Theme ({THEME_OPTIONS.length} themes)
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {THEME_OPTIONS.map((opt) => {
+                    const active = mode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setMode(opt.id)}
+                        className={`flex items-center gap-2 p-2 rounded-[6px] border text-left text-xs font-medium transition-colors ${
+                          active
+                            ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)]'
+                            : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        <span
+                          className="w-4 h-4 rounded-full border border-black/15 shrink-0 flex items-center justify-center"
+                          style={{ backgroundColor: opt.bg }}
+                        >
+                          <span
+                            className="w-2 h-2 rounded-full"
+                            style={{ backgroundColor: opt.swatch }}
+                          />
+                        </span>
+                        <span className="truncate">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  Language
-                </label>
-                <select
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-                  className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                >
-                  <option value="en">English (LTR)</option>
-                  <option value="so">Somali (LTR)</option>
-                  <option value="ar">Arabic (RTL)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  Currency
-                </label>
-                <select
-                  value={currency}
-                  onChange={(e) => void updatePreferences({ currency: e.target.value as CurrencyCode })}
-                  className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                >
-                  <option value="USD">USD ($)</option>
-                  <option value="SOS">SOS (Sh)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="GBP">GBP (£)</option>
-                  <option value="AED">AED</option>
-                  <option value="SAR">SAR</option>
-                </select>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Language
+                  </label>
+                  <select
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                  >
+                    <option value="en">English (LTR)</option>
+                    <option value="so">Somali (LTR)</option>
+                    <option value="ar">Arabic (RTL)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Currency
+                  </label>
+                  <select
+                    value={currency}
+                    onChange={(e) => void updatePreferences({ currency: e.target.value as CurrencyCode })}
+                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                  >
+                    <option value="USD">USD ($)</option>
+                    <option value="SOS">SOS (Sh)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="GBP">GBP (£)</option>
+                    <option value="AED">AED</option>
+                    <option value="SAR">SAR</option>
+                  </select>
+                </div>
               </div>
             </div>
           </FinancialCard>
@@ -2397,17 +2586,6 @@ export function PersonalFinancePage({
           <Button size="sm" variant="secondary" onClick={() => openTxModal('transfer')}>
             <ArrowLeftRight className="w-3.5 h-3.5" />
             Transfer
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => openBookModal()}>
-            <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
-            + New Book
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => setWalletOpen(true)}>
-            <Wallet className="w-3.5 h-3.5 text-[var(--primary)]" />
-            + Wallet
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setBackupOpen(true)} title="Backup & Data">
-            <ShieldCheck className="w-4 h-4" />
           </Button>
         </div>
       </div>

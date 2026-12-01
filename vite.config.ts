@@ -10,6 +10,10 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             {
+              name: 'vendor-firebase-firestore',
+              test: /node_modules[\\/](@firebase[\\/]firestore|firebase[\\/]firestore)/,
+            },
+            {
               name: 'vendor-firebase',
               test: /node_modules[\\/](firebase|@firebase)/,
             },

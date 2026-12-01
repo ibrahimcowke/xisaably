@@ -17,7 +17,7 @@ import {
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { useI18n } from '../../app/providers/I18nProvider';
-import { useTheme } from '../../app/providers/ThemeProvider';
+import { THEME_OPTIONS, useTheme } from '../../app/providers/ThemeProvider';
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { formatMoney } from '../../lib/formatting/money';
 import type { CurrencyCode, LanguageCode, ThemeMode } from '../../types/domain';
@@ -285,10 +285,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onChange={(e) => setMode(e.target.value as ThemeMode)}
                 className="bg-transparent text-xs font-medium text-[var(--text)] focus:outline-none"
               >
-                <option value="cream">Yellow Cream</option>
-                <option value="light">Crisp White</option>
-                <option value="dark">Dark</option>
-                <option value="ocean">Ocean Blue</option>
+                {THEME_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 
