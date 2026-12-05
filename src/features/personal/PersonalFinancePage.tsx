@@ -416,12 +416,25 @@ export function PersonalFinancePage({
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [lastDeletedTx, setLastDeletedTx] = useState<PersonalTransaction | null>(null);
+  const [reportPreset, setReportPreset] = useState<'this_week' | 'this_month' | 'last_month' | 'all'>('this_month');
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, deletedTx: PersonalTransaction | null = null) => {
+    setLastDeletedTx(deletedTx);
     setToastMsg(msg);
     window.setTimeout(() => {
       setToastMsg((prev) => (prev === msg ? null : prev));
-    }, 2600);
+    }, 3500);
+  };
+
+  const handleUndoDelete = async () => {
+    if (!lastDeletedTx) return;
+    const txToRestore = lastDeletedTx;
+    setLastDeletedTx(null);
+    setToastMsg(null);
+    await db.personalTransactions.put(txToRestore);
+    await refresh();
+    showToast(`Restored "${txToRestore.title}"`);
   };
 
   // Profile Settings Form
@@ -1618,10 +1631,19 @@ export function PersonalFinancePage({
       {toastMsg && (
         <div
           role="status"
-          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[6px] border border-[var(--primary)]/30 bg-[var(--surface)] shadow-md text-xs font-semibold text-[var(--text)] flex items-center gap-2 no-print animate-fade-slide"
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[6px] border border-[var(--primary)]/30 bg-[var(--surface)] shadow-md text-xs font-semibold text-[var(--text)] flex items-center gap-2.5 no-print animate-fade-slide"
         >
           <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />
           <span>{toastMsg}</span>
+          {lastDeletedTx && (
+            <button
+              type="button"
+              onClick={() => void handleUndoDelete()}
+              className="text-[var(--primary)] font-bold underline hover:opacity-80"
+            >
+              Undo
+            </button>
+          )}
         </div>
       )}
     </>
@@ -1996,8 +2018,10 @@ export function PersonalFinancePage({
                       variant="ghost"
                       title="Delete"
                       onClick={async () => {
+                        const { runningBalance: _rb, ...rawTx } = tx;
                         await db.personalTransactions.delete(tx.id);
                         await refresh();
+                        showToast(`Deleted "${tx.title}"`, rawTx);
                       }}
                     >
                       <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
@@ -2042,6 +2066,19 @@ export function PersonalFinancePage({
           }
         />
 
+        {personalBudgets.length === 0 ? (
+          <FinancialCard>
+            <div className="py-8 text-center space-y-3">
+              <p className="text-sm text-[var(--text-muted)]">
+                No monthly budgets set yet. Set a limit on categories like Groceries or Rent to get alerts.
+              </p>
+              <Button size="sm" onClick={() => setBudgetOpen(true)}>
+                <Plus className="w-3.5 h-3.5" />
+                Set First Budget
+              </Button>
+            </div>
+          </FinancialCard>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {personalBudgets.map((b) => {
             const spent = summary.expenseByCat.get(b.category) || 0;
@@ -2104,6 +2141,7 @@ export function PersonalFinancePage({
             );
           })}
         </div>
+        )}
         {modals}
       </div>
     );
@@ -2129,6 +2167,19 @@ export function PersonalFinancePage({
           }
         />
 
+        {personalGoals.length === 0 ? (
+          <FinancialCard>
+            <div className="py-8 text-center space-y-3">
+              <p className="text-sm text-[var(--text-muted)]">
+                No savings goals yet. Create a goal for emergencies, travel, or business reserves.
+              </p>
+              <Button size="sm" onClick={() => setGoalOpen(true)}>
+                <Target className="w-3.5 h-3.5" />
+                Create First Goal
+              </Button>
+            </div>
+          </FinancialCard>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {personalGoals.map((g) => {
             const pct = g.targetAmount > 0 ? Math.min(100, Math.round((g.savedAmount / g.targetAmount) * 100)) : 0;
@@ -2181,6 +2232,7 @@ export function PersonalFinancePage({
             );
           })}
         </div>
+        )}
 
         <FinancialCard title="Personal Debts & IOUs (Lent vs Borrowed)">
           {personalDebts.length === 0 ? (
@@ -2249,66 +2301,127 @@ export function PersonalFinancePage({
   }
 
   if (section === 'analytics') {
-    const incomeList = Array.from(summary.incomeByCat.entries()).sort((a, b) => b[1] - a[1]);
-    const expenseList = Array.from(summary.expenseByCat.entries()).sort((a, b) => b[1] - a[1]);
+    const rRange = getPresetDateRange(reportPreset);
+    let rIncome = 0;
+    let rExpense = 0;
+    const rIncomeMap = new Map<string, number>();
+    const rExpenseMap = new Map<string, number>();
+
+    for (const tx of scopedTransactions) {
+      if (tx.date < rRange.from || tx.date > rRange.to) continue;
+      if (tx.kind === 'income') {
+        rIncome += tx.amount;
+        rIncomeMap.set(tx.category, (rIncomeMap.get(tx.category) || 0) + tx.amount);
+      } else if (tx.kind === 'expense') {
+        rExpense += tx.amount;
+        rExpenseMap.set(tx.category, (rExpenseMap.get(tx.category) || 0) + tx.amount);
+      }
+    }
+
+    const rSavings = rIncome - rExpense;
+    const rSavingsRate = rIncome > 0 ? Math.round((rSavings / rIncome) * 100) : 0;
+    const incomeList = Array.from(rIncomeMap.entries()).sort((a, b) => b[1] - a[1]);
+    const expenseList = Array.from(rExpenseMap.entries()).sort((a, b) => b[1] - a[1]);
+    const rSegments = expenseList.slice(0, 6).map(([label, value], idx) => ({
+      label,
+      value,
+      color: SPEND_COLORS[idx % SPEND_COLORS.length],
+    }));
 
     return (
       <div className="space-y-5">
         <PageHeader
-          title="Personal Financial Analytics"
+          title={activeBook ? `${activeBook.name} — Reports` : 'All Cashbooks — Reports'}
           subtitle="Income sources, spending breakdown, and savings performance"
+          actions={
+            <div className="flex items-center gap-1.5">
+              {(['this_week', 'this_month', 'last_month', 'all'] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setReportPreset(p)}
+                  className={`px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${
+                    reportPreset === p
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {p.replace(/_/g, ' ')}
+                </button>
+              ))}
+            </div>
+          }
         />
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <MetricCard
-            label="This Month Income"
-            value={formatMoney(summary.monthIncome, currency)}
+            label="Period Income"
+            value={formatMoney(rIncome, currency)}
             tone="success"
           />
           <MetricCard
-            label="This Month Expenses"
-            value={formatMoney(summary.monthExpense, currency)}
+            label="Period Expenses"
+            value={formatMoney(rExpense, currency)}
             tone="danger"
           />
           <MetricCard
-            label="Monthly Savings"
-            value={formatMoney(summary.monthSavings, currency)}
+            label="Net Savings"
+            value={formatMoney(rSavings, currency, { showSign: true })}
             tone="primary"
           />
-          <MetricCard label="Savings Rate" value={`${summary.savingsRate}%`} />
+          <MetricCard label="Savings Rate" value={`${rSavingsRate}%`} />
         </div>
 
+        <FinancialCard title="Spending Distribution">
+          <DonutChart
+            segments={rSegments}
+            currency={currency}
+            centerLabel="Spent"
+            centerValue={formatMoney(rExpense, currency, { compact: true })}
+          />
+        </FinancialCard>
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <FinancialCard title="Income by Source (This Month)">
+          <FinancialCard title="Income by Source">
             {incomeList.length === 0 ? (
-              <p className="text-sm text-[var(--text-muted)]">No income this month.</p>
+              <p className="text-sm text-[var(--text-muted)]">No income in this period.</p>
             ) : (
               <div className="divide-y divide-[var(--border)]">
-                {incomeList.map(([cat, amt]) => (
-                  <div key={cat} className="py-2.5 flex justify-between text-sm">
-                    <span className="font-medium">{cat}</span>
-                    <span className="font-bold tabular-nums text-[var(--success)]">
-                      {formatMoney(amt, currency)}
-                    </span>
-                  </div>
-                ))}
+                {incomeList.map(([cat, amt]) => {
+                  const pct = rIncome > 0 ? Math.round((amt / rIncome) * 100) : 0;
+                  return (
+                    <div key={cat} className="py-2.5 flex justify-between text-sm">
+                      <span className="font-medium">
+                        {cat} <span className="text-xs text-[var(--text-muted)]">({pct}%)</span>
+                      </span>
+                      <span className="font-bold tabular-nums text-[var(--success)]">
+                        {formatMoney(amt, currency)}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </FinancialCard>
 
-          <FinancialCard title="Expenses by Category (This Month)">
+          <FinancialCard title="Expenses by Category">
             {expenseList.length === 0 ? (
-              <p className="text-sm text-[var(--text-muted)]">No expenses this month.</p>
+              <p className="text-sm text-[var(--text-muted)]">No expenses in this period.</p>
             ) : (
               <div className="divide-y divide-[var(--border)]">
-                {expenseList.map(([cat, amt]) => (
-                  <div key={cat} className="py-2.5 flex justify-between text-sm">
-                    <span className="font-medium">{cat}</span>
-                    <span className="font-bold tabular-nums text-[var(--danger)]">
-                      {formatMoney(amt, currency)}
-                    </span>
-                  </div>
-                ))}
+                {expenseList.map(([cat, amt]) => {
+                  const pct = rExpense > 0 ? Math.round((amt / rExpense) * 100) : 0;
+                  return (
+                    <div key={cat} className="py-2.5 flex justify-between text-sm">
+                      <span className="font-medium">
+                        {cat} <span className="text-xs text-[var(--text-muted)]">({pct}%)</span>
+                      </span>
+                      <span className="font-bold tabular-nums text-[var(--danger)]">
+                        {formatMoney(amt, currency)}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </FinancialCard>
