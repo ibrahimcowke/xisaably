@@ -305,11 +305,10 @@ function SearchableCategorySelect({
                       setOpen(false);
                       setSearch('');
                     }}
-                    className={`w-full text-start px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-xs transition-colors ${
-                      selected
-                        ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold'
-                        : 'hover:bg-[var(--surface-elevated)] text-[var(--text)]'
-                    }`}
+                    className={`w-full text-start px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-xs transition-colors ${selected
+                      ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold'
+                      : 'hover:bg-[var(--surface-elevated)] text-[var(--text)]'
+                      }`}
                   >
                     <span className="flex items-center gap-2.5 truncate">
                       <CategoryIcon category={cat} className="w-4 h-4 shrink-0" />
@@ -438,6 +437,7 @@ export function PersonalFinancePage({
   };
 
   // Profile Settings Form
+  const [editingProfile, setEditingProfile] = useState(false);
   const [profileName, setProfileName] = useState(user?.name || '');
   const [profileBusinessName, setProfileBusinessName] = useState(activeBusiness?.name || '');
   const [profilePhone, setProfilePhone] = useState(activeBusiness?.phone || '');
@@ -722,8 +722,8 @@ export function PersonalFinancePage({
       kind === 'income'
         ? PERSONAL_INCOME_CATEGORIES[0]
         : kind === 'expense'
-        ? PERSONAL_EXPENSE_CATEGORIES[0]
-        : 'Transfer'
+          ? PERSONAL_EXPENSE_CATEGORIES[0]
+          : 'Transfer'
     );
     setTxAccountId(accounts[0]?.id || '');
     setTxToAccountId(accounts[1]?.id || accounts[0]?.id || '');
@@ -961,8 +961,8 @@ export function PersonalFinancePage({
           txModalKind === 'income'
             ? 'Add Personal Income'
             : txModalKind === 'expense'
-            ? 'Add Personal Expense'
-            : 'Transfer Between Wallets'
+              ? 'Add Personal Expense'
+              : 'Transfer Between Wallets'
         }
       >
         <form onSubmit={handleSaveTx} className="space-y-3.5">
@@ -1511,9 +1511,8 @@ export function PersonalFinancePage({
         onClose={() => setPayingDebt(null)}
         title={
           payingDebt
-            ? `${payingDebt.direction === 'lent' ? 'Receive Repayment' : 'Pay Back'} — ${
-                payingDebt.personName
-              }`
+            ? `${payingDebt.direction === 'lent' ? 'Receive Repayment' : 'Pay Back'} — ${payingDebt.personName
+            }`
             : ''
         }
       >
@@ -1773,11 +1772,10 @@ export function PersonalFinancePage({
               key={p}
               type="button"
               onClick={() => setPreset(p)}
-              className={`shrink-0 px-3 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${
-                preset === p
-                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
-              }`}
+              className={`shrink-0 px-3 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${preset === p
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+                }`}
             >
               {p.replace(/_/g, ' ')}
             </button>
@@ -1839,11 +1837,10 @@ export function PersonalFinancePage({
                 key={k}
                 type="button"
                 onClick={() => setKindFilter(k)}
-                className={`px-2 sm:px-3 py-1.5 rounded-[6px] text-xs font-semibold border capitalize text-center ${
-                  kindFilter === k
-                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                    : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
-                }`}
+                className={`px-2 sm:px-3 py-1.5 rounded-[6px] text-xs font-semibold border capitalize text-center ${kindFilter === k
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+                  }`}
               >
                 {k}
               </button>
@@ -1900,137 +1897,135 @@ export function PersonalFinancePage({
           </div>
 
           <FinancialCard>
-          {filteredTransactions.length === 0 ? (
-            <div className="py-8 text-center space-y-3">
-              <p className="text-sm text-[var(--text-muted)]">
-                No cashbook entries match this filter.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-2 no-print">
-                {(query ||
-                  walletFilter !== 'all' ||
-                  categoryFilter !== 'all' ||
-                  kindFilter !== 'all' ||
-                  preset !== 'all') && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setQuery('');
-                      setWalletFilter('all');
-                      setCategoryFilter('all');
-                      setKindFilter('all');
-                      setPreset('all');
-                    }}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Reset Filters
+            {filteredTransactions.length === 0 ? (
+              <div className="py-8 text-center space-y-3">
+                <p className="text-sm text-[var(--text-muted)]">
+                  No cashbook entries match this filter.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 no-print">
+                  {(query ||
+                    walletFilter !== 'all' ||
+                    categoryFilter !== 'all' ||
+                    kindFilter !== 'all' ||
+                    preset !== 'all') && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setQuery('');
+                          setWalletFilter('all');
+                          setCategoryFilter('all');
+                          setKindFilter('all');
+                          setPreset('all');
+                        }}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Reset Filters
+                      </Button>
+                    )}
+                  <Button size="sm" onClick={() => openTxModal('income')}>
+                    <Plus className="w-3.5 h-3.5" />
+                    Cash In (+)
                   </Button>
-                )}
-                <Button size="sm" onClick={() => openTxModal('income')}>
-                  <Plus className="w-3.5 h-3.5" />
-                  Cash In (+)
-                </Button>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="divide-y divide-[var(--border)]">
-              {filteredTransactions.map((tx) => (
-                <div key={tx.id} className="py-3 flex items-center justify-between gap-2 sm:gap-3">
-                  <button
-                    type="button"
-                    onClick={() => openEditTx(tx)}
-                    className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 text-start"
-                  >
-                    <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                        tx.kind === 'income'
+            ) : (
+              <div className="divide-y divide-[var(--border)]">
+                {filteredTransactions.map((tx) => (
+                  <div key={tx.id} className="py-3 flex items-center justify-between gap-2 sm:gap-3">
+                    <button
+                      type="button"
+                      onClick={() => openEditTx(tx)}
+                      className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 text-start"
+                    >
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tx.kind === 'income'
                           ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                           : tx.kind === 'expense'
-                          ? 'bg-red-500/12 text-red-700 dark:text-red-300'
-                          : 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
-                      }`}
-                    >
-                      {tx.kind === 'transfer' ? (
-                        <ArrowLeftRight className="w-4 h-4" />
-                      ) : (
-                        <CategoryIcon category={tx.category} className="w-4 h-4" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-sm truncate">{tx.title}</div>
-                      <div className="text-xs text-[var(--text-muted)] truncate">
-                        {formatDisplayDate(tx.date)} • {tx.category} • {tx.accountName}
+                            ? 'bg-red-500/12 text-red-700 dark:text-red-300'
+                            : 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                          }`}
+                      >
+                        {tx.kind === 'transfer' ? (
+                          <ArrowLeftRight className="w-4 h-4" />
+                        ) : (
+                          <CategoryIcon category={tx.category} className="w-4 h-4" />
+                        )}
                       </div>
-                      {tx.notes && (
-                        <div className="text-[11px] text-[var(--text-secondary)] truncate">
-                          {tx.notes}
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm truncate">{tx.title}</div>
+                        <div className="text-xs text-[var(--text-muted)] truncate">
+                          {formatDisplayDate(tx.date)} • {tx.category} • {tx.accountName}
                         </div>
-                      )}
-                    </div>
-                  </button>
+                        {tx.notes && (
+                          <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                            {tx.notes}
+                          </div>
+                        )}
+                      </div>
+                    </button>
 
-                  <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                    <div className="text-end me-1">
-                      <div
-                        className={`font-bold tabular-nums text-sm ${
-                          tx.kind === 'income'
+                    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                      <div className="text-end me-1">
+                        <div
+                          className={`font-bold tabular-nums text-sm ${tx.kind === 'income'
                             ? 'text-[var(--success)]'
                             : tx.kind === 'expense'
-                            ? 'text-[var(--danger)]'
-                            : 'text-[var(--text)]'
-                        }`}
-                      >
-                        {tx.kind === 'income' ? '+' : tx.kind === 'expense' ? '-' : ''}
-                        {formatMoney(tx.amount, currency)}
+                              ? 'text-[var(--danger)]'
+                              : 'text-[var(--text)]'
+                            }`}
+                        >
+                          {tx.kind === 'income' ? '+' : tx.kind === 'expense' ? '-' : ''}
+                          {formatMoney(tx.amount, currency)}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                          Bal: {formatMoney(tx.runningBalance, currency)}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                        Bal: {formatMoney(tx.runningBalance, currency)}
-                      </div>
-                    </div>
-                    {tx.recurring !== 'none' && (
+                      {tx.recurring !== 'none' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          title={`Repeat (${tx.recurring})`}
+                          onClick={async () => {
+                            await db.personalTransactions.add({
+                              ...tx,
+                              id: uid('ptx'),
+                              date: today,
+                              createdAt: new Date().toISOString(),
+                            });
+                            await refresh();
+                          }}
+                        >
+                          <Repeat className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
-                        title={`Repeat (${tx.recurring})`}
+                        title="Edit"
+                        onClick={() => openEditTx(tx)}
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        title="Delete"
                         onClick={async () => {
-                          await db.personalTransactions.add({
-                            ...tx,
-                            id: uid('ptx'),
-                            date: today,
-                            createdAt: new Date().toISOString(),
-                          });
+                          const { runningBalance: _rb, ...rawTx } = tx;
+                          await db.personalTransactions.delete(tx.id);
                           await refresh();
+                          showToast(`Deleted "${tx.title}"`, rawTx);
                         }}
                       >
-                        <Repeat className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                       </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      title="Edit"
-                      onClick={() => openEditTx(tx)}
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      title="Delete"
-                      onClick={async () => {
-                        const { runningBalance: _rb, ...rawTx } = tx;
-                        await db.personalTransactions.delete(tx.id);
-                        await refresh();
-                        showToast(`Deleted "${tx.title}"`, rawTx);
-                      }}
-                    >
-                      <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                    </Button>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
           </FinancialCard>
         </div>
 
@@ -2079,68 +2074,66 @@ export function PersonalFinancePage({
             </div>
           </FinancialCard>
         ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {personalBudgets.map((b) => {
-            const spent = summary.expenseByCat.get(b.category) || 0;
-            const pct = b.monthlyLimit > 0 ? Math.min(100, Math.round((spent / b.monthlyLimit) * 100)) : 0;
-            const over = spent > b.monthlyLimit;
-            return (
-              <FinancialCard key={b.id}>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="font-semibold text-sm flex items-center gap-2">
-                    <CategoryIcon category={b.category} className="w-4 h-4 text-[var(--primary)]" />
-                    {b.category}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-xs font-bold tabular-nums ${
-                        over ? 'text-[var(--danger)]' : 'text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {formatMoney(spent, currency)} / {formatMoney(b.monthlyLimit, currency)} ({pct}%)
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {personalBudgets.map((b) => {
+              const spent = summary.expenseByCat.get(b.category) || 0;
+              const pct = b.monthlyLimit > 0 ? Math.min(100, Math.round((spent / b.monthlyLimit) * 100)) : 0;
+              const over = spent > b.monthlyLimit;
+              return (
+                <FinancialCard key={b.id}>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="font-semibold text-sm flex items-center gap-2">
+                      <CategoryIcon category={b.category} className="w-4 h-4 text-[var(--primary)]" />
+                      {b.category}
                     </span>
-                    <button
-                      type="button"
-                      title="Edit Budget"
-                      onClick={() => {
-                        setBCategory(b.category);
-                        setBLimit(String(fromMinorUnits(b.monthlyLimit, currency)));
-                        setBudgetOpen(true);
-                      }}
-                      className="p-1 text-[var(--text-muted)] hover:text-[var(--text)]"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Delete Budget"
-                      onClick={async () => {
-                        await db.personalBudgets.delete(b.id);
-                        await refresh();
-                      }}
-                      className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)]"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-xs font-bold tabular-nums ${over ? 'text-[var(--danger)]' : 'text-[var(--text-secondary)]'
+                          }`}
+                      >
+                        {formatMoney(spent, currency)} / {formatMoney(b.monthlyLimit, currency)} ({pct}%)
+                      </span>
+                      <button
+                        type="button"
+                        title="Edit Budget"
+                        onClick={() => {
+                          setBCategory(b.category);
+                          setBLimit(String(fromMinorUnits(b.monthlyLimit, currency)));
+                          setBudgetOpen(true);
+                        }}
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text)]"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete Budget"
+                        onClick={async () => {
+                          await db.personalBudgets.delete(b.id);
+                          await refresh();
+                        }}
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <div className="h-2.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      over ? 'bg-[var(--danger)]' : pct >= 80 ? 'bg-[var(--warning)]' : 'bg-[var(--primary)]'
-                    }`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                <div className="text-xs text-[var(--text-muted)] mt-2">
-                  {over
-                    ? `Over budget by ${formatMoney(spent - b.monthlyLimit, currency)}`
-                    : `${formatMoney(b.monthlyLimit - spent, currency)} remaining`}
-                </div>
-              </FinancialCard>
-            );
-          })}
-        </div>
+                  <div className="h-2.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${over ? 'bg-[var(--danger)]' : pct >= 80 ? 'bg-[var(--warning)]' : 'bg-[var(--primary)]'
+                        }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <div className="text-xs text-[var(--text-muted)] mt-2">
+                    {over
+                      ? `Over budget by ${formatMoney(spent - b.monthlyLimit, currency)}`
+                      : `${formatMoney(b.monthlyLimit - spent, currency)} remaining`}
+                  </div>
+                </FinancialCard>
+              );
+            })}
+          </div>
         )}
         {modals}
       </div>
@@ -2180,58 +2173,58 @@ export function PersonalFinancePage({
             </div>
           </FinancialCard>
         ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {personalGoals.map((g) => {
-            const pct = g.targetAmount > 0 ? Math.min(100, Math.round((g.savedAmount / g.targetAmount) * 100)) : 0;
-            return (
-              <FinancialCard
-                key={g.id}
-                title={g.name}
-                subtitle={g.deadline ? `Target date: ${formatDisplayDate(g.deadline)}` : undefined}
-                action={
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        setContributingGoal(g);
-                        setGoalContribAmt('100');
-                      }}
-                    >
-                      <PiggyBank className="w-3.5 h-3.5 text-[var(--primary)]" />
-                      Add
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={async () => {
-                        await db.personalGoals.delete(g.id);
-                        await refresh();
-                      }}
-                    >
-                      <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                    </Button>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {personalGoals.map((g) => {
+              const pct = g.targetAmount > 0 ? Math.min(100, Math.round((g.savedAmount / g.targetAmount) * 100)) : 0;
+              return (
+                <FinancialCard
+                  key={g.id}
+                  title={g.name}
+                  subtitle={g.deadline ? `Target date: ${formatDisplayDate(g.deadline)}` : undefined}
+                  action={
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setContributingGoal(g);
+                          setGoalContribAmt('100');
+                        }}
+                      >
+                        <PiggyBank className="w-3.5 h-3.5 text-[var(--primary)]" />
+                        Add
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={async () => {
+                          await db.personalGoals.delete(g.id);
+                          await refresh();
+                        }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      </Button>
+                    </div>
+                  }
+                >
+                  <div className="flex justify-between text-xs mb-2">
+                    <span className="font-semibold tabular-nums">
+                      {formatMoney(g.savedAmount, currency)} saved
+                    </span>
+                    <span className="text-[var(--text-muted)] tabular-nums">
+                      Goal: {formatMoney(g.targetAmount, currency)} ({pct}%)
+                    </span>
                   </div>
-                }
-              >
-                <div className="flex justify-between text-xs mb-2">
-                  <span className="font-semibold tabular-nums">
-                    {formatMoney(g.savedAmount, currency)} saved
-                  </span>
-                  <span className="text-[var(--text-muted)] tabular-nums">
-                    Goal: {formatMoney(g.targetAmount, currency)} ({pct}%)
-                  </span>
-                </div>
-                <div className="h-2.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[var(--primary)] transition-all duration-500"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </FinancialCard>
-            );
-          })}
-        </div>
+                  <div className="h-2.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[var(--primary)] transition-all duration-500"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </FinancialCard>
+              );
+            })}
+          </div>
         )}
 
         <FinancialCard title="Personal Debts & IOUs (Lent vs Borrowed)">
@@ -2246,11 +2239,10 @@ export function PersonalFinancePage({
                     <div>
                       <div className="flex items-center gap-2">
                         <span
-                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                            d.direction === 'lent'
-                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
-                          }`}
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${d.direction === 'lent'
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                            }`}
                         >
                           {d.direction === 'lent' ? 'Lent' : 'Borrowed'}
                         </span>
@@ -2340,11 +2332,10 @@ export function PersonalFinancePage({
                   key={p}
                   type="button"
                   onClick={() => setReportPreset(p)}
-                  className={`px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${
-                    reportPreset === p
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
-                  }`}
+                  className={`px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${reportPreset === p
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                    : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+                    }`}
                 >
                   {p.replace(/_/g, ' ')}
                 </button>
@@ -2446,12 +2437,172 @@ export function PersonalFinancePage({
   }
 
   if (section === 'settings') {
+    const displayName = firebaseUser?.displayName || user?.name || 'Personal Cashbook';
+    const displayEmail = firebaseUser?.email || user?.email || 'Local offline profile';
+    const initials = displayName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || '')
+      .join('') || 'P';
+
     return (
       <div className="space-y-5">
         <PageHeader
-          title="Settings & Google Account"
-          subtitle="Manage Firebase Google Sign-In, multi-books, wallets, appearance, currency, and backups"
+          title="Profile & Settings"
+          subtitle="Your account profile, multi-books, cloud sync, themes, and backups"
         />
+
+        {/* User Profile Hero Card */}
+        <FinancialCard>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              {firebaseUser?.photoURL ? (
+                <img
+                  src={firebaseUser.photoURL}
+                  alt={displayName}
+                  className="w-14 h-14 rounded-full object-cover border-2 border-[var(--primary)]/30 shrink-0"
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-display font-bold text-lg shrink-0">
+                  {initials}
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-lg font-bold text-[var(--text)] truncate">
+                    {displayName}
+                  </h2>
+                  <span
+                    className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${
+                      firebaseUser
+                        ? 'bg-emerald-500/15 text-[var(--success)]'
+                        : 'bg-[var(--surface-elevated)] text-[var(--text-muted)] border border-[var(--border)]'
+                    }`}
+                  >
+                    {firebaseUser ? 'Google Connected' : 'Local Profile'}
+                  </span>
+                </div>
+                <div className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
+                  {activeBusiness?.name || 'Hisaably Personal'} · {displayEmail}
+                </div>
+                {activeBusiness?.phone && (
+                  <div className="text-xs text-[var(--text-muted)] mt-0.5">
+                    {activeBusiness.phone}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setEditingProfile((v) => !v)}
+              className="self-start sm:self-center shrink-0"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              {editingProfile ? 'Close Editor' : 'Edit Profile'}
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4 pt-4 border-t border-[var(--border)]">
+            <div className="p-2.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)]">
+              <div className="text-[11px] text-[var(--text-muted)]">Cashbooks</div>
+              <div className="text-sm font-bold font-mono-num text-[var(--text)] mt-0.5">
+                {cashBooks.length}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)]">
+              <div className="text-[11px] text-[var(--text-muted)]">Total Entries</div>
+              <div className="text-sm font-bold font-mono-num text-[var(--text)] mt-0.5">
+                {personalTransactions.length}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)]">
+              <div className="text-[11px] text-[var(--text-muted)]">Savings Goals</div>
+              <div className="text-sm font-bold font-mono-num text-[var(--text)] mt-0.5">
+                {personalGoals.length}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)]">
+              <div className="text-[11px] text-[var(--text-muted)]">Currency</div>
+              <div className="text-sm font-bold font-mono-num text-[var(--primary)] mt-0.5">
+                {currency}
+              </div>
+            </div>
+          </div>
+
+          {profileSavedMsg && (
+            <div className="mt-3 p-2 rounded-[6px] bg-[var(--primary-soft)] text-xs font-medium text-[var(--primary)]">
+              {profileSavedMsg}
+            </div>
+          )}
+
+          {editingProfile && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await updateUserProfile({
+                  name: profileName,
+                  businessName: profileBusinessName,
+                  phone: profilePhone,
+                });
+                setEditingProfile(false);
+                setProfileSavedMsg('Profile updated.');
+                setTimeout(() => setProfileSavedMsg(null), 3000);
+              }}
+              className="mt-4 pt-4 border-t border-[var(--border)] space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Your Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={profileName}
+                    onChange={(e) => setProfileName(e.target.value)}
+                    placeholder="e.g. Ibrahim Hassan"
+                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Workspace / Ledger Title
+                  </label>
+                  <input
+                    type="text"
+                    value={profileBusinessName}
+                    onChange={(e) => setProfileBusinessName(e.target.value)}
+                    placeholder="Hisaably Personal"
+                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={profilePhone}
+                    onChange={(e) => setProfilePhone(e.target.value)}
+                    placeholder="+252 61 ..."
+                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button size="sm" type="button" variant="secondary" onClick={() => setEditingProfile(false)}>
+                  Cancel
+                </Button>
+                <Button size="sm" type="submit">
+                  Save Profile
+                </Button>
+              </div>
+            </form>
+          )}
+        </FinancialCard>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Multi-Books Manager */}
@@ -2471,11 +2622,10 @@ export function PersonalFinancePage({
                 return (
                   <div
                     key={book.id}
-                    className={`flex items-center justify-between gap-3 p-2.5 rounded-[6px] border text-xs ${
-                      isActive
-                        ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
-                        : 'border-[var(--border)] bg-[var(--surface-elevated)]'
-                    }`}
+                    className={`flex items-center justify-between gap-3 p-2.5 rounded-[6px] border text-xs ${isActive
+                      ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
+                      : 'border-[var(--border)] bg-[var(--surface-elevated)]'
+                      }`}
                   >
                     <button
                       type="button"
@@ -2497,9 +2647,8 @@ export function PersonalFinancePage({
                     </button>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span
-                        className={`font-mono-num font-bold ${
-                          balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
-                        }`}
+                        className={`font-mono-num font-bold ${balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
+                          }`}
                       >
                         {formatMoney(balance, currency)}
                       </span>
@@ -2530,79 +2679,6 @@ export function PersonalFinancePage({
                 );
               })}
             </div>
-          </FinancialCard>
-
-          {/* Profile Settings */}
-          <FinancialCard
-            title="Profile Settings"
-            subtitle="Customize your display name, workspace label, and phone number"
-          >
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await updateUserProfile({
-                  name: profileName,
-                  businessName: profileBusinessName,
-                  phone: profilePhone,
-                });
-                setProfileSavedMsg('Profile saved.');
-                setTimeout(() => setProfileSavedMsg(null), 3000);
-              }}
-              className="space-y-3"
-            >
-              {profileSavedMsg && (
-                <div className="p-2 rounded-[6px] bg-[var(--primary-soft)] text-xs font-medium text-[var(--primary)]">
-                  {profileSavedMsg}
-                </div>
-              )}
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  Your Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={profileName}
-                  onChange={(e) => setProfileName(e.target.value)}
-                  placeholder="e.g. Ibrahim Hassan"
-                  className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    Workspace / Ledger Title
-                  </label>
-                  <input
-                    type="text"
-                    value={profileBusinessName}
-                    onChange={(e) => setProfileBusinessName(e.target.value)}
-                    placeholder="Hisaably Personal"
-                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={profilePhone}
-                    onChange={(e) => setProfilePhone(e.target.value)}
-                    placeholder="+252 61 ..."
-                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  {user?.email || 'personal@hisaably.com'}
-                </span>
-                <Button size="sm" type="submit">
-                  Save Profile
-                </Button>
-              </div>
-            </form>
           </FinancialCard>
 
           {/* Firebase Google Login & Cloud Sync */}
@@ -2641,23 +2717,22 @@ export function PersonalFinancePage({
                     </div>
                   </div>
                   <span
-                    className={`shrink-0 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${
-                      cloudSyncStatus === 'synced'
-                        ? 'bg-emerald-500/15 text-[var(--success)]'
-                        : cloudSyncStatus === 'syncing'
+                    className={`shrink-0 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${cloudSyncStatus === 'synced'
+                      ? 'bg-emerald-500/15 text-[var(--success)]'
+                      : cloudSyncStatus === 'syncing'
                         ? 'bg-amber-500/15 text-[var(--warning)]'
                         : cloudSyncStatus === 'error'
-                        ? 'bg-red-500/15 text-[var(--danger)]'
-                        : 'bg-[var(--surface)] text-[var(--text-muted)]'
-                    }`}
+                          ? 'bg-red-500/15 text-[var(--danger)]'
+                          : 'bg-[var(--surface)] text-[var(--text-muted)]'
+                      }`}
                   >
                     {cloudSyncStatus === 'syncing'
                       ? 'Syncing...'
                       : cloudSyncStatus === 'synced'
-                      ? 'Synced'
-                      : cloudSyncStatus === 'error'
-                      ? 'Sync Error'
-                      : 'Ready'}
+                        ? 'Synced'
+                        : cloudSyncStatus === 'error'
+                          ? 'Sync Error'
+                          : 'Ready'}
                   </span>
                 </div>
 
@@ -2746,11 +2821,10 @@ export function PersonalFinancePage({
                         key={opt.id}
                         type="button"
                         onClick={() => setMode(opt.id)}
-                        className={`flex items-center gap-2 p-2 rounded-[6px] border text-left text-xs font-medium transition-colors ${
-                          active
-                            ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)]'
-                            : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-                        }`}
+                        className={`flex items-center gap-2 p-2 rounded-[6px] border text-left text-xs font-medium transition-colors ${active
+                          ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)]'
+                          : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+                          }`}
                       >
                         <span
                           className="w-4 h-4 rounded-full border border-black/15 shrink-0 flex items-center justify-center"
@@ -2900,9 +2974,8 @@ export function PersonalFinancePage({
               {activeBook ? activeBook.name : 'All Cashbooks'} · Net Balance
             </div>
             <div
-              className={`text-2xl font-bold font-mono-num tracking-tight mt-0.5 ${
-                summary.netCash >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
-              }`}
+              className={`text-2xl font-bold font-mono-num tracking-tight mt-0.5 ${summary.netCash >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
+                }`}
             >
               {formatMoney(summary.netCash, currency)}
             </div>
@@ -2943,9 +3016,8 @@ export function PersonalFinancePage({
 
       {/* Multi-Books Switcher Strip */}
       <div
-        className={`${
-          cashBooks.length <= 1 ? 'hidden sm:flex' : 'flex'
-        } items-center gap-2 overflow-x-auto pb-1`}
+        className={`${cashBooks.length <= 1 ? 'hidden sm:flex' : 'flex'
+          } items-center gap-2 overflow-x-auto pb-1`}
       >
         {bookSummaries.map(({ book, balance }) => {
           const isActive = activeBookId === book.id;
@@ -2954,18 +3026,16 @@ export function PersonalFinancePage({
               key={book.id}
               type="button"
               onClick={() => setActiveBookId(book.id)}
-              className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] border text-xs font-medium transition-colors ${
-                isActive
-                  ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
-                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-              }`}
+              className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] border text-xs font-medium transition-colors ${isActive
+                ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
+                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+                }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
               <span>{book.name}</span>
               <span
-                className={`font-mono-num text-[11px] ${
-                  isActive ? 'text-white/90' : balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
-                }`}
+                className={`font-mono-num text-[11px] ${isActive ? 'text-white/90' : balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
+                  }`}
               >
                 {formatMoney(balance, currency)}
               </span>
@@ -2976,11 +3046,10 @@ export function PersonalFinancePage({
           <button
             type="button"
             onClick={() => setActiveBookId('all')}
-            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border text-xs font-medium transition-colors ${
-              activeBookId === 'all'
-                ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
-                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-            }`}
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border text-xs font-medium transition-colors ${activeBookId === 'all'
+              ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
+              : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+              }`}
           >
             All Books ({cashBooks.length})
           </button>
@@ -3140,9 +3209,8 @@ export function PersonalFinancePage({
                 </div>
               </div>
               <span
-                className={`font-bold tabular-nums shrink-0 ${
-                  tx.kind === 'income' ? 'text-[var(--success)]' : 'text-[var(--danger)]'
-                }`}
+                className={`font-bold tabular-nums shrink-0 ${tx.kind === 'income' ? 'text-[var(--success)]' : 'text-[var(--danger)]'
+                  }`}
               >
                 {tx.kind === 'income' ? '+' : '-'}
                 {formatMoney(tx.amount, currency)}

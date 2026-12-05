@@ -25,7 +25,7 @@ import { BrandLogo } from '../ui/BrandLogo';
 import { Dialog, SearchBar } from '../ui/Primitives';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { activeBusiness, updatePreferences, firebaseUser, signInWithGoogle, signOutGoogle } = useAuth();
+  const { user, activeBusiness, updatePreferences, firebaseUser, signInWithGoogle, signOutGoogle } = useAuth();
   const { t, language, setLanguage } = useI18n();
   const { mode, setMode } = useTheme();
   const {
@@ -290,15 +290,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <NavLink
               to="/settings"
-              aria-label="Settings"
+              aria-label="Profile & Settings"
               className={({ isActive }) =>
-                `lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-[6px] border transition-colors ${isActive
-                  ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
-                  : 'bg-[var(--surface-elevated)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                `lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-full border transition-colors overflow-hidden ${isActive
+                  ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/25'
+                  : 'border-[var(--border)] bg-[var(--surface-elevated)] hover:border-[var(--primary)]'
                 }`
               }
             >
-              <Settings className="w-4 h-4" />
+              {firebaseUser?.photoURL ? (
+                <img
+                  src={firebaseUser.photoURL}
+                  alt={firebaseUser.displayName || 'Profile'}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="w-full h-full flex items-center justify-center bg-[var(--primary-soft)] text-[var(--primary)] text-xs font-bold">
+                  {(firebaseUser?.displayName || user?.name || 'P').slice(0, 1).toUpperCase()}
+                </span>
+              )}
             </NavLink>
           </div>
         </header>
