@@ -1,5 +1,6 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type {
+  Account,
   CashBook,
   CurrencyCode,
   PersonalBudget,
@@ -15,6 +16,7 @@ export interface CloudCashbookSnapshot {
   version: number;
   updatedAt: string;
   cashBooks: CashBook[];
+  accounts?: Account[];
   personalTransactions: PersonalTransaction[];
   personalBudgets: PersonalBudget[];
   personalGoals: PersonalGoal[];
@@ -32,6 +34,10 @@ function getSnapshotRef(uid: string) {
   return doc(firestore, 'users', uid, 'cashbook', 'snapshot');
 }
 
+function sanitizeForFirestore<T>(data: T): T {
+  return JSON.parse(JSON.stringify(data)) as T;
+}
+
 function mergeById<T extends { id: string }>(localItems: T[], cloudItems: T[]): T[] {
   const map = new Map<string, T>();
   for (const item of localItems) map.set(item.id, item);
@@ -42,6 +48,7 @@ function mergeById<T extends { id: string }>(localItems: T[], cloudItems: T[]): 
 export async function buildLocalSnapshot(): Promise<CloudCashbookSnapshot> {
   const [
     cashBooks,
+    accounts,
     personalTransactions,
     personalBudgets,
     personalGoals,
@@ -50,6 +57,7 @@ export async function buildLocalSnapshot(): Promise<CloudCashbookSnapshot> {
     business,
   ] = await Promise.all([
     db.cashBooks.toArray(),
+    db.accounts.toArray(),
     db.personalTransactions.toArray(),
     db.personalBudgets.toArray(),
     db.personalGoals.toArray(),
@@ -58,10 +66,11 @@ export async function buildLocalSnapshot(): Promise<CloudCashbookSnapshot> {
     db.businesses.toCollection().first(),
   ]);
 
-  return {
-    version: 2,
+  return sanitizeForFirestore({
+    version: 3,
     updatedAt: new Date().toISOString(),
     cashBooks,
+    accounts,
     personalTransactions,
     personalBudgets,
     personalGoals,
@@ -72,13 +81,20 @@ export async function buildLocalSnapshot(): Promise<CloudCashbookSnapshot> {
       businessName: business?.name,
       currency: business?.currency,
     },
-  };
+  });
 }
 
 async function applySnapshotToLocal(snapshot: CloudCashbookSnapshot): Promise<void> {
   await db.transaction(
     'rw',
-    [db.cashBooks, db.personalTransactions, db.personalBudgets, db.personalGoals, db.personalDebts],
+    [
+      db.cashBooks,
+      db.accounts,
+      db.personalTransactions,
+      db.personalBudgets,
+      db.personalGoals,
+      db.personalDebts,
+    ],
     async () => {
       await Promise.all([
         db.cashBooks.clear(),
@@ -91,6 +107,9 @@ async function applySnapshotToLocal(snapshot: CloudCashbookSnapshot): Promise<vo
         await db.cashBooks.bulkPut(snapshot.cashBooks);
       } else {
         await ensureDefaultCashBook();
+      }
+      if (snapshot.accounts?.length) {
+        await db.accounts.bulkPut(snapshot.accounts);
       }
       if (snapshot.personalTransactions?.length) {
         await db.personalTransactions.bulkPut(snapshot.personalTransactions);
@@ -124,7 +143,7 @@ async function applySnapshotToLocal(snapshot: CloudCashbookSnapshot): Promise<vo
 
 export async function pushLocalToCloud(uid: string): Promise<string> {
   const snapshot = await buildLocalSnapshot();
-  await setDoc(getSnapshotRef(uid), snapshot);
+  await setDoc(getSnapshotRef(uid), sanitizeForFirestore(snapshot));
   return snapshot.updatedAt;
 }
 
@@ -142,15 +161,16 @@ export async function syncAndMergeWithCloud(uid: string): Promise<string> {
   const snap = await getDoc(ref);
 
   if (!snap.exists()) {
-    await setDoc(ref, local);
+    await setDoc(ref, sanitizeForFirestore(local));
     return local.updatedAt;
   }
 
   const cloud = snap.data() as CloudCashbookSnapshot;
-  const merged: CloudCashbookSnapshot = {
-    version: 2,
+  const merged: CloudCashbookSnapshot = sanitizeForFirestore({
+    version: 3,
     updatedAt: new Date().toISOString(),
     cashBooks: mergeById(local.cashBooks, cloud.cashBooks || []),
+    accounts: mergeById(local.accounts || [], cloud.accounts || []),
     personalTransactions: mergeById(local.personalTransactions, cloud.personalTransactions || []),
     personalBudgets: mergeById(local.personalBudgets, cloud.personalBudgets || []),
     personalGoals: mergeById(local.personalGoals, cloud.personalGoals || []),
@@ -161,7 +181,7 @@ export async function syncAndMergeWithCloud(uid: string): Promise<string> {
       businessName: cloud.profile?.businessName || local.profile?.businessName,
       currency: cloud.profile?.currency || local.profile?.currency,
     },
-  };
+  });
 
   await applySnapshotToLocal(merged);
   await setDoc(ref, merged);

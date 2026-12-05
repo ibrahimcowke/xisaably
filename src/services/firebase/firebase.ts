@@ -11,7 +11,7 @@ import {
   type Auth,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, type Firestore } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAgtCsFMq946byuK56SQnqvPLIHLgSWZMc',
@@ -36,7 +36,11 @@ let googleProvider: GoogleAuthProvider | null = null;
 if (isFirebaseConfigured) {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
-  firestore = getFirestore(app);
+  try {
+    firestore = initializeFirestore(app, { ignoreUndefinedProperties: true });
+  } catch {
+    firestore = getFirestore(app);
+  }
   googleProvider = new GoogleAuthProvider();
   googleProvider.setCustomParameters({ prompt: 'select_account' });
 }
@@ -52,6 +56,8 @@ export function formatFirebaseError(err: unknown): string {
   switch (code) {
     case 'auth/popup-closed-by-user':
       return 'Google sign-in popup was closed before completing.';
+    case 'auth/cancelled-popup-request':
+      return 'A Google sign-in window is already open. Please finish or close it.';
     case 'auth/popup-blocked':
       return 'Popup was blocked by the browser. Redirecting to Google...';
     case 'auth/unauthorized-domain':
@@ -61,7 +67,10 @@ export function formatFirebaseError(err: unknown): string {
     case 'auth/network-request-failed':
       return 'Network error while connecting to Google. Check your internet connection.';
     case 'permission-denied':
-      return 'Firestore permission denied. Enable Firestore Database and allow authenticated user access to users/{uid}.';
+      return 'Firestore permission denied. In Firebase Console → Firestore Database → Rules, allow authenticated users to read/write users/{uid}.';
+    case 'not-found':
+    case 'failed-precondition':
+      return 'Firestore Database is not initialized yet. Enable Cloud Firestore in Firebase Console.';
     case 'unavailable':
       return 'Cloud sync is temporarily unavailable. Your local data is still saved safely.';
     default:
