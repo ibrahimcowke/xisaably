@@ -417,6 +417,7 @@ export function PersonalFinancePage({
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [lastDeletedTx, setLastDeletedTx] = useState<PersonalTransaction | null>(null);
   const [reportPreset, setReportPreset] = useState<'this_week' | 'this_month' | 'last_month' | 'all'>('this_month');
+  const [txSort, setTxSort] = useState<'newest' | 'oldest' | 'highest'>('newest');
 
   const showToast = (msg: string, deletedTx: PersonalTransaction | null = null) => {
     setLastDeletedTx(deletedTx);
@@ -1981,9 +1982,33 @@ export function PersonalFinancePage({
                   </Button>
                 </div>
               </div>
-            ) : (
-              <div className="divide-y divide-[var(--border)]">
-                {filteredTransactions.map((tx) => (
+            ) : (() => {
+              const sorted = [...filteredTransactions].sort((a, b) => {
+                if (txSort === 'oldest') {
+                  return a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt);
+                }
+                if (txSort === 'highest') {
+                  return b.amount - a.amount || b.date.localeCompare(a.date);
+                }
+                return b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);
+              });
+
+              const yestDate = new Date();
+              yestDate.setDate(yestDate.getDate() - 1);
+              const yesterdayIso = toISODate(yestDate);
+
+              const formatGroupLabel = (iso: string) => {
+                if (iso === today) return `Today — ${formatDisplayDate(iso)}`;
+                if (iso === yesterdayIso) return `Yesterday — ${formatDisplayDate(iso)}`;
+                return formatDisplayDate(iso);
+              };
+
+              const renderRow = (tx: (typeof sorted)[number]) => {
+                const bookName =
+                  activeBookId === 'all'
+                    ? cashBooks.find((b) => b.id === (tx.bookId || DEFAULT_BOOK_ID))?.name
+                    : null;
+                return (
                   <div key={tx.id} className="py-3 flex items-center justify-between gap-2 sm:gap-3">
                     <button
                       type="button"
@@ -2005,9 +2030,20 @@ export function PersonalFinancePage({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-semibold text-sm truncate">{tx.title}</div>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-semibold text-sm truncate">{tx.title}</span>
+                          {bookName && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--border)] text-[10px] font-medium text-[var(--text-muted)]">
+                              {bookName}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-[var(--text-muted)] truncate">
-                          {formatDisplayDate(tx.date)} • {tx.category} • {tx.accountName}
+                          {txSort === 'highest' ? `${formatDisplayDate(tx.date)} • ` : ''}
+                          {tx.category} •{' '}
+                          {tx.kind === 'transfer' && tx.toAccountName
+                            ? `${tx.accountName} → ${tx.toAccountName}`
+                            : tx.accountName}
                         </div>
                         {tx.notes && (
                           <div className="text-[11px] text-[var(--text-secondary)] truncate">
@@ -2017,7 +2053,7 @@ export function PersonalFinancePage({
                       </div>
                     </button>
 
-                    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                    <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                       <div className="text-end me-1">
                         <div
                           className={`font-bold tabular-nums text-sm ${tx.kind === 'income'
@@ -2034,28 +2070,30 @@ export function PersonalFinancePage({
                           Bal: {formatMoney(tx.runningBalance, currency)}
                         </div>
                       </div>
-                      {tx.recurring !== 'none' && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          title={`Repeat (${tx.recurring})`}
-                          onClick={async () => {
-                            await db.personalTransactions.add({
-                              ...tx,
-                              id: uid('ptx'),
-                              date: today,
-                              createdAt: new Date().toISOString(),
-                            });
-                            await refresh();
-                          }}
-                        >
-                          <Repeat className="w-3.5 h-3.5" />
-                        </Button>
-                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        title="Duplicate to today"
+                        className="hidden sm:inline-flex"
+                        onClick={async () => {
+                          const { runningBalance: _rb, ...rawTx } = tx;
+                          await db.personalTransactions.add({
+                            ...rawTx,
+                            id: uid('ptx'),
+                            date: today,
+                            createdAt: new Date().toISOString(),
+                          });
+                          await refresh();
+                          showToast(`Duplicated "${tx.title}" to today`);
+                        }}
+                      >
+                        <Copy className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         title="Edit"
+                        className="hidden sm:inline-flex"
                         onClick={() => openEditTx(tx)}
                       >
                         <Pencil className="w-3.5 h-3.5 text-[var(--text-muted)]" />
@@ -2075,9 +2113,76 @@ export function PersonalFinancePage({
                       </Button>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
+                );
+              };
+
+              // Group by date when sorting chronologically
+              const groups: { date: string; items: typeof sorted; dayIn: number; dayOut: number }[] = [];
+              if (txSort !== 'highest') {
+                for (const tx of sorted) {
+                  let g = groups[groups.length - 1];
+                  if (!g || g.date !== tx.date) {
+                    g = { date: tx.date, items: [], dayIn: 0, dayOut: 0 };
+                    groups.push(g);
+                  }
+                  g.items.push(tx);
+                  if (tx.kind === 'income') g.dayIn += tx.amount;
+                  else if (tx.kind === 'expense') g.dayOut += tx.amount;
+                }
+              }
+
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+                    <span className="text-xs font-medium text-[var(--text-muted)]">
+                      {sorted.length} {sorted.length === 1 ? 'entry' : 'entries'}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] text-[var(--text-muted)] hidden sm:inline">Sort:</span>
+                      <select
+                        aria-label="Sort transactions"
+                        value={txSort}
+                        onChange={(e) => setTxSort(e.target.value as 'newest' | 'oldest' | 'highest')}
+                        className="h-7 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                      >
+                        <option value="newest">Newest First</option>
+                        <option value="oldest">Oldest First</option>
+                        <option value="highest">Highest Amount</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {txSort === 'highest' ? (
+                    <div className="divide-y divide-[var(--border)]">{sorted.map(renderRow)}</div>
+                  ) : (
+                    <div className="space-y-4">
+                      {groups.map((g) => (
+                        <div key={g.date}>
+                          <div className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-[4px] bg-[var(--surface-elevated)] text-[11px] font-semibold text-[var(--text-secondary)]">
+                            <span>{formatGroupLabel(g.date)}</span>
+                            <span className="flex items-center gap-2 font-mono-num">
+                              {g.dayIn > 0 && (
+                                <span className="text-[var(--success)]">
+                                  +{formatMoney(g.dayIn, currency)}
+                                </span>
+                              )}
+                              {g.dayOut > 0 && (
+                                <span className="text-[var(--danger)]">
+                                  -{formatMoney(g.dayOut, currency)}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="divide-y divide-[var(--border)]">
+                            {g.items.map(renderRow)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </FinancialCard>
         </div>
 
