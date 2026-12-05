@@ -37,7 +37,10 @@ if (isFirebaseConfigured) {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   try {
-    firestore = initializeFirestore(app, { ignoreUndefinedProperties: true });
+    firestore = initializeFirestore(app, {
+      ignoreUndefinedProperties: true,
+      experimentalAutoDetectLongPolling: true,
+    });
   } catch {
     firestore = getFirestore(app);
   }
@@ -72,7 +75,7 @@ export function formatFirebaseError(err: unknown): string {
     case 'failed-precondition':
       return 'Firestore Database is not initialized yet. Enable Cloud Firestore in Firebase Console.';
     case 'unavailable':
-      return 'Cloud sync is temporarily unavailable. Your local data is still saved safely.';
+      return 'Cloud Firestore is unreachable or not enabled yet. Check your internet and ensure Cloud Firestore is created in Firebase Console (sample-firebase-ai-app-212bc).';
     default:
       return err instanceof Error ? err.message : 'Firebase request failed.';
   }

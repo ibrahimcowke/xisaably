@@ -141,14 +141,30 @@ async function applySnapshotToLocal(snapshot: CloudCashbookSnapshot): Promise<vo
   }
 }
 
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+    if (code === 'unavailable') {
+      await new Promise((r) => setTimeout(r, 900));
+      return await fn();
+    }
+    throw err;
+  }
+}
+
 export async function pushLocalToCloud(uid: string): Promise<string> {
   const snapshot = await buildLocalSnapshot();
-  await setDoc(getSnapshotRef(uid), sanitizeForFirestore(snapshot));
+  await withRetry(() => setDoc(getSnapshotRef(uid), sanitizeForFirestore(snapshot)));
   return snapshot.updatedAt;
 }
 
 export async function pullCloudToLocal(uid: string): Promise<string | null> {
-  const snap = await getDoc(getSnapshotRef(uid));
+  const snap = await withRetry(() => getDoc(getSnapshotRef(uid)));
   if (!snap.exists()) return null;
   const data = snap.data() as CloudCashbookSnapshot;
   await applySnapshotToLocal(data);
@@ -158,10 +174,10 @@ export async function pullCloudToLocal(uid: string): Promise<string | null> {
 export async function syncAndMergeWithCloud(uid: string): Promise<string> {
   const ref = getSnapshotRef(uid);
   const local = await buildLocalSnapshot();
-  const snap = await getDoc(ref);
+  const snap = await withRetry(() => getDoc(ref));
 
   if (!snap.exists()) {
-    await setDoc(ref, sanitizeForFirestore(local));
+    await withRetry(() => setDoc(ref, sanitizeForFirestore(local)));
     return local.updatedAt;
   }
 
@@ -184,6 +200,6 @@ export async function syncAndMergeWithCloud(uid: string): Promise<string> {
   });
 
   await applySnapshotToLocal(merged);
-  await setDoc(ref, merged);
+  await withRetry(() => setDoc(ref, merged));
   return merged.updatedAt;
 }
