@@ -2610,7 +2610,7 @@ export function PersonalFinancePage({
             title="Cashbooks (Multi-Books)"
             subtitle="Keep separate cashbooks for personal, business, travel, or projects"
             action={
-              <Button size="sm" onClick={() => openBookModal()}>
+              <Button size="sm" onClick={() => openBookModal()} className="btn-glow-circle px-3.5">
                 <Plus className="w-3.5 h-3.5" />
                 New Book
               </Button>
