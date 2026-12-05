@@ -1657,7 +1657,7 @@ export function PersonalFinancePage({
               {activeBook ? activeBook.name : 'All Cashbooks'}
             </div>
             <h1 className="font-display text-lg font-bold text-[var(--text)] truncate">
-              Cashbook Ledger
+              Transactions
             </h1>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1691,7 +1691,7 @@ export function PersonalFinancePage({
 
         <div className="hidden sm:block">
           <PageHeader
-            title={activeBook ? `${activeBook.name} — Cashbook` : 'All Cashbooks — Ledger'}
+            title="Transactions"
             subtitle="Cash In (+), Cash Out (−), and live running balance per entry"
             actions={
               <>
