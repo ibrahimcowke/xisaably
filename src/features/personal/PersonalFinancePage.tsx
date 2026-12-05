@@ -95,7 +95,7 @@ import type {
   PersonalTxKind,
 } from '../../types/domain';
 
-const SPEND_COLORS = ['#0E5A43', '#10B981', '#0EA5E9', '#F59E0B', '#EF4444', '#8B5CF6'];
+const SPEND_COLORS = ['#EF4444', '#F97316', '#F59E0B', '#EC4899', '#8B5CF6', '#0EA5E9'];
 
 function CategoryIcon({ category, className = 'w-4 h-4' }: { category: string; className?: string }) {
   switch (category) {
