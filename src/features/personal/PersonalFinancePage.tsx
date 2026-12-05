@@ -1849,16 +1849,61 @@ export function PersonalFinancePage({
         </div>
 
         <div className="print-container space-y-4">
-          <div className="hidden print-only border-b border-black/20 pb-2 mb-2">
-            <div className="text-lg font-bold">
-              Hisaably — {activeBook ? activeBook.name : 'All Cashbooks'} Statement
+          <div className="hidden print-only">
+            <div className="border-b border-black/20 pb-2 mb-3">
+              <div className="text-lg font-bold">
+                Hisaably — {activeBook ? activeBook.name : 'All Cashbooks'} (Cash In &amp; Cash Out)
+              </div>
+              <div className="text-xs text-gray-600">
+                Period: {formatDisplayDate(range.from)} – {formatDisplayDate(range.to)} · Generated{' '}
+                {formatDisplayDate(today)}
+              </div>
             </div>
-            <div className="text-xs text-gray-600">
-              Period: {formatDisplayDate(range.from)} – {formatDisplayDate(range.to)} · Generated {formatDisplayDate(today)}
-            </div>
+
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b-2 border-black/30 text-left">
+                  <th className="py-2 pr-3 font-semibold">Date</th>
+                  <th className="py-2 pr-3 font-semibold">Category</th>
+                  <th className="py-2 pr-3 font-semibold">Account</th>
+                  <th className="py-2 px-3 font-semibold text-right">Cash In (+)</th>
+                  <th className="py-2 pl-3 font-semibold text-right">Cash Out (−)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTransactions
+                  .filter((t) => t.kind === 'income' || t.kind === 'expense')
+                  .map((t) => (
+                    <tr key={t.id} className="border-b border-black/10">
+                      <td className="py-1.5 pr-3 whitespace-nowrap">{formatDisplayDate(t.date)}</td>
+                      <td className="py-1.5 pr-3">{t.category}</td>
+                      <td className="py-1.5 pr-3">{t.accountName}</td>
+                      <td className="py-1.5 px-3 text-right tabular-nums font-medium">
+                        {t.kind === 'income' ? formatMoney(t.amount, currency) : '—'}
+                      </td>
+                      <td className="py-1.5 pl-3 text-right tabular-nums font-medium">
+                        {t.kind === 'expense' ? formatMoney(t.amount, currency) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-black/30 font-bold">
+                  <td colSpan={3} className="py-2 pr-3">
+                    Total ({filteredTransactions.filter((t) => t.kind === 'income' || t.kind === 'expense').length} entries)
+                  </td>
+                  <td className="py-2 px-3 text-right tabular-nums">
+                    {formatMoney(filteredTotals.inc, currency)}
+                  </td>
+                  <td className="py-2 pl-3 text-right tabular-nums">
+                    {formatMoney(filteredTotals.exp, currency)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
 
-          <div className="sm:hidden grid grid-cols-3 divide-x divide-[var(--border)] rounded-[8px] border border-[var(--border)] bg-[var(--surface)] py-2.5 px-1 text-center">
+          <div className="sm:hidden grid grid-cols-3 divide-x divide-[var(--border)] rounded-[8px] border border-[var(--border)] bg-[var(--surface)] py-2.5 px-1 text-center no-print">
             <div className="px-1">
               <div className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Cash In</div>
               <div className="text-xs font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
@@ -1879,7 +1924,7 @@ export function PersonalFinancePage({
             </div>
           </div>
 
-          <div className="hidden sm:grid sm:grid-cols-3 gap-3">
+          <div className="hidden sm:grid sm:grid-cols-3 gap-3 no-print">
             <MetricCard
               label="Total Cash In (+)"
               value={formatMoney(filteredTotals.inc, currency)}
@@ -1896,7 +1941,7 @@ export function PersonalFinancePage({
             />
           </div>
 
-          <FinancialCard>
+          <FinancialCard className="no-print">
             {filteredTransactions.length === 0 ? (
               <div className="py-8 text-center space-y-3">
                 <p className="text-sm text-[var(--text-muted)]">
