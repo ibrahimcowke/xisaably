@@ -141,17 +141,42 @@ async function applySnapshotToLocal(snapshot: CloudCashbookSnapshot): Promise<vo
   }
 }
 
-async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+const SYNC_TIMEOUT_MS = 10000;
+
+function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(
+        new Error(
+          `${label} timed out. Check your internet connection and verify Cloud Firestore is enabled in Firebase Console.`
+        )
+      );
+    }, SYNC_TIMEOUT_MS);
+
+    promise.then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function withRetry<T>(fn: () => Promise<T>, label: string): Promise<T> {
   try {
-    return await fn();
+    return await withTimeout(fn(), label);
   } catch (err) {
     const code =
       typeof err === 'object' && err !== null && 'code' in err
         ? String((err as { code?: unknown }).code)
         : '';
     if (code === 'unavailable') {
-      await new Promise((r) => setTimeout(r, 900));
-      return await fn();
+      await new Promise((r) => setTimeout(r, 800));
+      return await withTimeout(fn(), label);
     }
     throw err;
   }
@@ -159,12 +184,15 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 
 export async function pushLocalToCloud(uid: string): Promise<string> {
   const snapshot = await buildLocalSnapshot();
-  await withRetry(() => setDoc(getSnapshotRef(uid), sanitizeForFirestore(snapshot)));
+  await withRetry(
+    () => setDoc(getSnapshotRef(uid), sanitizeForFirestore(snapshot)),
+    'Cloud push'
+  );
   return snapshot.updatedAt;
 }
 
 export async function pullCloudToLocal(uid: string): Promise<string | null> {
-  const snap = await withRetry(() => getDoc(getSnapshotRef(uid)));
+  const snap = await withRetry(() => getDoc(getSnapshotRef(uid)), 'Cloud pull');
   if (!snap.exists()) return null;
   const data = snap.data() as CloudCashbookSnapshot;
   await applySnapshotToLocal(data);
@@ -174,10 +202,10 @@ export async function pullCloudToLocal(uid: string): Promise<string | null> {
 export async function syncAndMergeWithCloud(uid: string): Promise<string> {
   const ref = getSnapshotRef(uid);
   const local = await buildLocalSnapshot();
-  const snap = await withRetry(() => getDoc(ref));
+  const snap = await withRetry(() => getDoc(ref), 'Cloud sync');
 
   if (!snap.exists()) {
-    await withRetry(() => setDoc(ref, sanitizeForFirestore(local)));
+    await withRetry(() => setDoc(ref, sanitizeForFirestore(local)), 'Cloud sync');
     return local.updatedAt;
   }
 
@@ -200,6 +228,6 @@ export async function syncAndMergeWithCloud(uid: string): Promise<string> {
   });
 
   await applySnapshotToLocal(merged);
-  await withRetry(() => setDoc(ref, merged));
+  await withRetry(() => setDoc(ref, merged), 'Cloud sync');
   return merged.updatedAt;
 }

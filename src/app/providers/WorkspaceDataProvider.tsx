@@ -108,6 +108,7 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const autoSyncedUidRef = useRef<string | null>(null);
   const skipAutoPushRef = useRef(true);
+  const isSyncingRef = useRef(false);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -399,7 +400,8 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const syncCloudNow = useCallback(async () => {
-    if (!firebaseUser) return;
+    if (!firebaseUser || isSyncingRef.current) return;
+    isSyncingRef.current = true;
     setCloudSyncStatus('syncing');
     setCloudSyncError(null);
     try {
@@ -411,11 +413,14 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     } catch (err) {
       setCloudSyncStatus('error');
       setCloudSyncError(formatFirebaseError(err));
+    } finally {
+      isSyncingRef.current = false;
     }
   }, [firebaseUser, recordSyncSuccess, refresh, refreshAuth]);
 
   const pushCloudNow = useCallback(async () => {
-    if (!firebaseUser) return;
+    if (!firebaseUser || isSyncingRef.current) return;
+    isSyncingRef.current = true;
     setCloudSyncStatus('syncing');
     setCloudSyncError(null);
     try {
@@ -424,11 +429,14 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     } catch (err) {
       setCloudSyncStatus('error');
       setCloudSyncError(formatFirebaseError(err));
+    } finally {
+      isSyncingRef.current = false;
     }
   }, [firebaseUser, recordSyncSuccess]);
 
   const pullCloudNow = useCallback(async () => {
-    if (!firebaseUser) return;
+    if (!firebaseUser || isSyncingRef.current) return;
+    isSyncingRef.current = true;
     setCloudSyncStatus('syncing');
     setCloudSyncError(null);
     try {
@@ -445,6 +453,8 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     } catch (err) {
       setCloudSyncStatus('error');
       setCloudSyncError(formatFirebaseError(err));
+    } finally {
+      isSyncingRef.current = false;
     }
   }, [firebaseUser, recordSyncSuccess, refresh, refreshAuth]);
 
