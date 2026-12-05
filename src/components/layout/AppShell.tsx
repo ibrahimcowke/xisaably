@@ -21,6 +21,7 @@ import { THEME_OPTIONS, useTheme } from '../../app/providers/ThemeProvider';
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { formatMoney } from '../../lib/formatting/money';
 import type { CurrencyCode, LanguageCode, ThemeMode } from '../../types/domain';
+import { BrandLogo } from '../ui/BrandLogo';
 import { Dialog, SearchBar } from '../ui/Primitives';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -91,9 +92,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-e border-[var(--border)] bg-[var(--sidebar-bg,var(--surface-elevated))] z-30 no-print">
         <div className="h-14 flex items-center gap-2.5 px-4">
-          <div className="w-7 h-7 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center font-bold text-sm">
-            H
-          </div>
+          <BrandLogo className="w-8 h-8 shrink-0" />
           <div>
             <div className="font-display font-bold text-base tracking-tight leading-none text-[var(--text)]">
               {t('app.name')}
@@ -204,9 +203,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-20 h-14 border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6 flex items-center justify-between gap-3 no-print">
           <div className="flex items-center gap-3 min-w-0">
             <div className="lg:hidden flex items-center gap-2">
-              <div className="w-7 h-7 rounded-[6px] bg-[var(--primary)] text-white flex items-center justify-center font-bold text-sm">
-                H
-              </div>
+              <BrandLogo className="w-7 h-7 shrink-0" />
               <span className="hidden sm:inline font-display font-bold text-sm">{t('app.name')}</span>
             </div>
 
