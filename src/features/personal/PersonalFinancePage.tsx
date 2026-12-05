@@ -1867,7 +1867,8 @@ export function PersonalFinancePage({
                   <th className="py-2 pr-3 font-semibold">Category</th>
                   <th className="py-2 pr-3 font-semibold">Account</th>
                   <th className="py-2 px-3 font-semibold text-right">Cash In (+)</th>
-                  <th className="py-2 pl-3 font-semibold text-right">Cash Out (−)</th>
+                  <th className="py-2 px-3 font-semibold text-right">Cash Out (−)</th>
+                  <th className="py-2 pl-3 font-semibold text-right">Balance</th>
                 </tr>
               </thead>
               <tbody>
@@ -1881,8 +1882,11 @@ export function PersonalFinancePage({
                       <td className="py-1.5 px-3 text-right tabular-nums font-medium">
                         {t.kind === 'income' ? formatMoney(t.amount, currency) : '—'}
                       </td>
-                      <td className="py-1.5 pl-3 text-right tabular-nums font-medium">
+                      <td className="py-1.5 px-3 text-right tabular-nums font-medium">
                         {t.kind === 'expense' ? formatMoney(t.amount, currency) : '—'}
+                      </td>
+                      <td className="py-1.5 pl-3 text-right tabular-nums font-semibold">
+                        {formatMoney(t.runningBalance, currency)}
                       </td>
                     </tr>
                   ))}
@@ -1895,8 +1899,11 @@ export function PersonalFinancePage({
                   <td className="py-2 px-3 text-right tabular-nums">
                     {formatMoney(filteredTotals.inc, currency)}
                   </td>
-                  <td className="py-2 pl-3 text-right tabular-nums">
+                  <td className="py-2 px-3 text-right tabular-nums">
                     {formatMoney(filteredTotals.exp, currency)}
+                  </td>
+                  <td className="py-2 pl-3 text-right tabular-nums">
+                    {formatMoney(filteredTotals.net, currency, { showSign: true })}
                   </td>
                 </tr>
               </tfoot>
