@@ -2296,37 +2296,75 @@ export function PersonalFinancePage({
     const rRange = getPresetDateRange(reportPreset);
     let rIncome = 0;
     let rExpense = 0;
-    const rIncomeMap = new Map<string, number>();
-    const rExpenseMap = new Map<string, number>();
+    let rEntryCount = 0;
+    const rIncomeMap = new Map<string, { amount: number; count: number }>();
+    const rExpenseMap = new Map<string, { amount: number; count: number }>();
+    const rWalletMap = new Map<string, { name: string; cashIn: number; cashOut: number }>();
 
     for (const tx of scopedTransactions) {
       if (tx.date < rRange.from || tx.date > rRange.to) continue;
+      rEntryCount += 1;
+
+      const walletStat = rWalletMap.get(tx.accountId) || {
+        name: tx.accountName,
+        cashIn: 0,
+        cashOut: 0,
+      };
+
       if (tx.kind === 'income') {
         rIncome += tx.amount;
-        rIncomeMap.set(tx.category, (rIncomeMap.get(tx.category) || 0) + tx.amount);
+        const prev = rIncomeMap.get(tx.category) || { amount: 0, count: 0 };
+        rIncomeMap.set(tx.category, { amount: prev.amount + tx.amount, count: prev.count + 1 });
+        walletStat.cashIn += tx.amount;
       } else if (tx.kind === 'expense') {
         rExpense += tx.amount;
-        rExpenseMap.set(tx.category, (rExpenseMap.get(tx.category) || 0) + tx.amount);
+        const prev = rExpenseMap.get(tx.category) || { amount: 0, count: 0 };
+        rExpenseMap.set(tx.category, { amount: prev.amount + tx.amount, count: prev.count + 1 });
+        walletStat.cashOut += tx.amount;
       }
+      rWalletMap.set(tx.accountId, walletStat);
     }
 
     const rSavings = rIncome - rExpense;
     const rSavingsRate = rIncome > 0 ? Math.round((rSavings / rIncome) * 100) : 0;
-    const incomeList = Array.from(rIncomeMap.entries()).sort((a, b) => b[1] - a[1]);
-    const expenseList = Array.from(rExpenseMap.entries()).sort((a, b) => b[1] - a[1]);
-    const rSegments = expenseList.slice(0, 6).map(([label, value], idx) => ({
+    const incomeList = Array.from(rIncomeMap.entries()).sort((a, b) => b[1].amount - a[1].amount);
+    const expenseList = Array.from(rExpenseMap.entries()).sort((a, b) => b[1].amount - a[1].amount);
+    const walletList = Array.from(rWalletMap.values()).sort(
+      (a, b) => b.cashIn + b.cashOut - (a.cashIn + a.cashOut)
+    );
+    const rSegments = expenseList.slice(0, 6).map(([label, stat], idx) => ({
       label,
-      value,
+      value: stat.amount,
       color: SPEND_COLORS[idx % SPEND_COLORS.length],
     }));
 
+    // 6-Month Cash Flow Trend for active book
+    const rMonthlyTrend = Array.from({ length: 6 }).map((_, idx) => {
+      const d = new Date();
+      d.setDate(1);
+      d.setMonth(d.getMonth() - (5 - idx));
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      let inc = 0;
+      let exp = 0;
+      for (const tx of scopedTransactions) {
+        if (!tx.date.startsWith(ym)) continue;
+        if (tx.kind === 'income') inc += tx.amount;
+        else if (tx.kind === 'expense') exp += tx.amount;
+      }
+      return {
+        label: d.toLocaleDateString('en-US', { month: 'short' }),
+        primary: inc,
+        secondary: exp,
+      };
+    });
+
     return (
-      <div className="space-y-5">
+      <div className="space-y-4 sm:space-y-5">
         <PageHeader
           title={activeBook ? `${activeBook.name} — Reports` : 'All Cashbooks — Reports'}
-          subtitle="Income sources, spending breakdown, and savings performance"
+          subtitle={`${rEntryCount} entries in selected period`}
           actions={
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(['this_week', 'this_month', 'last_month', 'all'] as const).map((p) => (
                 <button
                   key={p}
@@ -2340,82 +2378,189 @@ export function PersonalFinancePage({
                   {p.replace(/_/g, ' ')}
                 </button>
               ))}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  exportToCSV(
+                    'Hisaably_Report',
+                    ['Type', 'Category', 'Entries', 'Amount'],
+                    [
+                      ...incomeList.map(([cat, s]) => [
+                        'Income',
+                        cat,
+                        s.count,
+                        fromMinorUnits(s.amount, currency),
+                      ]),
+                      ...expenseList.map(([cat, s]) => [
+                        'Expense',
+                        cat,
+                        s.count,
+                        fromMinorUnits(s.amount, currency),
+                      ]),
+                    ]
+                  )
+                }
+              >
+                <Download className="w-3.5 h-3.5" />
+                CSV
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => window.print()} aria-label="Print Report">
+                <Printer className="w-3.5 h-3.5" />
+              </Button>
             </div>
           }
         />
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <MetricCard
-            label="Period Income"
-            value={formatMoney(rIncome, currency)}
-            tone="success"
-          />
-          <MetricCard
-            label="Period Expenses"
-            value={formatMoney(rExpense, currency)}
-            tone="danger"
-          />
-          <MetricCard
-            label="Net Savings"
-            value={formatMoney(rSavings, currency, { showSign: true })}
-            tone="primary"
-          />
-          <MetricCard label="Savings Rate" value={`${rSavingsRate}%`} />
-        </div>
+        <div className="print-container space-y-4 sm:space-y-5">
+          <div className="hidden print-only border-b border-black/20 pb-2 mb-2">
+            <div className="text-lg font-bold">
+              Hisaably — {activeBook ? activeBook.name : 'All Cashbooks'} Financial Report
+            </div>
+            <div className="text-xs text-gray-600">
+              Period: {formatDisplayDate(rRange.from)} – {formatDisplayDate(rRange.to)} · Generated{' '}
+              {formatDisplayDate(today)}
+            </div>
+          </div>
 
-        <FinancialCard title="Spending Distribution">
-          <DonutChart
-            segments={rSegments}
-            currency={currency}
-            centerLabel="Spent"
-            centerValue={formatMoney(rExpense, currency, { compact: true })}
-          />
-        </FinancialCard>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <MetricCard
+              label="Period Income"
+              value={formatMoney(rIncome, currency)}
+              tone="success"
+            />
+            <MetricCard
+              label="Period Expenses"
+              value={formatMoney(rExpense, currency)}
+              tone="danger"
+            />
+            <MetricCard
+              label="Net Savings"
+              value={formatMoney(rSavings, currency, { showSign: true })}
+              tone="primary"
+            />
+            <MetricCard label="Savings Rate" value={`${rSavingsRate}%`} />
+          </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <FinancialCard title="Income by Source">
-            {incomeList.length === 0 ? (
-              <p className="text-sm text-[var(--text-muted)]">No income in this period.</p>
-            ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+            <FinancialCard title="6-Month Cash Flow" subtitle="Monthly income vs expenses">
+              <TrendChart data={rMonthlyTrend} currency={currency} />
+            </FinancialCard>
+
+            <FinancialCard title="Spending Distribution" subtitle="Top expense categories">
+              <DonutChart
+                segments={rSegments}
+                currency={currency}
+                centerLabel="Spent"
+                centerValue={formatMoney(rExpense, currency, { compact: true })}
+              />
+            </FinancialCard>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+            <FinancialCard title="Income by Source">
+              {incomeList.length === 0 ? (
+                <p className="text-sm text-[var(--text-muted)] py-4 text-center">
+                  No income recorded in this period.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {incomeList.map(([cat, stat]) => {
+                    const pct = rIncome > 0 ? Math.round((stat.amount / rIncome) * 100) : 0;
+                    return (
+                      <div key={cat} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs sm:text-sm gap-2">
+                          <span className="flex items-center gap-2 min-w-0 font-medium">
+                            <CategoryIcon category={cat} className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />
+                            <span className="truncate">{cat}</span>
+                            <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                              ({stat.count})
+                            </span>
+                          </span>
+                          <span className="font-bold tabular-nums text-[var(--success)] shrink-0">
+                            {formatMoney(stat.amount, currency)}{' '}
+                            <span className="text-[11px] font-normal text-[var(--text-muted)]">
+                              ({pct}%)
+                            </span>
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[var(--border)]/60 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[var(--success)] transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </FinancialCard>
+
+            <FinancialCard title="Expenses by Category">
+              {expenseList.length === 0 ? (
+                <p className="text-sm text-[var(--text-muted)] py-4 text-center">
+                  No expenses recorded in this period.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {expenseList.map(([cat, stat]) => {
+                    const pct = rExpense > 0 ? Math.round((stat.amount / rExpense) * 100) : 0;
+                    return (
+                      <div key={cat} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs sm:text-sm gap-2">
+                          <span className="flex items-center gap-2 min-w-0 font-medium">
+                            <CategoryIcon category={cat} className="w-3.5 h-3.5 text-[var(--danger)] shrink-0" />
+                            <span className="truncate">{cat}</span>
+                            <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                              ({stat.count})
+                            </span>
+                          </span>
+                          <span className="font-bold tabular-nums text-[var(--danger)] shrink-0">
+                            {formatMoney(stat.amount, currency)}{' '}
+                            <span className="text-[11px] font-normal text-[var(--text-muted)]">
+                              ({pct}%)
+                            </span>
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[var(--border)]/60 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[var(--danger)] transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </FinancialCard>
+          </div>
+
+          {walletList.length > 0 && (
+            <FinancialCard title="Cash Flow by Wallet">
               <div className="divide-y divide-[var(--border)]">
-                {incomeList.map(([cat, amt]) => {
-                  const pct = rIncome > 0 ? Math.round((amt / rIncome) * 100) : 0;
+                {walletList.map((w) => {
+                  const net = w.cashIn - w.cashOut;
                   return (
-                    <div key={cat} className="py-2.5 flex justify-between text-sm">
-                      <span className="font-medium">
-                        {cat} <span className="text-xs text-[var(--text-muted)]">({pct}%)</span>
+                    <div key={w.name} className="py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm">
+                      <span className="font-medium flex items-center gap-2 min-w-0">
+                        <Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                        <span className="truncate">{w.name}</span>
                       </span>
-                      <span className="font-bold tabular-nums text-[var(--success)]">
-                        {formatMoney(amt, currency)}
-                      </span>
+                      <div className="flex items-center gap-3 tabular-nums shrink-0">
+                        <span className="text-[var(--success)]">+{formatMoney(w.cashIn, currency)}</span>
+                        <span className="text-[var(--danger)]">-{formatMoney(w.cashOut, currency)}</span>
+                        <span className="font-bold text-[var(--text)] hidden sm:inline">
+                          Net: {formatMoney(net, currency, { showSign: true })}
+                        </span>
+                      </div>
                     </div>
                   );
                 })}
               </div>
-            )}
-          </FinancialCard>
-
-          <FinancialCard title="Expenses by Category">
-            {expenseList.length === 0 ? (
-              <p className="text-sm text-[var(--text-muted)]">No expenses in this period.</p>
-            ) : (
-              <div className="divide-y divide-[var(--border)]">
-                {expenseList.map(([cat, amt]) => {
-                  const pct = rExpense > 0 ? Math.round((amt / rExpense) * 100) : 0;
-                  return (
-                    <div key={cat} className="py-2.5 flex justify-between text-sm">
-                      <span className="font-medium">
-                        {cat} <span className="text-xs text-[var(--text-muted)]">({pct}%)</span>
-                      </span>
-                      <span className="font-bold tabular-nums text-[var(--danger)]">
-                        {formatMoney(amt, currency)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </FinancialCard>
+            </FinancialCard>
+          )}
         </div>
 
         {/* Mobile Sticky Quick-Entry Bar */}
