@@ -3084,33 +3084,23 @@ export function PersonalFinancePage({
   // Personal Home Dashboard
   return (
     <div className="space-y-4 sm:space-y-6">
-      <div className="hidden sm:flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--primary)] truncate">
-            {activeBook ? activeBook.name : 'All Cashbooks'}
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text)] truncate">
-            Income, Expenses & Savings
-          </h1>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Button size="sm" onClick={() => openTxModal('income')}>
-            <Plus className="w-3.5 h-3.5" />
-            Cash In (+)
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => openTxModal('expense')}
-          >
-            <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
-            Cash Out (−)
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => openTxModal('transfer')}>
-            <ArrowLeftRight className="w-3.5 h-3.5" />
-            Transfer
-          </Button>
-        </div>
+      <div className="hidden sm:flex items-center justify-end gap-2">
+        <Button size="sm" onClick={() => openTxModal('income')}>
+          <Plus className="w-3.5 h-3.5" />
+          Cash In (+)
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => openTxModal('expense')}
+        >
+          <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
+          Cash Out (−)
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => openTxModal('transfer')}>
+          <ArrowLeftRight className="w-3.5 h-3.5" />
+          Transfer
+        </Button>
       </div>
 
       {/* Mobile Cashbook Hero Summary Card */}
@@ -3159,48 +3149,6 @@ export function PersonalFinancePage({
             </div>
           </div>
         </div>
-      </div>
-
-      {/* Multi-Books Switcher Strip */}
-      <div
-        className={`${cashBooks.length <= 1 ? 'hidden sm:flex' : 'flex'
-          } items-center gap-2 overflow-x-auto pb-1`}
-      >
-        {bookSummaries.map(({ book, balance }) => {
-          const isActive = activeBookId === book.id;
-          return (
-            <button
-              key={book.id}
-              type="button"
-              onClick={() => setActiveBookId(book.id)}
-              className={`shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] border text-xs font-medium transition-colors ${isActive
-                ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
-                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-                }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>{book.name}</span>
-              <span
-                className={`font-mono-num text-[11px] ${isActive ? 'text-white/90' : balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
-                  }`}
-              >
-                {formatMoney(balance, currency)}
-              </span>
-            </button>
-          );
-        })}
-        {cashBooks.length > 1 && (
-          <button
-            type="button"
-            onClick={() => setActiveBookId('all')}
-            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border text-xs font-medium transition-colors ${activeBookId === 'all'
-              ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
-              : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-              }`}
-          >
-            All Books ({cashBooks.length})
-          </button>
-        )}
       </div>
 
       {/* Budget Warning Strip (when >= 80% spent) */}
