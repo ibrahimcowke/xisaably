@@ -250,21 +250,45 @@
 }
 
 @keyframes glowCirclePulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent),
-      0 0 12px color-mix(in srgb, var(--primary) 35%, transparent);
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 65%, transparent),
+      0 0 10px color-mix(in srgb, var(--primary) 45%, transparent);
   }
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 0%, transparent),
-      0 0 20px color-mix(in srgb, var(--primary) 55%, transparent);
+  70% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--primary) 0%, transparent),
+      0 0 22px color-mix(in srgb, var(--primary) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 0%, transparent),
+      0 0 10px color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+}
+
+@keyframes glowRingExpand {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.22, 1.45);
+    opacity: 0;
   }
 }
 
 .btn-glow-circle {
   position: relative;
   border-radius: 9999px !important;
-  animation: glowCirclePulse 2.2s ease-in-out infinite;
+  animation: glowCirclePulse 1.8s ease-out infinite;
+}
+
+.btn-glow-circle::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  border: 2px solid var(--primary);
+  pointer-events: none;
+  animation: glowRingExpand 1.8s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
 }
 
 /* Print styles for Receipts, Invoices & Statements — ONLY print .print-container */

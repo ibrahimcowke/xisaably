@@ -2756,7 +2756,9 @@ export function PersonalFinancePage({
             subtitle="Keep separate cashbooks for personal, business, travel, or projects"
             action={
               <Button size="sm" onClick={() => openBookModal()} className="btn-glow-circle px-3.5">
-                <Plus className="w-3.5 h-3.5" />
+                <span className="w-4 h-4 rounded-full bg-white/25 flex items-center justify-center">
+                  <Plus className="w-3 h-3" />
+                </span>
                 New Book
               </Button>
             }
