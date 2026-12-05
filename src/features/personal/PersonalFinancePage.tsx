@@ -394,7 +394,7 @@ export function PersonalFinancePage({
   const thisMonth = today.slice(0, 7);
 
   // Filters & Modals
-  const [preset, setPreset] = useState<DateRangePreset>('this_month');
+  const [preset, setPreset] = useState<DateRangePreset>('all');
   const [customFrom, setCustomFrom] = useState(() => `${today.slice(0, 7)}-01`);
   const [customTo, setCustomTo] = useState(today);
   const [kindFilter, setKindFilter] = useState<'all' | PersonalTxKind>('all');
@@ -3443,33 +3443,76 @@ export function PersonalFinancePage({
       </div>
 
       <FinancialCard
-        title="Recent Personal Activity"
+        title="Recent Transactions"
         action={
           <Button variant="ghost" size="sm" onClick={() => navigate('/transactions')}>
             <Wallet className="w-3.5 h-3.5" />
-            All
+            All ({scopedTransactions.length})
           </Button>
         }
       >
-        <div className="divide-y divide-[var(--border)]">
-          {scopedTransactions.slice(0, 5).map((tx) => (
-            <div key={tx.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
-              <div className="min-w-0">
-                <div className="font-medium truncate">{tx.title}</div>
-                <div className="text-xs text-[var(--text-muted)]">
-                  {formatDisplayDate(tx.date)} • {tx.category}
-                </div>
-              </div>
-              <span
-                className={`font-bold tabular-nums shrink-0 ${tx.kind === 'income' ? 'text-[var(--success)]' : 'text-[var(--danger)]'
-                  }`}
-              >
-                {tx.kind === 'income' ? '+' : '-'}
-                {formatMoney(tx.amount, currency)}
-              </span>
+        {scopedTransactions.length === 0 ? (
+          <div className="py-6 text-center space-y-2.5">
+            <p className="text-xs text-[var(--text-muted)]">
+              No transactions in this book yet. Record your first Cash In (+) or Cash Out (−).
+            </p>
+            <div className="flex items-center justify-center gap-2">
+              <Button size="sm" onClick={() => openTxModal('income')}>
+                <Plus className="w-3.5 h-3.5" />
+                Cash In (+)
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => openTxModal('expense')}>
+                <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
+                Cash Out (−)
+              </Button>
             </div>
-          ))}
-        </div>
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--border)]">
+            {scopedTransactions.slice(0, 8).map((tx) => (
+              <button
+                key={tx.id}
+                type="button"
+                onClick={() => openEditTx(tx)}
+                className="w-full py-2.5 flex items-center justify-between gap-2 text-sm text-start hover:bg-[var(--surface-elevated)]/50 rounded-[4px] px-1 -mx-1 transition-colors"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${tx.kind === 'income'
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                      : tx.kind === 'expense'
+                        ? 'bg-red-500/12 text-red-700 dark:text-red-300'
+                        : 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                      }`}
+                  >
+                    {tx.kind === 'transfer' ? (
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                    ) : (
+                      <CategoryIcon category={tx.category} className="w-3.5 h-3.5" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-medium truncate">{tx.title}</div>
+                    <div className="text-xs text-[var(--text-muted)] truncate">
+                      {formatDisplayDate(tx.date)} • {tx.category} • {tx.accountName}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`font-bold tabular-nums shrink-0 ${tx.kind === 'income'
+                    ? 'text-[var(--success)]'
+                    : tx.kind === 'expense'
+                      ? 'text-[var(--danger)]'
+                      : 'text-[var(--text)]'
+                    }`}
+                >
+                  {tx.kind === 'income' ? '+' : tx.kind === 'expense' ? '-' : ''}
+                  {formatMoney(tx.amount, currency)}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </FinancialCard>
 
       {/* Mobile Sticky Quick-Entry Bar */}

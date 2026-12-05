@@ -149,7 +149,7 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
         pDebts,
         books,
       ] = await Promise.all([
-        db.accounts.where('businessId').equals(businessId).toArray(),
+        db.accounts.toArray(),
         db.products.where('businessId').equals(businessId).toArray(),
         db.stockMovements.where('businessId').equals(businessId).toArray(),
         db.customers.where('businessId').equals(businessId).toArray(),
