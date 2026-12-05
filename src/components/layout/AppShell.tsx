@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { to: '/', label: 'Home', icon: Home },
-    { to: '/transactions', label: 'Cashbook', icon: CreditCard },
+    { to: '/transactions', label: 'Transactions', icon: CreditCard },
     { to: '/budgets', label: 'Budgets', icon: Wallet },
     { to: '/goals', label: 'Goals & IOUs', icon: Landmark },
     { to: '/analytics', label: 'Analytics', icon: BarChart3 },
