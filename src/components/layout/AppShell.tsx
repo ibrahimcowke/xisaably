@@ -118,22 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <div className="px-3 pb-2">
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-muted)] flex items-center gap-2 hover:border-[var(--border-strong)]"
-          >
-            <Search className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Search</span>
-          </button>
-        </div>
-
-        <div className="px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          Your Tools
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-3 py-1 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active =
