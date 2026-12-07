@@ -421,6 +421,7 @@ export function PersonalFinancePage({
   const [lastDeletedTx, setLastDeletedTx] = useState<PersonalTransaction | null>(null);
   const [reportPreset, setReportPreset] = useState<'this_week' | 'this_month' | 'last_month' | 'all'>('this_month');
   const [txSort, setTxSort] = useState<'newest' | 'oldest' | 'highest'>('newest');
+  const [fabOpen, setFabOpen] = useState(false);
 
   const showToast = (msg: string, deletedTx: PersonalTransaction | null = null) => {
     setLastDeletedTx(deletedTx);
@@ -3692,18 +3693,59 @@ export function PersonalFinancePage({
         )}
       </FinancialCard>
 
-      {/* Mobile Sticky Quick-Entry Bar */}
-      <div className="lg:hidden fixed bottom-[calc(60px+env(safe-area-inset-bottom))] inset-x-0 z-20 px-3 pb-2 pointer-events-none no-print">
-        <div className="grid grid-cols-2 gap-2 pointer-events-auto p-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm shadow-md">
-          <Button size="md" onClick={() => openTxModal('income')} className="w-full">
-            <Plus className="w-4 h-4" />
-            Cash In (+)
-          </Button>
-          <Button size="md" variant="danger" onClick={() => openTxModal('expense')} className="w-full">
-            <Plus className="w-4 h-4" />
-            Cash Out (−)
-          </Button>
-        </div>
+      {/* Mobile Bottom-Left Floating Action Button (+) for Income & Expense */}
+      {fabOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-20 bg-black/20 no-print"
+          onClick={() => setFabOpen(false)}
+        />
+      )}
+      <div className="lg:hidden fixed left-4 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 flex flex-col items-start gap-2 no-print">
+        {fabOpen && (
+          <div className="flex flex-col items-start gap-2 animate-fade-slide">
+            <button
+              type="button"
+              onClick={() => {
+                setFabOpen(false);
+                openTxModal('income');
+              }}
+              className="inline-flex items-center gap-2 h-10 px-3.5 rounded-full bg-[var(--success)] text-white text-xs font-semibold shadow-md"
+            >
+              <Plus className="w-4 h-4" />
+              Cash In (Income)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFabOpen(false);
+                openTxModal('expense');
+              }}
+              className="inline-flex items-center gap-2 h-10 px-3.5 rounded-full bg-[var(--danger)] text-white text-xs font-semibold shadow-md"
+            >
+              <Plus className="w-4 h-4" />
+              Cash Out (Expense)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFabOpen(false);
+                openTxModal('transfer');
+              }}
+              className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-xs font-semibold shadow-md"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--primary)]" />
+              Transfer
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setFabOpen((v) => !v)}
+          aria-label={fabOpen ? 'Close quick add menu' : 'Add income or expense'}
+          className="w-13 h-13 rounded-full bg-[var(--primary)] text-white shadow-lg flex items-center justify-center transition-transform active:scale-95"
+        >
+          <Plus className={`w-6 h-6 transition-transform duration-200 ${fabOpen ? 'rotate-45' : ''}`} />
+        </button>
       </div>
       {modals}
     </div>
