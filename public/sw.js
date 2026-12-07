@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hisaably-pwa-v1';
+const CACHE_NAME = 'hisaably-pwa-v2';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -11,7 +11,10 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => Promise.allSettled(CORE_ASSETS.map((url) => cache.add(url))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -37,36 +40,64 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Never intercept cross-origin APIs (Firebase Auth, Firestore, Google Fonts, etc.)
+  // Never intercept cross-origin requests (Firebase Auth, Firestore, Google Fonts, etc.)
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests: network-first, fallback to cached /index.html for offline SPA
+  // Navigation requests: network-first, always returning a valid Response
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+      (async () => {
+        try {
+          const res = await fetch(req);
+          if (res && res.ok) {
+            const copy = res.clone();
+            const cache = await caches.open(CACHE_NAME);
+            cache.put('/index.html', copy).catch(() => {});
+          }
           return res;
-        })
-        .catch(() => caches.match('/index.html'))
+        } catch {
+          const cached = (await caches.match('/index.html')) || (await caches.match('/'));
+          return (
+            cached ||
+            new Response('Offline — please reconnect and reload.', {
+              status: 503,
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            })
+          );
+        }
+      })()
     );
     return;
   }
 
-  // Static assets: stale-while-revalidate
+  // Static assets: stale-while-revalidate, always returning a valid Response
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const fetchPromise = fetch(req)
-        .then((res) => {
+    (async () => {
+      const cached = await caches.match(req);
+      const networkPromise = fetch(req)
+        .then(async (res) => {
           if (res && res.status === 200 && res.type === 'basic') {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            const cache = await caches.open(CACHE_NAME);
+            cache.put(req, copy).catch(() => {});
           }
           return res;
         })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+        .catch(() => null);
+
+      if (cached) {
+        event.waitUntil(networkPromise);
+        return cached;
+      }
+
+      const networkRes = await networkPromise;
+      return (
+        networkRes ||
+        new Response('', {
+          status: 504,
+          statusText: 'Offline',
+        })
+      );
+    })()
   );
 });
