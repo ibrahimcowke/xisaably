@@ -6,28 +6,79 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
-const listeners = new Set<() => void>();
+let waitingWorker: ServiceWorker | null = null;
+const installListeners = new Set<() => void>();
+const updateListeners = new Set<() => void>();
 
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (e) => {
     deferredPrompt = e as BeforeInstallPromptEvent;
-    listeners.forEach((cb) => cb());
+    installListeners.forEach((cb) => cb());
   });
 
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
-    listeners.forEach((cb) => cb());
+    installListeners.forEach((cb) => cb());
   });
 }
 
 export function registerServiceWorker(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
   if (import.meta.env.DEV) return;
+
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // ignore SW registration failure in restricted environments
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then((reg) => {
+        if (reg.waiting) {
+          waitingWorker = reg.waiting;
+          updateListeners.forEach((cb) => cb());
+        }
+
+        reg.addEventListener('updatefound', () => {
+          const next = reg.installing;
+          if (!next) return;
+          next.addEventListener('statechange', () => {
+            if (next.state === 'installed' && navigator.serviceWorker.controller) {
+              waitingWorker = next;
+              updateListeners.forEach((cb) => cb());
+            }
+          });
+        });
+      })
+      .catch(() => {
+        // ignore SW registration failure in restricted environments
+      });
+
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
     });
   });
+}
+
+export function applyPwaUpdate(): void {
+  if (waitingWorker) {
+    waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  } else {
+    window.location.reload();
+  }
+}
+
+export function usePwaUpdate() {
+  const [updateAvailable, setUpdateAvailable] = useState(() => Boolean(waitingWorker));
+
+  useEffect(() => {
+    const sync = () => setUpdateAvailable(Boolean(waitingWorker));
+    updateListeners.add(sync);
+    return () => {
+      updateListeners.delete(sync);
+    };
+  }, []);
+
+  return { updateAvailable, applyUpdate: applyPwaUpdate };
 }
 
 export function usePwaInstall() {
@@ -53,9 +104,9 @@ export function usePwaInstall() {
           (window.navigator as Navigator & { standalone?: boolean }).standalone === true
       );
     };
-    listeners.add(sync);
+    installListeners.add(sync);
     return () => {
-      listeners.delete(sync);
+      installListeners.delete(sync);
     };
   }, []);
 

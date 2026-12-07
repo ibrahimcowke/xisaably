@@ -10,6 +10,7 @@ import {
   LogIn,
   LogOut,
   Palette,
+  RefreshCw,
   Search,
   Settings,
   Wallet,
@@ -22,6 +23,7 @@ import { useI18n } from '../../app/providers/I18nProvider';
 import { THEME_OPTIONS, useTheme } from '../../app/providers/ThemeProvider';
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { formatMoney } from '../../lib/formatting/money';
+import { usePwaUpdate } from '../../services/pwa/pwa';
 import type { CurrencyCode, LanguageCode, ThemeMode } from '../../types/domain';
 import { BrandLogo } from '../ui/BrandLogo';
 import { Dialog, SearchBar } from '../ui/Primitives';
@@ -44,6 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const { updateAvailable, applyUpdate } = usePwaUpdate();
   const [privacyMode, setPrivacyMode] = useState(() => {
     try {
       return localStorage.getItem('hisaably_privacy_mode') === '1';
@@ -330,6 +333,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
+        {!isOnline && (
+          <div className="bg-amber-500/15 border-b border-amber-500/30 px-3 py-1.5 text-center text-[11px] font-medium text-[var(--warning)] flex items-center justify-center gap-1.5 no-print">
+            <WifiOff className="w-3.5 h-3.5 shrink-0" />
+            <span>Offline mode — your entries are saved locally and will sync when back online.</span>
+          </div>
+        )}
+
+        {updateAvailable && (
+          <div className="bg-[var(--primary-soft)] border-b border-[var(--primary)]/30 px-3 py-1.5 text-center text-xs font-medium text-[var(--text)] flex items-center justify-center gap-2 no-print">
+            <RefreshCw className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+            <span>A new version of Hisaably is ready.</span>
+            <button
+              type="button"
+              onClick={applyUpdate}
+              className="px-2 py-0.5 rounded-[4px] bg-[var(--primary)] text-white text-[11px] font-semibold"
+            >
+              Update Now
+            </button>
+          </div>
+        )}
+
         <main className="flex-1 w-full max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 pb-28 lg:pb-8">
           {children}
         </main>
@@ -348,7 +372,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <NavLink
               key={item.to}
               to={item.to}
-              className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-[6px] min-h-[44px] ${active ? 'text-[var(--primary)] font-semibold' : 'text-[var(--text-secondary)]'
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-[6px] min-h-[44px] active:scale-95 transition-transform ${active ? 'text-[var(--primary)] font-semibold' : 'text-[var(--text-secondary)]'
                 }`}
             >
               <Icon className="w-5 h-5 shrink-0" />
