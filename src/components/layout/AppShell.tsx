@@ -3,7 +3,6 @@ import {
   BarChart3,
   BookOpen,
   CreditCard,
-  Download,
   Eye,
   EyeOff,
   Home,
@@ -23,7 +22,6 @@ import { useI18n } from '../../app/providers/I18nProvider';
 import { THEME_OPTIONS, useTheme } from '../../app/providers/ThemeProvider';
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { formatMoney } from '../../lib/formatting/money';
-import { usePwaInstall } from '../../services/pwa/pwa';
 import type { CurrencyCode, LanguageCode, ThemeMode } from '../../types/domain';
 import { BrandLogo } from '../ui/BrandLogo';
 import { Dialog, SearchBar } from '../ui/Primitives';
@@ -53,7 +51,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       return false;
     }
   });
-  const { canInstall, promptInstall } = usePwaInstall();
 
   useEffect(() => {
     document.documentElement.classList.toggle('privacy-mode', privacyMode);
@@ -260,18 +257,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {cashBooks.length > 1 && <option value="all">All Books</option>}
               </select>
             </div>
-
-            {canInstall && (
-              <button
-                type="button"
-                onClick={() => void promptInstall()}
-                title="Install Hisaably App"
-                className="h-8 px-2.5 rounded-[6px] bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--primary-hover)] transition-colors"
-              >
-                <Download className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">Install</span>
-              </button>
-            )}
 
             <button
               type="button"
