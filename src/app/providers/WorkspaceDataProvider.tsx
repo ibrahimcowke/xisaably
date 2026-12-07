@@ -7,6 +7,7 @@ import { db } from '../../services/database/db';
 import { uid } from '../../services/database/engine';
 import { DEFAULT_BOOK_ID, ensurePersonalSeeded } from '../../services/database/seedPersonal';
 import {
+  initializeCloudSessionForUser,
   pullCloudToLocal,
   pushLocalToCloud,
   syncAndMergeWithCloud,
@@ -388,16 +389,21 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     [activeBookId, cashBooks]
   );
 
-  const recordSyncSuccess = useCallback((ts: string) => {
-    setCloudSyncStatus('synced');
-    setCloudSyncError(null);
-    setLastCloudSyncAt(ts);
-    try {
-      localStorage.setItem('hisaably_last_cloud_sync', ts);
-    } catch {
-      // ignore storage quota errors
-    }
-  }, []);
+  const recordSyncSuccess = useCallback(
+    (ts: string) => {
+      setCloudSyncStatus('synced');
+      setCloudSyncError(null);
+      setLastCloudSyncAt(ts);
+      try {
+        if (firebaseUser?.uid) {
+          localStorage.setItem(`hisaably_last_cloud_sync_${firebaseUser.uid}`, ts);
+        }
+      } catch {
+        // ignore storage quota errors
+      }
+    },
+    [firebaseUser?.uid]
+  );
 
   const syncCloudNow = useCallback(async () => {
     if (!firebaseUser || isSyncingRef.current) return;
@@ -460,13 +466,50 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
 
   useEffect(() => {
     if (!firebaseUser) {
-      autoSyncedUidRef.current = null;
+      if (autoSyncedUidRef.current) {
+        autoSyncedUidRef.current = null;
+        setCloudSyncStatus('idle');
+        setCloudSyncError(null);
+        setLastCloudSyncAt(null);
+        void refresh();
+      }
       return;
     }
+
+    try {
+      const savedTs = localStorage.getItem(`hisaably_last_cloud_sync_${firebaseUser.uid}`);
+      setLastCloudSyncAt(savedTs || null);
+    } catch {
+      setLastCloudSyncAt(null);
+    }
+
     if (!isOnline || autoSyncedUidRef.current === firebaseUser.uid) return;
     autoSyncedUidRef.current = firebaseUser.uid;
-    void syncCloudNow();
-  }, [firebaseUser, isOnline, syncCloudNow]);
+
+    const initForUser = async () => {
+      if (isSyncingRef.current) return;
+      isSyncingRef.current = true;
+      setCloudSyncStatus('syncing');
+      setCloudSyncError(null);
+      try {
+        skipAutoPushRef.current = true;
+        const ts = await initializeCloudSessionForUser(firebaseUser.uid, {
+          name: firebaseUser.displayName || undefined,
+          email: firebaseUser.email || undefined,
+        });
+        recordSyncSuccess(ts);
+        await refreshAuth();
+        await refresh();
+      } catch (err) {
+        setCloudSyncStatus('error');
+        setCloudSyncError(formatFirebaseError(err));
+      } finally {
+        isSyncingRef.current = false;
+      }
+    };
+
+    void initForUser();
+  }, [firebaseUser, isOnline, recordSyncSuccess, refresh, refreshAuth]);
 
   // Auto-push local changes to Firestore (debounced 2s) when signed in & online
   useEffect(() => {

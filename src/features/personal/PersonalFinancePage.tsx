@@ -362,6 +362,7 @@ export function PersonalFinancePage({
     authError,
     signInWithGoogle,
     signOutGoogle,
+    switchGoogleAccount,
     updatePreferences,
     updateUserProfile,
   } = useAuth();
@@ -3210,6 +3211,15 @@ export function PersonalFinancePage({
                   >
                     <Download className="w-3.5 h-3.5" />
                     Pull from Cloud
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void switchGoogleAccount()}
+                    disabled={authLoading || cloudSyncStatus === 'syncing'}
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    Switch Account
                   </Button>
                   <Button
                     size="sm"

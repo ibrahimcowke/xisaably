@@ -4,6 +4,11 @@ import { db } from '../../services/database/db';
 import { ensureSeeded } from '../../services/database/seed';
 import { ensurePersonalSeeded } from '../../services/database/seedPersonal';
 import {
+  LOCAL_OWNER_KEY,
+  pushLocalToCloud,
+  resetLocalUserWorkspace,
+} from '../../services/firebase/cloudSync';
+import {
   completeGoogleRedirect,
   formatFirebaseError,
   isFirebaseConfigured,
@@ -24,6 +29,7 @@ interface AuthContextValue {
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
   signOutGoogle: () => Promise<void>;
+  switchGoogleAccount: () => Promise<void>;
   updatePreferences: (patch: Partial<Business>) => Promise<void>;
   updateUserProfile: (profile: { name: string; phone?: string; businessName?: string }) => Promise<void>;
   refreshAuth: () => Promise<void>;
@@ -125,10 +131,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     setAuthLoading(true);
     try {
+      if (firebaseUser) {
+        // Best-effort final cloud backup before clearing local workspace for the next user
+        await pushLocalToCloud(firebaseUser.uid).catch(() => {});
+      }
       await signOutFromFirebase();
+      await resetLocalUserWorkspace();
+      try {
+        localStorage.removeItem(LOCAL_OWNER_KEY);
+        localStorage.removeItem('hisaably_active_book_id');
+      } catch {
+        // ignore storage errors
+      }
+      await loadSession();
     } finally {
       setAuthLoading(false);
     }
+  };
+
+  const switchGoogleAccount = async () => {
+    await signOutGoogle();
+    await signInWithGoogle();
   };
 
   const updatePreferences = async (patch: Partial<Business>) => {
@@ -170,6 +193,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         signInWithGoogle,
         signOutGoogle,
+        switchGoogleAccount,
         updatePreferences,
         updateUserProfile,
         refreshAuth: loadSession,

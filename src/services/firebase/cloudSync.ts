@@ -29,6 +29,64 @@ export interface CloudCashbookSnapshot {
 }
 
 const REQUEST_TIMEOUT_MS = 12000;
+export const LOCAL_OWNER_KEY = 'hisaably_local_owner_uid';
+
+export async function resetLocalUserWorkspace(userProfile?: {
+  name?: string;
+  email?: string;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  await db.transaction(
+    'rw',
+    [
+      db.cashBooks,
+      db.accounts,
+      db.personalTransactions,
+      db.personalBudgets,
+      db.personalGoals,
+      db.personalDebts,
+      db.users,
+      db.businesses,
+    ],
+    async () => {
+      await Promise.all([
+        db.cashBooks.clear(),
+        db.accounts.clear(),
+        db.personalTransactions.clear(),
+        db.personalBudgets.clear(),
+        db.personalGoals.clear(),
+        db.personalDebts.clear(),
+      ]);
+      await ensureDefaultCashBook();
+
+      const biz = await db.businesses.toCollection().first();
+      const bizId = biz?.id || 'biz_personal_1';
+
+      await db.accounts.put({
+        id: 'acc_cash',
+        businessId: bizId,
+        name: 'Cash',
+        type: 'cash',
+        openingBalance: 0,
+        isDefault: true,
+        createdAt: now,
+      });
+
+      await db.users.update('usr_personal_1', {
+        name: userProfile?.name || 'Personal Cashbook',
+        email: userProfile?.email || 'personal@hisaably.com',
+      });
+
+      if (biz) {
+        await db.businesses.update(biz.id, {
+          name: 'Hisaably Personal',
+          phone: '',
+          currency: 'USD',
+        });
+      }
+    }
+  );
+}
 
 function getDocumentUrl(uid: string): string {
   return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
@@ -270,4 +328,37 @@ export async function syncAndMergeWithCloud(uid: string): Promise<string> {
   await applySnapshotToLocal(merged);
   await saveCloudSnapshot(uid, merged);
   return merged.updatedAt;
+}
+
+export async function initializeCloudSessionForUser(
+  uid: string,
+  userProfile?: { name?: string; email?: string }
+): Promise<string> {
+  let prevOwner: string | null = null;
+  try {
+    prevOwner = localStorage.getItem(LOCAL_OWNER_KEY);
+  } catch {
+    prevOwner = null;
+  }
+
+  // If a different Google user previously used this browser, wipe local data first so accounts never mix
+  if (prevOwner && prevOwner !== uid) {
+    await resetLocalUserWorkspace(userProfile);
+    const pulledTs = await pullCloudToLocal(uid);
+    const ts = pulledTs || (await pushLocalToCloud(uid));
+    try {
+      localStorage.setItem(LOCAL_OWNER_KEY, uid);
+    } catch {
+      // ignore storage errors
+    }
+    return ts;
+  }
+
+  const ts = await syncAndMergeWithCloud(uid);
+  try {
+    localStorage.setItem(LOCAL_OWNER_KEY, uid);
+  } catch {
+    // ignore storage errors
+  }
+  return ts;
 }
