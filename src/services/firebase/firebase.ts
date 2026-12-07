@@ -11,7 +11,6 @@ import {
   type Auth,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { getFirestore, initializeFirestore, type Firestore } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAgtCsFMq946byuK56SQnqvPLIHLgSWZMc',
@@ -24,31 +23,29 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:682972069089:web:6652532fa350bd24040ba0',
 };
 
+export const firebaseProjectId = firebaseConfig.projectId;
+
 export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId
 );
 
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
-let firestore: Firestore | null = null;
 let googleProvider: GoogleAuthProvider | null = null;
 
 if (isFirebaseConfigured) {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
-  try {
-    firestore = initializeFirestore(app, {
-      ignoreUndefinedProperties: true,
-      experimentalAutoDetectLongPolling: true,
-    });
-  } catch {
-    firestore = getFirestore(app);
-  }
   googleProvider = new GoogleAuthProvider();
   googleProvider.setCustomParameters({ prompt: 'select_account' });
 }
 
-export { firestore };
+export async function getFirebaseIdToken(): Promise<string> {
+  if (!auth?.currentUser) {
+    throw new Error('Please sign in with Google first.');
+  }
+  return auth.currentUser.getIdToken();
+}
 
 export function formatFirebaseError(err: unknown): string {
   const code =
@@ -73,9 +70,9 @@ export function formatFirebaseError(err: unknown): string {
       return 'Firestore permission denied. In Firebase Console → Firestore Database → Rules, allow authenticated users to read/write users/{uid}.';
     case 'not-found':
     case 'failed-precondition':
-      return 'Firestore Database is not initialized yet. Enable Cloud Firestore in Firebase Console.';
+      return 'Firestore Database is not created yet. Open Firebase Console → Build → Firestore Database → Create database.';
     case 'unavailable':
-      return 'Cloud Firestore is unreachable or not enabled yet. Check your internet and ensure Cloud Firestore is created in Firebase Console (sample-firebase-ai-app-212bc).';
+      return 'Cloud Firestore is unreachable. Check your internet connection and verify Firestore is enabled in Firebase Console.';
     default:
       return err instanceof Error ? err.message : 'Firebase request failed.';
   }

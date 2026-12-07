@@ -1,4 +1,3 @@
-import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type {
   Account,
   CashBook,
@@ -10,7 +9,7 @@ import type {
 } from '../../types/domain';
 import { db } from '../database/db';
 import { ensureDefaultCashBook } from '../database/seedPersonal';
-import { firestore } from './firebase';
+import { firebaseProjectId, getFirebaseIdToken } from './firebase';
 
 export interface CloudCashbookSnapshot {
   version: number;
@@ -29,12 +28,15 @@ export interface CloudCashbookSnapshot {
   };
 }
 
-function getSnapshotRef(uid: string) {
-  if (!firestore) throw new Error('Firestore is not initialized.');
-  return doc(firestore, 'users', uid, 'cashbook', 'snapshot');
+const REQUEST_TIMEOUT_MS = 12000;
+
+function getDocumentUrl(uid: string): string {
+  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    firebaseProjectId
+  )}/databases/(default)/documents/users/${encodeURIComponent(uid)}/cashbook/snapshot`;
 }
 
-function sanitizeForFirestore<T>(data: T): T {
+function sanitize<T>(data: T): T {
   return JSON.parse(JSON.stringify(data)) as T;
 }
 
@@ -43,6 +45,91 @@ function mergeById<T extends { id: string }>(localItems: T[], cloudItems: T[]): 
   for (const item of localItems) map.set(item.id, item);
   for (const item of cloudItems) map.set(item.id, item);
   return Array.from(map.values());
+}
+
+async function firestoreFetch(url: string, init: RequestInit): Promise<Response> {
+  const token = await getFirebaseIdToken();
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        ...(init.headers || {}),
+      },
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('Cloud sync timed out. Check your internet connection.');
+    }
+    throw new Error('Network error while connecting to Cloud Sync.');
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function parseFirestoreError(res: Response): Promise<Error> {
+  let message = '';
+  try {
+    const body = (await res.json()) as { error?: { message?: string } };
+    message = body?.error?.message || '';
+  } catch {
+    // ignore non-JSON body
+  }
+
+  if (res.status === 403) {
+    return new Error(
+      'Firestore permission denied. In Firebase Console → Firestore Database → Rules, allow signed-in users to read/write users/{userId}.'
+    );
+  }
+  if (res.status === 404 && /database .* does not exist/i.test(message)) {
+    return new Error(
+      `Cloud Firestore is not created yet for project "${firebaseProjectId}". Open Firebase Console → Build → Firestore Database → Create database.`
+    );
+  }
+  return new Error(message || `Cloud sync failed (HTTP ${res.status}).`);
+}
+
+async function fetchCloudSnapshot(uid: string): Promise<CloudCashbookSnapshot | null> {
+  const res = await firestoreFetch(getDocumentUrl(uid), { method: 'GET' });
+  if (res.status === 404) {
+    const text = await res.clone().text();
+    if (/database .* does not exist/i.test(text)) {
+      throw await parseFirestoreError(res);
+    }
+    return null;
+  }
+  if (!res.ok) {
+    throw await parseFirestoreError(res);
+  }
+
+  const doc = (await res.json()) as {
+    fields?: { payload?: { stringValue?: string } };
+  };
+  const raw = doc.fields?.payload?.stringValue;
+  if (!raw) return null;
+  return JSON.parse(raw) as CloudCashbookSnapshot;
+}
+
+async function saveCloudSnapshot(uid: string, snapshot: CloudCashbookSnapshot): Promise<void> {
+  const clean = sanitize(snapshot);
+  const res = await firestoreFetch(getDocumentUrl(uid), {
+    method: 'PATCH',
+    body: JSON.stringify({
+      fields: {
+        payload: { stringValue: JSON.stringify(clean) },
+        updatedAt: { stringValue: clean.updatedAt },
+        version: { integerValue: String(clean.version) },
+      },
+    }),
+  });
+  if (!res.ok) {
+    throw await parseFirestoreError(res);
+  }
 }
 
 export async function buildLocalSnapshot(): Promise<CloudCashbookSnapshot> {
@@ -66,7 +153,7 @@ export async function buildLocalSnapshot(): Promise<CloudCashbookSnapshot> {
     db.businesses.toCollection().first(),
   ]);
 
-  return sanitizeForFirestore({
+  return sanitize({
     version: 3,
     updatedAt: new Date().toISOString(),
     cashBooks,
@@ -141,76 +228,29 @@ async function applySnapshotToLocal(snapshot: CloudCashbookSnapshot): Promise<vo
   }
 }
 
-const SYNC_TIMEOUT_MS = 10000;
-
-function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      reject(
-        new Error(
-          `${label} timed out. Check your internet connection and verify Cloud Firestore is enabled in Firebase Console.`
-        )
-      );
-    }, SYNC_TIMEOUT_MS);
-
-    promise.then(
-      (val) => {
-        window.clearTimeout(timer);
-        resolve(val);
-      },
-      (err) => {
-        window.clearTimeout(timer);
-        reject(err);
-      }
-    );
-  });
-}
-
-async function withRetry<T>(fn: () => Promise<T>, label: string): Promise<T> {
-  try {
-    return await withTimeout(fn(), label);
-  } catch (err) {
-    const code =
-      typeof err === 'object' && err !== null && 'code' in err
-        ? String((err as { code?: unknown }).code)
-        : '';
-    if (code === 'unavailable') {
-      await new Promise((r) => setTimeout(r, 800));
-      return await withTimeout(fn(), label);
-    }
-    throw err;
-  }
-}
-
 export async function pushLocalToCloud(uid: string): Promise<string> {
   const snapshot = await buildLocalSnapshot();
-  await withRetry(
-    () => setDoc(getSnapshotRef(uid), sanitizeForFirestore(snapshot)),
-    'Cloud push'
-  );
+  await saveCloudSnapshot(uid, snapshot);
   return snapshot.updatedAt;
 }
 
 export async function pullCloudToLocal(uid: string): Promise<string | null> {
-  const snap = await withRetry(() => getDoc(getSnapshotRef(uid)), 'Cloud pull');
-  if (!snap.exists()) return null;
-  const data = snap.data() as CloudCashbookSnapshot;
-  await applySnapshotToLocal(data);
-  return data.updatedAt || new Date().toISOString();
+  const cloud = await fetchCloudSnapshot(uid);
+  if (!cloud) return null;
+  await applySnapshotToLocal(cloud);
+  return cloud.updatedAt || new Date().toISOString();
 }
 
 export async function syncAndMergeWithCloud(uid: string): Promise<string> {
-  const ref = getSnapshotRef(uid);
   const local = await buildLocalSnapshot();
-  const snap = await withRetry(() => getDoc(ref), 'Cloud sync');
+  const cloud = await fetchCloudSnapshot(uid);
 
-  if (!snap.exists()) {
-    await withRetry(() => setDoc(ref, sanitizeForFirestore(local)), 'Cloud sync');
+  if (!cloud) {
+    await saveCloudSnapshot(uid, local);
     return local.updatedAt;
   }
 
-  const cloud = snap.data() as CloudCashbookSnapshot;
-  const merged: CloudCashbookSnapshot = sanitizeForFirestore({
+  const merged: CloudCashbookSnapshot = sanitize({
     version: 3,
     updatedAt: new Date().toISOString(),
     cashBooks: mergeById(local.cashBooks, cloud.cashBooks || []),
@@ -228,6 +268,6 @@ export async function syncAndMergeWithCloud(uid: string): Promise<string> {
   });
 
   await applySnapshotToLocal(merged);
-  await withRetry(() => setDoc(ref, merged), 'Cloud sync');
+  await saveCloudSnapshot(uid, merged);
   return merged.updatedAt;
 }
