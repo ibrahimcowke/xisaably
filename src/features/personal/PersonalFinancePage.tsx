@@ -56,7 +56,7 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { useI18n } from '../../app/providers/I18nProvider';
 import { THEME_OPTIONS, useTheme } from '../../app/providers/ThemeProvider';
@@ -82,6 +82,7 @@ import {
   PERSONAL_INCOME_CATEGORIES,
 } from '../../services/database/seedPersonal';
 import { exportToCSV, exportToExcel, downloadFile } from '../../services/exports/exportService';
+import { usePwaInstall } from '../../services/pwa/pwa';
 import type {
   Account,
   AccountType,
@@ -388,6 +389,8 @@ export function PersonalFinancePage({
     refresh,
   } = useWorkspace();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { canInstall, isInstalled, isIos, promptInstall } = usePwaInstall();
 
   const currency = activeBusiness?.currency || 'USD';
   const today = toISODate();
@@ -744,6 +747,14 @@ export function PersonalFinancePage({
     setTxRecurring(tx.recurring);
     setTxNotes(tx.notes || '');
   };
+
+  useEffect(() => {
+    const action = searchParams.get('action');
+    if (action === 'cashin' || action === 'cashout') {
+      openTxModal(action === 'cashin' ? 'income' : 'expense');
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const openBookModal = (book?: CashBook) => {
     setEditingBook(book || null);
@@ -3219,6 +3230,51 @@ export function PersonalFinancePage({
                   </div>
                 </div>
               ))}
+            </div>
+          </FinancialCard>
+
+          {/* Install App (PWA) */}
+          <FinancialCard
+            title="Install App (PWA)"
+            subtitle="Use Hisaably offline on your phone or desktop home screen"
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs">
+                <span className="flex items-center gap-2 font-medium text-[var(--text)]">
+                  <Smartphone className="w-4 h-4 text-[var(--primary)] shrink-0" />
+                  <span>{isInstalled ? 'Installed as App' : 'Running in Browser'}</span>
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${
+                    isInstalled
+                      ? 'bg-emerald-500/15 text-[var(--success)]'
+                      : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)]'
+                  }`}
+                >
+                  {isInstalled ? 'Offline Ready' : 'PWA Ready'}
+                </span>
+              </div>
+
+              {canInstall ? (
+                <Button size="sm" onClick={() => void promptInstall()}>
+                  <Download className="w-3.5 h-3.5" />
+                  Install Hisaably App
+                </Button>
+              ) : isIos ? (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  On iPhone/iPad: tap the <strong>Share</strong> icon in Safari, then choose{' '}
+                  <strong>Add to Home Screen</strong>.
+                </p>
+              ) : isInstalled ? (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Hisaably is installed and works offline with local storage and automatic cloud sync.
+                </p>
+              ) : (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Open your browser menu and select <strong>Install App</strong> or{' '}
+                  <strong>Add to Home Screen</strong> to use Hisaably like a native app.
+                </p>
+              )}
             </div>
           </FinancialCard>
 

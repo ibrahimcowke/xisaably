@@ -291,6 +291,14 @@
   animation: glowRingExpand 1.8s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
 }
 
+/* Privacy Mode: blur monetary balances in public */
+.privacy-mode .tabular-nums,
+.privacy-mode .font-mono-num {
+  filter: blur(6px);
+  user-select: none;
+  transition: filter 0.15s ease;
+}
+
 /* Print styles for Receipts, Invoices & Statements — ONLY print .print-container */
 @media print {
   @page {

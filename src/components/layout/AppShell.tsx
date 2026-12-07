@@ -3,6 +3,9 @@ import {
   BarChart3,
   BookOpen,
   CreditCard,
+  Download,
+  Eye,
+  EyeOff,
   Home,
   Landmark,
   LogIn,
@@ -20,6 +23,7 @@ import { useI18n } from '../../app/providers/I18nProvider';
 import { THEME_OPTIONS, useTheme } from '../../app/providers/ThemeProvider';
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { formatMoney } from '../../lib/formatting/money';
+import { usePwaInstall } from '../../services/pwa/pwa';
 import type { CurrencyCode, LanguageCode, ThemeMode } from '../../types/domain';
 import { BrandLogo } from '../ui/BrandLogo';
 import { Dialog, SearchBar } from '../ui/Primitives';
@@ -42,6 +46,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [privacyMode, setPrivacyMode] = useState(() => {
+    try {
+      return localStorage.getItem('hisaably_privacy_mode') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const { canInstall, promptInstall } = usePwaInstall();
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('privacy-mode', privacyMode);
+    try {
+      localStorage.setItem('hisaably_privacy_mode', privacyMode ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, [privacyMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -239,6 +260,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {cashBooks.length > 1 && <option value="all">All Books</option>}
               </select>
             </div>
+
+            {canInstall && (
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                title="Install Hisaably App"
+                className="h-8 px-2.5 rounded-[6px] bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--primary-hover)] transition-colors"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Install</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setPrivacyMode((v) => !v)}
+              aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+              title={privacyMode ? 'Show balances' : 'Hide balances (Privacy Mode)'}
+              className={`w-8 h-8 rounded-[6px] flex items-center justify-center border transition-colors ${
+                privacyMode
+                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                  : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+              }`}
+            >
+              {privacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
 
             <button
               type="button"
