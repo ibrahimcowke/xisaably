@@ -477,6 +477,9 @@ export function PersonalFinancePage({
   const [txDate, setTxDate] = useState(today);
   const [txRecurring, setTxRecurring] = useState<'none' | 'weekly' | 'monthly'>('none');
   const [txNotes, setTxNotes] = useState('');
+  const [txErrors, setTxErrors] = useState<
+    Partial<Record<'title' | 'category' | 'amount' | 'accountId' | 'toAccountId' | 'date', string>>
+  >({});
 
   // Budget Form
   const [bCategory, setBCategory] = useState(PERSONAL_EXPENSE_CATEGORIES[0]);
@@ -717,6 +720,7 @@ export function PersonalFinancePage({
 
   const openTxModal = (kind: PersonalTxKind) => {
     setEditingTx(null);
+    setTxErrors({});
     setTxModalKind(kind);
     setTxTitle('');
     setTxAmount('');
@@ -737,6 +741,7 @@ export function PersonalFinancePage({
 
   const openEditTx = (tx: PersonalTransaction) => {
     setEditingTx(tx);
+    setTxErrors({});
     setTxModalKind(tx.kind);
     setTxTitle(tx.title);
     setTxCategory(tx.category);
@@ -778,8 +783,58 @@ export function PersonalFinancePage({
     setBookDesc('');
   };
 
+  const validateTxForm = (): boolean => {
+    const errors: Partial<
+      Record<'title' | 'category' | 'amount' | 'accountId' | 'toAccountId' | 'date', string>
+    > = {};
+
+    const trimmedTitle = txTitle.trim();
+    if (!trimmedTitle) {
+      errors.title = 'Please enter a title or description.';
+    } else if (trimmedTitle.length < 2) {
+      errors.title = 'Title must be at least 2 characters.';
+    } else if (trimmedTitle.length > 80) {
+      errors.title = 'Title must be 80 characters or fewer.';
+    }
+
+    if (txModalKind !== 'transfer' && !txCategory.trim()) {
+      errors.category = 'Please select a category.';
+    }
+
+    const numericAmt = Number(String(txAmount).replace(/,/g, '').trim());
+    if (!String(txAmount).trim()) {
+      errors.amount = 'Please enter an amount.';
+    } else if (!Number.isFinite(numericAmt) || numericAmt <= 0) {
+      errors.amount = 'Amount must be greater than 0.';
+    } else if (numericAmt > 999_999_999) {
+      errors.amount = 'Amount is too large.';
+    }
+
+    const acc = accounts.find((a) => a.id === txAccountId) || accounts[0];
+    if (!acc) {
+      errors.accountId = 'Please add or select a wallet first.';
+    }
+
+    if (txModalKind === 'transfer') {
+      const toAcc = accounts.find((a) => a.id === txToAccountId);
+      if (!toAcc) {
+        errors.toAccountId = 'Please select a destination wallet.';
+      } else if (acc && toAcc.id === acc.id) {
+        errors.toAccountId = 'Destination wallet must be different from source wallet.';
+      }
+    }
+
+    if (!txDate || !/^\d{4}-\d{2}-\d{2}$/.test(txDate)) {
+      errors.date = 'Please choose a valid date.';
+    }
+
+    setTxErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
   const saveTransaction = async (keepOpen: boolean) => {
     if (!txModalKind) return;
+    if (!validateTxForm()) return;
     const acc = accounts.find((a) => a.id === txAccountId) || accounts[0];
     const toAcc = accounts.find((a) => a.id === txToAccountId);
     if (!acc) return;
@@ -978,17 +1033,19 @@ export function PersonalFinancePage({
               : 'Transfer Between Wallets'
         }
       >
-        <form onSubmit={handleSaveTx} className="space-y-3.5">
+        <form onSubmit={handleSaveTx} noValidate className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-              Title / Description
+              Title / Description <span className="text-[var(--danger)]">*</span>
             </label>
             <input
               required
+              maxLength={80}
               value={txTitle}
               onChange={(e) => {
                 const nextTitle = e.target.value;
                 setTxTitle(nextTitle);
+                if (txErrors.title) setTxErrors((prev) => ({ ...prev, title: undefined }));
                 if (!editingTx && txModalKind && txModalKind !== 'transfer') {
                   const opts =
                     txModalKind === 'income'
@@ -999,15 +1056,21 @@ export function PersonalFinancePage({
                 }
               }}
               placeholder={txModalKind === 'income' ? 'Monthly Salary' : 'Groceries / Uber / Dinner'}
-              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              aria-invalid={Boolean(txErrors.title)}
+              className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${
+                txErrors.title ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+              }`}
             />
+            {txErrors.title && (
+              <p className="mt-1 text-[11px] font-medium text-[var(--danger)]">{txErrors.title}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {txModalKind !== 'transfer' && (
               <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  Category
+                  Category <span className="text-[var(--danger)]">*</span>
                 </label>
                 <SearchableCategorySelect
                   value={txCategory}
@@ -1016,14 +1079,22 @@ export function PersonalFinancePage({
                       ? PERSONAL_INCOME_CATEGORIES
                       : PERSONAL_EXPENSE_CATEGORIES
                   }
-                  onChange={setTxCategory}
+                  onChange={(val) => {
+                    setTxCategory(val);
+                    if (txErrors.category) setTxErrors((prev) => ({ ...prev, category: undefined }));
+                  }}
                 />
+                {txErrors.category && (
+                  <p className="mt-1 text-[11px] font-medium text-[var(--danger)]">
+                    {txErrors.category}
+                  </p>
+                )}
               </div>
             )}
 
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                Amount ({currency})
+                Amount ({currency}) <span className="text-[var(--danger)]">*</span>
               </label>
               <input
                 type="number"
@@ -1031,15 +1102,27 @@ export function PersonalFinancePage({
                 min="0.01"
                 step="any"
                 value={txAmount}
-                onChange={(e) => setTxAmount(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+                onChange={(e) => {
+                  setTxAmount(e.target.value);
+                  if (txErrors.amount) setTxErrors((prev) => ({ ...prev, amount: undefined }));
+                }}
+                aria-invalid={Boolean(txErrors.amount)}
+                className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${
+                  txErrors.amount ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                }`}
               />
+              {txErrors.amount && (
+                <p className="mt-1 text-[11px] font-medium text-[var(--danger)]">{txErrors.amount}</p>
+              )}
               <div className="flex flex-wrap gap-1 mt-1.5">
                 {(currency === 'SOS' ? [1000, 5000, 10000, 25000, 50000] : [5, 10, 20, 50, 100]).map((amt) => (
                   <button
                     key={amt}
                     type="button"
-                    onClick={() => setTxAmount(String(amt))}
+                    onClick={() => {
+                      setTxAmount(String(amt));
+                      if (txErrors.amount) setTxErrors((prev) => ({ ...prev, amount: undefined }));
+                    }}
                     className="px-2 py-0.5 rounded-[4px] border border-[var(--border)] bg-[var(--surface-elevated)] text-[11px] font-mono-num text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--primary)]"
                   >
                     {amt}
@@ -1049,15 +1132,24 @@ export function PersonalFinancePage({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                {txModalKind === 'transfer' ? 'From Wallet' : 'Wallet / Account'}
+                {txModalKind === 'transfer' ? 'From Wallet' : 'Wallet / Account'}{' '}
+                <span className="text-[var(--danger)]">*</span>
               </label>
               <select
                 value={txAccountId}
-                onChange={(e) => setTxAccountId(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+                onChange={(e) => {
+                  setTxAccountId(e.target.value);
+                  if (txErrors.accountId || txErrors.toAccountId) {
+                    setTxErrors((prev) => ({ ...prev, accountId: undefined, toAccountId: undefined }));
+                  }
+                }}
+                aria-invalid={Boolean(txErrors.accountId)}
+                className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${
+                  txErrors.accountId ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                }`}
               >
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -1065,16 +1157,29 @@ export function PersonalFinancePage({
                   </option>
                 ))}
               </select>
+              {txErrors.accountId && (
+                <p className="mt-1 text-[11px] font-medium text-[var(--danger)]">
+                  {txErrors.accountId}
+                </p>
+              )}
             </div>
             {txModalKind === 'transfer' ? (
               <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  To Wallet
+                  To Wallet <span className="text-[var(--danger)]">*</span>
                 </label>
                 <select
                   value={txToAccountId}
-                  onChange={(e) => setTxToAccountId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+                  onChange={(e) => {
+                    setTxToAccountId(e.target.value);
+                    if (txErrors.toAccountId) {
+                      setTxErrors((prev) => ({ ...prev, toAccountId: undefined }));
+                    }
+                  }}
+                  aria-invalid={Boolean(txErrors.toAccountId)}
+                  className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${
+                    txErrors.toAccountId ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                  }`}
                 >
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -1082,6 +1187,11 @@ export function PersonalFinancePage({
                     </option>
                   ))}
                 </select>
+                {txErrors.toAccountId && (
+                  <p className="mt-1 text-[11px] font-medium text-[var(--danger)]">
+                    {txErrors.toAccountId}
+                  </p>
+                )}
               </div>
             ) : (
               <div>
@@ -1102,13 +1212,25 @@ export function PersonalFinancePage({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Date</label>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Date <span className="text-[var(--danger)]">*</span>
+            </label>
             <input
               type="date"
+              required
               value={txDate}
-              onChange={(e) => setTxDate(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              onChange={(e) => {
+                setTxDate(e.target.value);
+                if (txErrors.date) setTxErrors((prev) => ({ ...prev, date: undefined }));
+              }}
+              aria-invalid={Boolean(txErrors.date)}
+              className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${
+                txErrors.date ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+              }`}
             />
+            {txErrors.date && (
+              <p className="mt-1 text-[11px] font-medium text-[var(--danger)]">{txErrors.date}</p>
+            )}
           </div>
 
           {cashBooks.length > 1 && (
