@@ -3693,16 +3693,16 @@ export function PersonalFinancePage({
         )}
       </FinancialCard>
 
-      {/* Mobile Bottom-Left Floating Action Button (+) for Income & Expense */}
+      {/* Mobile Bottom-Right Floating Action Button (+) for Income & Expense */}
       {fabOpen && (
         <div
           className="lg:hidden fixed inset-0 z-20 bg-black/20 no-print"
           onClick={() => setFabOpen(false)}
         />
       )}
-      <div className="lg:hidden fixed left-4 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 flex flex-col items-start gap-2 no-print">
+      <div className="lg:hidden fixed right-4 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
         {fabOpen && (
-          <div className="flex flex-col items-start gap-2 animate-fade-slide">
+          <div className="flex flex-col items-end gap-2 animate-fade-slide">
             <button
               type="button"
               onClick={() => {
