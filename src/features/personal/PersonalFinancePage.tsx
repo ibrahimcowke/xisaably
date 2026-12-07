@@ -1057,9 +1057,8 @@ export function PersonalFinancePage({
               }}
               placeholder={txModalKind === 'income' ? 'Monthly Salary' : 'Groceries / Uber / Dinner'}
               aria-invalid={Boolean(txErrors.title)}
-              className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${
-                txErrors.title ? 'border-[var(--danger)]' : 'border-[var(--border)]'
-              }`}
+              className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${txErrors.title ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                }`}
             />
             {txErrors.title && (
               <p className="mt-1 text-[11px] font-medium text-[var(--danger)]">{txErrors.title}</p>
@@ -1107,9 +1106,8 @@ export function PersonalFinancePage({
                   if (txErrors.amount) setTxErrors((prev) => ({ ...prev, amount: undefined }));
                 }}
                 aria-invalid={Boolean(txErrors.amount)}
-                className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${
-                  txErrors.amount ? 'border-[var(--danger)]' : 'border-[var(--border)]'
-                }`}
+                className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${txErrors.amount ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                  }`}
               />
               {txErrors.amount && (
                 <p className="mt-1 text-[11px] font-medium text-[var(--danger)]">{txErrors.amount}</p>
@@ -1147,9 +1145,8 @@ export function PersonalFinancePage({
                   }
                 }}
                 aria-invalid={Boolean(txErrors.accountId)}
-                className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${
-                  txErrors.accountId ? 'border-[var(--danger)]' : 'border-[var(--border)]'
-                }`}
+                className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${txErrors.accountId ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                  }`}
               >
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -1177,9 +1174,8 @@ export function PersonalFinancePage({
                     }
                   }}
                   aria-invalid={Boolean(txErrors.toAccountId)}
-                  className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${
-                    txErrors.toAccountId ? 'border-[var(--danger)]' : 'border-[var(--border)]'
-                  }`}
+                  className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${txErrors.toAccountId ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                    }`}
                 >
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -1224,9 +1220,8 @@ export function PersonalFinancePage({
                 if (txErrors.date) setTxErrors((prev) => ({ ...prev, date: undefined }));
               }}
               aria-invalid={Boolean(txErrors.date)}
-              className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${
-                txErrors.date ? 'border-[var(--danger)]' : 'border-[var(--border)]'
-              }`}
+              className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${txErrors.date ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                }`}
             />
             {txErrors.date && (
               <p className="mt-1 text-[11px] font-medium text-[var(--danger)]">{txErrors.date}</p>
@@ -2910,11 +2905,10 @@ export function PersonalFinancePage({
                     {displayName}
                   </h2>
                   <span
-                    className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${
-                      firebaseUser
-                        ? 'bg-emerald-500/15 text-[var(--success)]'
-                        : 'bg-[var(--surface-elevated)] text-[var(--text-muted)] border border-[var(--border)]'
-                    }`}
+                    className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${firebaseUser
+                      ? 'bg-emerald-500/15 text-[var(--success)]'
+                      : 'bg-[var(--surface-elevated)] text-[var(--text-muted)] border border-[var(--border)]'
+                      }`}
                   >
                     {firebaseUser ? 'Google Connected' : 'Local Profile'}
                   </span>
@@ -3368,11 +3362,10 @@ export function PersonalFinancePage({
                   <span>{isInstalled ? 'Installed as App' : 'Running in Browser'}</span>
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${
-                    isInstalled
-                      ? 'bg-emerald-500/15 text-[var(--success)]'
-                      : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)]'
-                  }`}
+                  className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${isInstalled
+                    ? 'bg-emerald-500/15 text-[var(--success)]'
+                    : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)]'
+                    }`}
                 >
                   {isInstalled ? 'Offline Ready' : 'PWA Ready'}
                 </span>
@@ -3456,9 +3449,8 @@ export function PersonalFinancePage({
           <div className="mt-2">
             <div className="text-[11px] text-[var(--text-muted)]">Net Cash Balance</div>
             <div
-              className={`text-3xl font-bold font-mono-num tracking-tight mt-0.5 ${
-                summary.netCash >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
-              }`}
+              className={`text-3xl font-bold font-mono-num tracking-tight mt-0.5 ${summary.netCash >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
+                }`}
             >
               {formatMoney(summary.netCash, currency)}
             </div>
