@@ -106,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }`;
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[var(--bg)] text-[var(--text)]">
+    <div className="min-h-[100dvh] flex flex-col lg:flex-row bg-[var(--bg)] text-[var(--text)]">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-e border-[var(--border)] bg-[var(--sidebar-bg,var(--surface-elevated))] z-30 no-print">
         <div className="h-14 flex items-center gap-2.5 px-4">
@@ -202,10 +202,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 lg:ps-60 flex flex-col min-h-screen pb-20 lg:pb-6">
-        <header className="sticky top-0 z-20 h-14 border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6 flex items-center justify-between gap-3 no-print">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="lg:hidden flex items-center gap-2">
+      <div className="flex-1 lg:ps-60 flex flex-col min-h-[100dvh] min-w-0 pb-20 lg:pb-6">
+        <header className="sticky top-0 z-20 min-h-14 pt-[env(safe-area-inset-top)] border-b border-[var(--border)] bg-[var(--surface)] px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-2 sm:gap-3 no-print">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="lg:hidden flex items-center gap-2 shrink-0">
               <BrandLogo className="w-7 h-7 shrink-0" />
               <span className="hidden sm:inline font-display font-bold text-sm">{t('app.name')}</span>
             </div>
@@ -213,26 +213,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden sm:flex items-center justify-between gap-2 h-8 w-64 md:w-80 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs text-[var(--text-muted)] hover:border-[var(--border-strong)] transition-colors"
+              className="hidden md:flex items-center justify-between gap-2 h-8 w-44 lg:w-64 xl:w-80 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs text-[var(--text-muted)] hover:border-[var(--border-strong)] transition-colors"
             >
               <span className="flex items-center gap-2 truncate">
                 <Search className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">Search income, expenses, goals, IOUs...</span>
               </span>
-              <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono-num rounded-[4px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]">
+              <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono-num rounded-[4px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]">
                 Ctrl K
               </kbd>
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div className="inline-flex items-center gap-1 h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)]">
               <BookOpen className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
               <select
                 aria-label="Active Book"
                 value={activeBookId}
                 onChange={(e) => setActiveBookId(e.target.value)}
-                className="bg-transparent text-xs font-medium text-[var(--text)] focus:outline-none max-w-[165px] sm:max-w-[180px]"
+                className="bg-transparent text-xs font-medium text-[var(--text)] focus:outline-none max-w-[130px] sm:max-w-[165px] lg:max-w-[180px]"
               >
                 {cashBooks.map((book) => (
                   <option key={book.id} value={book.id}>
@@ -261,13 +261,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search"
-              className="sm:hidden w-8 h-8 rounded-[6px] flex items-center justify-center border border-[var(--border)] text-[var(--text-secondary)]"
+              className="md:hidden w-8 h-8 rounded-[6px] flex items-center justify-center border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]"
             >
               <Search className="w-4 h-4" />
             </button>
 
             <span
-              className="hidden sm:inline-flex h-8 px-2.5 rounded-[6px] border border-[var(--border)] text-xs font-medium items-center gap-1.5 text-[var(--text-secondary)]"
+              className="hidden md:inline-flex h-8 px-2.5 rounded-[6px] border border-[var(--border)] text-xs font-medium items-center gap-1.5 text-[var(--text-secondary)]"
               title={isOnline ? 'Local & Synced' : 'Offline Mode'}
             >
               {isOnline ? (
@@ -275,7 +275,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ) : (
                 <WifiOff className="w-3.5 h-3.5 text-[var(--warning)]" />
               )}
-              <span className="hidden md:inline">{isOnline ? 'Ready' : 'Offline'}</span>
+              <span className="hidden lg:inline">{isOnline ? 'Ready' : 'Offline'}</span>
             </span>
 
             <select
@@ -289,7 +289,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <option value="ar">AR</option>
             </select>
 
-            <div className="hidden sm:inline-flex items-center gap-1 h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)]">
+            <div className="hidden md:inline-flex items-center gap-1 h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)]">
               <Palette className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
               <select
                 aria-label="Theme"
@@ -330,12 +330,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1400px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 pb-36 lg:pb-8">
+        <main className="flex-1 w-full max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 pb-28 lg:pb-8">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile & Tablet Bottom Navigation */}
       <nav
         aria-label="Mobile Navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 min-h-[60px] pb-[env(safe-area-inset-bottom)] border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-around px-1 no-print"
@@ -348,11 +348,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <NavLink
               key={item.to}
               to={item.to}
-              className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 rounded-[6px] min-w-[56px] min-h-[44px] ${active ? 'text-[var(--primary)] font-semibold' : 'text-[var(--text-secondary)]'
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-[6px] min-h-[44px] ${active ? 'text-[var(--primary)] font-semibold' : 'text-[var(--text-secondary)]'
                 }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="text-[11px] truncate max-w-[64px]">{item.label}</span>
+              <Icon className="w-5 h-5 shrink-0" />
+              <span className="text-[10px] sm:text-[11px] truncate max-w-full">{item.label}</span>
             </NavLink>
           );
         })}

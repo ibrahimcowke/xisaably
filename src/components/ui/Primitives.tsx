@@ -263,7 +263,7 @@ export function Dialog({
     >
       <div className="fixed inset-0 no-print" onClick={onClose} />
       <div
-        className={`relative w-full ${maxWidth} max-h-[92vh] overflow-y-auto rounded-t-[6px] sm:rounded-[6px] border border-[var(--border)] bg-[var(--surface)] shadow-md`}
+        className={`relative w-full ${maxWidth} max-h-[90dvh] overflow-y-auto rounded-t-[6px] sm:rounded-[6px] border border-[var(--border)] bg-[var(--surface)] shadow-md`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--surface)] no-print">
           <h3 className="text-sm font-semibold text-[var(--text)]">{title}</h3>
