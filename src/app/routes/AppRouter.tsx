@@ -1,11 +1,20 @@
+import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from '../providers/AuthProvider';
 import { AppShell } from '../../components/layout/AppShell';
+import { hasSeenWelcome, WelcomeScreen } from '../../components/onboarding/WelcomeScreen';
 import { LoadingState } from '../../components/ui/Primitives';
 import { PersonalFinancePage } from '../../features/personal/PersonalFinancePage';
 
 export function AppRouter() {
   const { user, loading } = useAuth();
+  const [showWelcome, setShowWelcome] = useState(() => !hasSeenWelcome());
+
+  useEffect(() => {
+    const onOpenWelcome = () => setShowWelcome(true);
+    window.addEventListener('hisaably:open-welcome', onOpenWelcome);
+    return () => window.removeEventListener('hisaably:open-welcome', onOpenWelcome);
+  }, []);
 
   if (loading || !user) {
     return (
@@ -16,16 +25,19 @@ export function AppRouter() {
   }
 
   return (
-    <AppShell>
-      <Routes>
-        <Route path="/" element={<PersonalFinancePage section="home" />} />
-        <Route path="/transactions" element={<PersonalFinancePage section="transactions" />} />
-        <Route path="/budgets" element={<PersonalFinancePage section="budgets" />} />
-        <Route path="/goals" element={<PersonalFinancePage section="goals" />} />
-        <Route path="/analytics" element={<PersonalFinancePage section="analytics" />} />
-        <Route path="/settings" element={<PersonalFinancePage section="settings" />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AppShell>
+    <>
+      {showWelcome && <WelcomeScreen onComplete={() => setShowWelcome(false)} />}
+      <AppShell>
+        <Routes>
+          <Route path="/" element={<PersonalFinancePage section="home" />} />
+          <Route path="/transactions" element={<PersonalFinancePage section="transactions" />} />
+          <Route path="/budgets" element={<PersonalFinancePage section="budgets" />} />
+          <Route path="/goals" element={<PersonalFinancePage section="goals" />} />
+          <Route path="/analytics" element={<PersonalFinancePage section="analytics" />} />
+          <Route path="/settings" element={<PersonalFinancePage section="settings" />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AppShell>
+    </>
   );
 }

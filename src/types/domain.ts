@@ -1,4 +1,4 @@
-export type CurrencyCode = 'USD' | 'SOS' | 'EUR' | 'GBP' | 'AED' | 'SAR';
+export type CurrencyCode = 'USD' | 'SOS' | 'KES' | 'ETB' | 'EUR' | 'GBP' | 'AED' | 'SAR';
 
 export type LanguageCode = 'en' | 'so' | 'ar';
 

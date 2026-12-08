@@ -3556,12 +3556,31 @@ export function PersonalFinancePage({
                   >
                     <option value="USD">USD ($)</option>
                     <option value="SOS">SOS (Sh)</option>
+                    <option value="KES">KES (KSh)</option>
+                    <option value="ETB">ETB (Br)</option>
                     <option value="EUR">EUR (€)</option>
                     <option value="GBP">GBP (£)</option>
                     <option value="AED">AED</option>
                     <option value="SAR">SAR</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-[var(--text)]">Welcome Tour & App Guide</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    Preview the animated welcome screen and feature walkthrough anytime.
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => window.dispatchEvent(new Event('hisaably:open-welcome'))}
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+                  View Welcome Tour
+                </Button>
               </div>
             </div>
           </FinancialCard>
@@ -3982,6 +4001,59 @@ export function PersonalFinancePage({
           </Button>
         </div>
       )}
+
+      {/* Smart Financial Health & Daily Insight Strip */}
+      {(() => {
+        const dayOfMonth = Math.max(1, new Date().getDate());
+        const dailyAvgSpend = Math.round(summary.monthExpense / dayOfMonth);
+        const hasActivity = summary.monthIncome > 0 || summary.monthExpense > 0;
+        const tone = !hasActivity
+          ? 'neutral'
+          : summary.savingsRate >= 20
+            ? 'good'
+            : summary.monthExpense > summary.monthIncome
+              ? 'warn'
+              : 'neutral';
+        const insightText = !hasActivity
+          ? 'Ready to track! Add a Cash In or Cash Out entry to see live monthly insights.'
+          : summary.savingsRate >= 20
+            ? `Great momentum — you are saving ${summary.savingsRate}% this month (avg ${formatMoney(dailyAvgSpend, currency)}/day).`
+            : summary.monthExpense > summary.monthIncome
+              ? `Outflow exceeds inflow this month (avg ${formatMoney(dailyAvgSpend, currency)}/day) — review your budgets.`
+              : `Positive cashflow (${summary.savingsRate}% saved) · Avg spend ${formatMoney(dailyAvgSpend, currency)}/day.`;
+
+        return (
+          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 animate-fade-slide">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${tone === 'good'
+                  ? 'bg-emerald-500/12 text-[var(--success)]'
+                  : tone === 'warn'
+                    ? 'bg-red-500/12 text-[var(--danger)]'
+                    : 'bg-[var(--primary-soft)] text-[var(--primary)]'
+                  }`}
+              >
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Smart Monthly Insight
+                </div>
+                <p className="text-xs font-medium text-[var(--text)] truncate sm:whitespace-normal">
+                  {insightText}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/analytics')}
+              className="text-xs font-semibold text-[var(--primary)] hover:underline shrink-0"
+            >
+              View Reports →
+            </button>
+          </div>
+        );
+      })()}
 
       {/* 4 Signature Pastel KPI Cards (Tablet & Desktop) */}
       <div className="hidden sm:grid sm:grid-cols-2 xl:grid-cols-4 gap-3.5">

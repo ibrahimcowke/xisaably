@@ -11,6 +11,8 @@ export interface CurrencyMeta {
 export const CURRENCY_CONFIG: Record<CurrencyCode, CurrencyMeta> = {
   USD: { code: 'USD', symbol: '$', name: 'US Dollar', decimals: 2, symbolFirst: true },
   SOS: { code: 'SOS', symbol: 'Sh', name: 'Somali Shilling', decimals: 0, symbolFirst: false },
+  KES: { code: 'KES', symbol: 'KSh ', name: 'Kenyan Shilling', decimals: 2, symbolFirst: true },
+  ETB: { code: 'ETB', symbol: 'Br ', name: 'Ethiopian Birr', decimals: 2, symbolFirst: true },
   EUR: { code: 'EUR', symbol: '€', name: 'Euro', decimals: 2, symbolFirst: true },
   GBP: { code: 'GBP', symbol: '£', name: 'British Pound', decimals: 2, symbolFirst: true },
   AED: { code: 'AED', symbol: 'AED ', name: 'UAE Dirham', decimals: 2, symbolFirst: true },
