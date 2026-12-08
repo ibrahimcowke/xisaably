@@ -14,7 +14,6 @@ import {
   Search,
   Settings,
   Wallet,
-  Wifi,
   WifiOff,
 } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -82,6 +81,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { to: '/goals', label: 'Goals & IOUs', icon: Landmark },
     { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   ];
+
+  const pageLabel =
+    location.pathname === '/'
+      ? 'Dashboard'
+      : location.pathname.startsWith('/transactions')
+        ? 'Transactions'
+        : location.pathname.startsWith('/budgets')
+          ? 'Budgets'
+          : location.pathname.startsWith('/goals')
+            ? 'Goals & IOUs'
+            : location.pathname.startsWith('/analytics')
+              ? 'Reports'
+              : location.pathname.startsWith('/settings')
+                ? 'Settings'
+                : 'Dashboard';
 
   const currency = activeBusiness?.currency || 'USD';
 
@@ -195,6 +209,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <option value="USD">USD ($)</option>
               <option value="SOS">SOS (Sh)</option>
+              <option value="KES">KES (KSh)</option>
+              <option value="ETB">ETB (Br)</option>
               <option value="EUR">EUR (€)</option>
               <option value="GBP">GBP (£)</option>
               <option value="AED">AED</option>
@@ -206,130 +222,140 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 lg:ps-60 flex flex-col min-h-[100dvh] min-w-0 pb-20 lg:pb-6">
-        <header className="sticky top-0 z-20 min-h-14 pt-[env(safe-area-inset-top)] border-b border-[var(--border)] bg-[var(--surface)] px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-2 sm:gap-3 no-print">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="lg:hidden flex items-center gap-2 shrink-0">
-              <BrandLogo className="w-7 h-7 shrink-0" />
-              <span className="hidden sm:inline font-display font-bold text-sm">{t('app.name')}</span>
-            </div>
+        <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)] border-b border-[var(--border)]/80 bg-[var(--surface)]/88 backdrop-blur-md no-print">
+          <div className="h-[58px] px-3.5 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-4">
+            {/* Left: Brand & Page Context (Mobile/Tablet) + Command Search (Desktop) */}
+            <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+              <NavLink to="/" className="lg:hidden flex items-center gap-2.5 min-w-0 shrink-0">
+                <BrandLogo className="w-8 h-8 shrink-0 shadow-xs" />
+                <div className="min-w-0 leading-tight">
+                  <div className="font-display font-bold text-sm text-[var(--text)] truncate">
+                    {t('app.name')}
+                  </div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--primary)] truncate">
+                    {pageLabel}
+                  </div>
+                </div>
+              </NavLink>
 
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="hidden md:flex items-center justify-between gap-2 h-8 w-44 lg:w-64 xl:w-80 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs text-[var(--text-muted)] hover:border-[var(--border-strong)] transition-colors"
-            >
-              <span className="flex items-center gap-2 truncate">
-                <Search className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Search income, expenses, goals, IOUs...</span>
-              </span>
-              <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono-num rounded-[4px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]">
-                Ctrl K
-              </kbd>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <div className="inline-flex items-center gap-1 h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)]">
-              <BookOpen className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-              <select
-                aria-label="Active Book"
-                value={activeBookId}
-                onChange={(e) => setActiveBookId(e.target.value)}
-                className="bg-transparent text-xs font-medium text-[var(--text)] focus:outline-none max-w-[130px] sm:max-w-[165px] lg:max-w-[180px]"
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="hidden md:flex items-center justify-between gap-2 h-9 w-full max-w-[320px] lg:max-w-[360px] px-3.5 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/80 text-xs text-[var(--text-muted)] hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)] transition-all"
               >
-                {cashBooks.map((book) => (
-                  <option key={book.id} value={book.id}>
-                    {book.name}
-                  </option>
-                ))}
-                {cashBooks.length > 1 && <option value="all">All Books</option>}
-              </select>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setPrivacyMode((v) => !v)}
-              aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
-              title={privacyMode ? 'Show balances' : 'Hide balances (Privacy Mode)'}
-              className={`w-8 h-8 rounded-[6px] flex items-center justify-center border transition-colors ${
-                privacyMode
-                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
-                  : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-              }`}
-            >
-              {privacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search"
-              className="md:hidden w-8 h-8 rounded-[6px] flex items-center justify-center border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]"
-            >
-              <Search className="w-4 h-4" />
-            </button>
-
-            <span
-              className="hidden md:inline-flex h-8 px-2.5 rounded-[6px] border border-[var(--border)] text-xs font-medium items-center gap-1.5 text-[var(--text-secondary)]"
-              title={isOnline ? 'Local & Synced' : 'Offline Mode'}
-            >
-              {isOnline ? (
-                <Wifi className="w-3.5 h-3.5 text-[var(--success)]" />
-              ) : (
-                <WifiOff className="w-3.5 h-3.5 text-[var(--warning)]" />
-              )}
-              <span className="hidden lg:inline">{isOnline ? 'Ready' : 'Offline'}</span>
-            </span>
-
-            <select
-              aria-label="Language"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-              className="hidden sm:block h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium text-[var(--text)]"
-            >
-              <option value="en">EN</option>
-              <option value="so">SO</option>
-              <option value="ar">AR</option>
-            </select>
-
-            <div className="hidden md:inline-flex items-center gap-1 h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)]">
-              <Palette className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-              <select
-                aria-label="Theme"
-                value={mode}
-                onChange={(e) => setMode(e.target.value as ThemeMode)}
-                className="bg-transparent text-xs font-medium text-[var(--text)] focus:outline-none"
-              >
-                {THEME_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <NavLink
-              to="/settings"
-              aria-label="Profile & Settings"
-              className={({ isActive }) =>
-                `lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-full border transition-colors overflow-hidden ${isActive
-                  ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/25'
-                  : 'border-[var(--border)] bg-[var(--surface-elevated)] hover:border-[var(--primary)]'
-                }`
-              }
-            >
-              {firebaseUser?.photoURL ? (
-                <img
-                  src={firebaseUser.photoURL}
-                  alt={firebaseUser.displayName || 'Profile'}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="w-full h-full flex items-center justify-center bg-[var(--primary-soft)] text-[var(--primary)] text-xs font-bold">
-                  {(firebaseUser?.displayName || user?.name || 'P').slice(0, 1).toUpperCase()}
+                <span className="flex items-center gap-2 truncate">
+                  <Search className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />
+                  <span className="truncate">Search transactions, goals, IOUs...</span>
                 </span>
-              )}
-            </NavLink>
+                <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono-num rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] shrink-0">
+                  Ctrl K
+                </kbd>
+              </button>
+            </div>
+
+            {/* Right: Active Book Pill + Utility Controls + Profile Avatar */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* Active Cashbook Pill */}
+              <div className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full border border-[var(--primary)]/25 bg-[var(--primary-soft)]/70 hover:bg-[var(--primary-soft)] transition-colors">
+                <BookOpen className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                <select
+                  aria-label="Active Book"
+                  value={activeBookId}
+                  onChange={(e) => setActiveBookId(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-[var(--text)] focus:outline-none max-w-[105px] sm:max-w-[155px] lg:max-w-[175px] cursor-pointer"
+                >
+                  {cashBooks.map((book) => (
+                    <option key={book.id} value={book.id}>
+                      {book.name}
+                    </option>
+                  ))}
+                  {cashBooks.length > 1 && <option value="all">All Books</option>}
+                </select>
+              </div>
+
+              {/* Compact Utility Icon Buttons */}
+              <button
+                type="button"
+                onClick={() => setPrivacyMode((v) => !v)}
+                aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
+                title={privacyMode ? 'Show balances' : 'Hide balances (Privacy Mode)'}
+                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all ${
+                  privacyMode
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs'
+                    : 'border-[var(--border)] bg-[var(--surface-elevated)]/80 text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                {privacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search"
+                className="md:hidden w-9 h-9 rounded-full flex items-center justify-center border border-[var(--border)] bg-[var(--surface-elevated)]/80 text-[var(--text-secondary)] hover:text-[var(--text)]"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+
+              <div className="hidden md:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/80 hover:border-[var(--border-strong)] transition-colors">
+                <Palette className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                <select
+                  aria-label="Theme"
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as ThemeMode)}
+                  className="bg-transparent text-xs font-medium text-[var(--text)] focus:outline-none cursor-pointer"
+                >
+                  {THEME_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <select
+                aria-label="Language"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                className="hidden sm:block h-9 px-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/80 text-xs font-semibold text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer"
+              >
+                <option value="en">EN</option>
+                <option value="so">SO</option>
+                <option value="ar">AR</option>
+              </select>
+
+              {/* Profile Avatar with Live Online/Offline Status Dot */}
+              <NavLink
+                to="/settings"
+                aria-label="Profile & Settings"
+                title={`${firebaseUser?.displayName || user?.name || 'Profile'} (${isOnline ? 'Online' : 'Offline'})`}
+                className={({ isActive }) =>
+                  `relative inline-flex items-center justify-center w-9 h-9 rounded-full border-2 transition-all shrink-0 ${isActive
+                    ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/20'
+                    : 'border-[var(--border)] hover:border-[var(--primary)]/60'
+                  }`
+                }
+              >
+                <span className="w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-[var(--primary-soft)]">
+                  {firebaseUser?.photoURL ? (
+                    <img
+                      src={firebaseUser.photoURL}
+                      alt={firebaseUser.displayName || 'Profile'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-[var(--primary)] text-xs font-bold">
+                      {(firebaseUser?.displayName || user?.name || 'P').slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--surface)] ${
+                    isOnline ? 'bg-[var(--success)]' : 'bg-[var(--warning)]'
+                  }`}
+                />
+              </NavLink>
+            </div>
           </div>
         </header>
 
