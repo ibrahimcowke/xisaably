@@ -26,6 +26,7 @@ import {
   Home,
   Landmark,
   Laptop,
+  Lock,
   PartyPopper,
   Pencil,
   Phone,
@@ -63,6 +64,7 @@ import { THEME_OPTIONS, useTheme } from '../../app/providers/ThemeProvider';
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { DonutChart } from '../../components/charts/DonutChart';
 import { TrendChart } from '../../components/charts/TrendChart';
+import { clearAppPin, hasAppPin, lockAppNow, setAppPin } from '../../components/security/AppLockGate';
 import {
   Button,
   Dialog,
@@ -423,6 +425,9 @@ export function PersonalFinancePage({
   const [reportPreset, setReportPreset] = useState<'this_week' | 'this_month' | 'last_month' | 'all'>('this_month');
   const [txSort, setTxSort] = useState<'newest' | 'oldest' | 'highest'>('newest');
   const [fabOpen, setFabOpen] = useState(false);
+  const [pinEnabled, setPinEnabled] = useState(() => hasAppPin());
+  const [pinInput, setPinInput] = useState('');
+  const [pinMsg, setPinMsg] = useState<string | null>(null);
 
   const showToast = (msg: string, deletedTx: PersonalTransaction | null = null) => {
     setLastDeletedTx(deletedTx);
@@ -762,6 +767,27 @@ export function PersonalFinancePage({
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);
+
+  // Desktop keyboard shortcuts: Shift+I (Cash In), Shift+E (Cash Out)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement | null)?.isContentEditable) {
+        return;
+      }
+      if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key.toLowerCase() === 'i') {
+          e.preventDefault();
+          openTxModal('income');
+        } else if (e.key.toLowerCase() === 'e') {
+          e.preventDefault();
+          openTxModal('expense');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [accounts, activeBookId, cashBooks]);
 
   const openBookModal = (book?: CashBook) => {
     setEditingBook(book || null);
@@ -3357,6 +3383,85 @@ export function PersonalFinancePage({
                   </div>
                 </div>
               ))}
+            </div>
+          </FinancialCard>
+
+          {/* App Security (4-Digit PIN Lock) */}
+          <FinancialCard
+            title="App Security (PIN Lock)"
+            subtitle="Protect your cashbook on shared phones with a 4-digit PIN"
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs">
+                <span className="flex items-center gap-2 font-medium text-[var(--text)]">
+                  <Lock className="w-4 h-4 text-[var(--primary)] shrink-0" />
+                  <span>{pinEnabled ? '4-Digit PIN Active' : 'PIN Lock Disabled'}</span>
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${
+                    pinEnabled
+                      ? 'bg-emerald-500/15 text-[var(--success)]'
+                      : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)]'
+                  }`}
+                >
+                  {pinEnabled ? 'Protected' : 'Off'}
+                </span>
+              </div>
+
+              {pinMsg && (
+                <div className="p-2 rounded-[6px] bg-[var(--primary-soft)] text-xs font-medium text-[var(--primary)]">
+                  {pinMsg}
+                </div>
+              )}
+
+              {pinEnabled ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => lockAppNow()}>
+                    <Lock className="w-3.5 h-3.5" />
+                    Lock App Now
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => {
+                      clearAppPin();
+                      setPinEnabled(false);
+                      setPinMsg('PIN lock disabled.');
+                    }}
+                  >
+                    Disable PIN
+                  </Button>
+                </div>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const clean = pinInput.replace(/\D/g, '');
+                    if (clean.length !== 4) {
+                      setPinMsg('Please enter exactly 4 digits.');
+                      return;
+                    }
+                    setAppPin(clean);
+                    setPinEnabled(true);
+                    setPinInput('');
+                    setPinMsg('4-digit PIN enabled.');
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="4-digit PIN"
+                    value={pinInput}
+                    onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    className="h-9 w-32 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-sm font-mono-num tracking-widest"
+                  />
+                  <Button size="sm" type="submit">
+                    Set PIN
+                  </Button>
+                </form>
+              )}
             </div>
           </FinancialCard>
 

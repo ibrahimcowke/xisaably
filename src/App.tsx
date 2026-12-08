@@ -4,6 +4,7 @@ import { I18nProvider } from './app/providers/I18nProvider';
 import { ThemeProvider } from './app/providers/ThemeProvider';
 import { WorkspaceDataProvider } from './app/providers/WorkspaceDataProvider';
 import { AppRouter } from './app/routes/AppRouter';
+import { AppLockGate } from './components/security/AppLockGate';
 
 export function App() {
   return (
@@ -12,7 +13,9 @@ export function App() {
         <I18nProvider>
           <AuthProvider>
             <WorkspaceDataProvider>
-              <AppRouter />
+              <AppLockGate>
+                <AppRouter />
+              </AppLockGate>
             </WorkspaceDataProvider>
           </AuthProvider>
         </I18nProvider>
