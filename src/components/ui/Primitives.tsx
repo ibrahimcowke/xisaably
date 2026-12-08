@@ -245,11 +245,16 @@ export function Dialog({
 }) {
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -263,7 +268,7 @@ export function Dialog({
     >
       <div className="fixed inset-0 no-print" onClick={onClose} />
       <div
-        className={`relative w-full ${maxWidth} max-h-[90dvh] overflow-y-auto rounded-t-[6px] sm:rounded-[6px] border border-[var(--border)] bg-[var(--surface)] shadow-md`}
+        className={`relative w-full ${maxWidth} max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-[10px] sm:rounded-[8px] border border-[var(--border)] bg-[var(--surface)] shadow-md animate-sheet-up sm:animate-fade-slide`}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--surface)] no-print">
           <h3 className="text-sm font-semibold text-[var(--text)]">{title}</h3>
