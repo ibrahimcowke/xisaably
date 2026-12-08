@@ -223,10 +223,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <div className="flex-1 lg:ps-60 flex flex-col min-h-[100dvh] min-w-0 pb-20 lg:pb-6">
         <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)] border-b border-[var(--border)]/80 bg-[var(--surface)]/88 backdrop-blur-md no-print">
-          <div className="h-[58px] px-3.5 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-4">
-            {/* Left: Brand & Page Context (Mobile/Tablet) + Command Search (Desktop) */}
-            <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
-              <NavLink to="/" className="lg:hidden flex items-center gap-2.5 min-w-0 shrink-0">
+          <div className="h-[58px] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+            {/* Left: Brand & Cashbook (Mobile) / Brand & Page Context (Tablet) / Command Search (Desktop) */}
+            <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1">
+              {/* Mobile (< sm): Logo + App Name on line 1, Cashbook selector cleanly on line 2 */}
+              <div className="sm:hidden flex items-center gap-2 min-w-0 flex-1">
+                <NavLink to="/" className="shrink-0" aria-label={t('app.name')}>
+                  <BrandLogo className="w-8 h-8 shadow-xs" />
+                </NavLink>
+                <div className="min-w-0 flex-1 leading-tight">
+                  <NavLink
+                    to="/"
+                    className="block font-display font-bold text-[14px] leading-tight text-[var(--text)] truncate"
+                  >
+                    {t('app.name')}
+                  </NavLink>
+                  <div className="flex items-center gap-1 mt-0.5 min-w-0">
+                    <BookOpen className="w-3 h-3 text-[var(--primary)] shrink-0" />
+                    <select
+                      aria-label="Active Book"
+                      value={activeBookId}
+                      onChange={(e) => setActiveBookId(e.target.value)}
+                      className="bg-transparent text-[11px] font-semibold text-[var(--primary)] focus:outline-none truncate max-w-full pr-1 cursor-pointer"
+                    >
+                      {cashBooks.map((book) => (
+                        <option key={book.id} value={book.id} className="text-[var(--text)] bg-[var(--surface)]">
+                          {book.name}
+                        </option>
+                      ))}
+                      {cashBooks.length > 1 && (
+                        <option value="all" className="text-[var(--text)] bg-[var(--surface)]">
+                          All Books
+                        </option>
+                      )}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tablet (sm..lg): Logo + App Name + Page Context */}
+              <NavLink to="/" className="hidden sm:flex lg:hidden items-center gap-2.5 min-w-0 shrink-0">
                 <BrandLogo className="w-8 h-8 shrink-0 shadow-xs" />
                 <div className="min-w-0 leading-tight">
                   <div className="font-display font-bold text-sm text-[var(--text)] truncate">
@@ -253,16 +289,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            {/* Right: Active Book Pill + Utility Controls + Profile Avatar */}
+            {/* Right: Active Book Pill (sm+) + Utility Controls + Profile Avatar */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* Active Cashbook Pill */}
-              <div className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full border border-[var(--primary)]/25 bg-[var(--primary-soft)]/70 hover:bg-[var(--primary-soft)] transition-colors">
+              {/* Active Cashbook Pill (Tablet & Desktop; on mobile it sits cleanly under app name) */}
+              <div className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[var(--primary)]/25 bg-[var(--primary-soft)]/70 hover:bg-[var(--primary-soft)] transition-colors">
                 <BookOpen className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
                 <select
                   aria-label="Active Book"
                   value={activeBookId}
                   onChange={(e) => setActiveBookId(e.target.value)}
-                  className="bg-transparent text-xs font-semibold text-[var(--text)] focus:outline-none max-w-[105px] sm:max-w-[155px] lg:max-w-[175px] cursor-pointer"
+                  className="bg-transparent text-xs font-semibold text-[var(--text)] focus:outline-none max-w-[155px] lg:max-w-[175px] cursor-pointer"
                 >
                   {cashBooks.map((book) => (
                     <option key={book.id} value={book.id}>
@@ -279,7 +315,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setPrivacyMode((v) => !v)}
                 aria-label={privacyMode ? 'Show balances' : 'Hide balances'}
                 title={privacyMode ? 'Show balances' : 'Hide balances (Privacy Mode)'}
-                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all ${
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border transition-all ${
                   privacyMode
                     ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs'
                     : 'border-[var(--border)] bg-[var(--surface-elevated)]/80 text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
@@ -292,7 +328,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label="Search"
-                className="md:hidden w-9 h-9 rounded-full flex items-center justify-center border border-[var(--border)] bg-[var(--surface-elevated)]/80 text-[var(--text-secondary)] hover:text-[var(--text)]"
+                className="md:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border border-[var(--border)] bg-[var(--surface-elevated)]/80 text-[var(--text-secondary)] hover:text-[var(--text)]"
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -330,7 +366,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 aria-label="Profile & Settings"
                 title={`${firebaseUser?.displayName || user?.name || 'Profile'} (${isOnline ? 'Online' : 'Offline'})`}
                 className={({ isActive }) =>
-                  `relative inline-flex items-center justify-center w-9 h-9 rounded-full border-2 transition-all shrink-0 ${isActive
+                  `relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 transition-all shrink-0 ${isActive
                     ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/20'
                     : 'border-[var(--border)] hover:border-[var(--primary)]/60'
                   }`
