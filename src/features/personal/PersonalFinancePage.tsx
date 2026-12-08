@@ -2202,43 +2202,59 @@ export function PersonalFinancePage({
             </table>
           </div>
 
-          <div className="sm:hidden grid grid-cols-3 divide-x divide-[var(--border)] rounded-[8px] border border-[var(--border)] bg-[var(--surface)] py-2.5 px-1 text-center no-print">
-            <div className="px-1">
-              <div className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Cash In</div>
-              <div className="text-xs font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
-                +{formatMoney(filteredTotals.inc, currency)}
+          {/* Redesigned Cashflow Summary Strip */}
+          {(() => {
+            const totalFlow = filteredTotals.inc + filteredTotals.exp;
+            const inPct = totalFlow > 0 ? Math.round((filteredTotals.inc / totalFlow) * 100) : 50;
+            return (
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4 shadow-xs space-y-2.5 no-print">
+                <div className="grid grid-cols-3 divide-x divide-[var(--border)]">
+                  <div className="pe-2 sm:pe-4">
+                    <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      <span className="w-2 h-2 rounded-full bg-[var(--success)] shrink-0" />
+                      <span className="truncate">Cash In</span>
+                    </div>
+                    <div className="text-sm sm:text-xl font-bold font-mono-num text-[var(--success)] mt-1 truncate">
+                      +{formatMoney(filteredTotals.inc, currency)}
+                    </div>
+                  </div>
+                  <div className="px-2 sm:px-4">
+                    <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      <span className="w-2 h-2 rounded-full bg-[var(--danger)] shrink-0" />
+                      <span className="truncate">Cash Out</span>
+                    </div>
+                    <div className="text-sm sm:text-xl font-bold font-mono-num text-[var(--danger)] mt-1 truncate">
+                      -{formatMoney(filteredTotals.exp, currency)}
+                    </div>
+                  </div>
+                  <div className="ps-2 sm:ps-4">
+                    <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      <span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
+                      <span className="truncate">Net Flow</span>
+                    </div>
+                    <div
+                      className={`text-sm sm:text-xl font-bold font-mono-num mt-1 truncate ${filteredTotals.net >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
+                        }`}
+                    >
+                      {formatMoney(filteredTotals.net, currency, { showSign: true })}
+                    </div>
+                  </div>
+                </div>
+                {totalFlow > 0 && (
+                  <div className="h-1.5 w-full rounded-full bg-[var(--surface-elevated)] overflow-hidden flex">
+                    <div
+                      className="h-full bg-[var(--success)] transition-all duration-300"
+                      style={{ width: `${inPct}%` }}
+                    />
+                    <div
+                      className="h-full bg-[var(--danger)] transition-all duration-300"
+                      style={{ width: `${100 - inPct}%` }}
+                    />
+                  </div>
+                )}
               </div>
-            </div>
-            <div className="px-1">
-              <div className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Cash Out</div>
-              <div className="text-xs font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
-                -{formatMoney(filteredTotals.exp, currency)}
-              </div>
-            </div>
-            <div className="px-1">
-              <div className="text-[10px] font-semibold uppercase text-[var(--text-muted)]">Net</div>
-              <div className="text-xs font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
-                {formatMoney(filteredTotals.net, currency, { showSign: true })}
-              </div>
-            </div>
-          </div>
-
-          <div className="hidden sm:grid sm:grid-cols-3 gap-3 no-print">
-            <MetricCard
-              label="Total Cash In (+)"
-              value={formatMoney(filteredTotals.inc, currency)}
-              tone="success"
-            />
-            <MetricCard
-              label="Total Cash Out (−)"
-              value={formatMoney(filteredTotals.exp, currency)}
-              tone="danger"
-            />
-            <MetricCard
-              label="Net Cash Flow"
-              value={formatMoney(filteredTotals.net, currency, { showSign: true })}
-            />
-          </div>
+            );
+          })()}
 
           <FinancialCard className="no-print">
             {filteredTransactions.length === 0 ? (
@@ -2302,19 +2318,19 @@ export function PersonalFinancePage({
                 return (
                   <div
                     key={tx.id}
-                    className="py-2.5 px-1.5 -mx-1.5 rounded-[8px] flex items-center justify-between gap-2 sm:gap-3 hover:bg-[var(--surface-elevated)]/60 transition-colors"
+                    className="group py-3 px-2 -mx-2 rounded-xl flex items-center justify-between gap-2.5 sm:gap-3 hover:bg-[var(--surface-elevated)]/70 transition-colors"
                   >
                     <button
                       type="button"
                       onClick={() => openEditTx(tx)}
-                      className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 text-start"
+                      className="flex items-center gap-3 min-w-0 flex-1 text-start"
                     >
                       <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tx.kind === 'income'
-                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ring-1 ring-inset ${tx.kind === 'income'
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-emerald-500/20'
                           : tx.kind === 'expense'
-                            ? 'bg-red-500/12 text-red-700 dark:text-red-300'
-                            : 'bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                            ? 'bg-red-500/12 text-red-700 dark:text-red-300 ring-red-500/20'
+                            : 'bg-sky-500/12 text-sky-700 dark:text-sky-300 ring-sky-500/20'
                           }`}
                       >
                         {tx.kind === 'transfer' ? (
@@ -2325,22 +2341,25 @@ export function PersonalFinancePage({
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-semibold text-sm truncate">{tx.title}</span>
+                          <span className="font-semibold text-sm text-[var(--text)] truncate">{tx.title}</span>
                           {bookName && (
-                            <span className="shrink-0 px-1.5 py-0.5 rounded-[4px] bg-[var(--surface-elevated)] border border-[var(--border)] text-[10px] font-medium text-[var(--text-muted)]">
+                            <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-[var(--primary-soft)] text-[10px] font-semibold text-[var(--primary)]">
                               {bookName}
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-[var(--text-muted)] truncate">
-                          {txSort === 'highest' ? `${formatDisplayDate(tx.date)} • ` : ''}
-                          {tx.category} •{' '}
-                          {tx.kind === 'transfer' && tx.toAccountName
-                            ? `${tx.accountName} → ${tx.toAccountName}`
-                            : tx.accountName}
+                        <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] truncate mt-0.5">
+                          {txSort === 'highest' && <span>{formatDisplayDate(tx.date)} ·</span>}
+                          <span className="truncate">{tx.category}</span>
+                          <span>·</span>
+                          <span className="truncate font-medium text-[var(--text-secondary)]">
+                            {tx.kind === 'transfer' && tx.toAccountName
+                              ? `${tx.accountName} → ${tx.toAccountName}`
+                              : tx.accountName}
+                          </span>
                         </div>
                         {tx.notes && (
-                          <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                          <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5 italic">
                             {tx.notes}
                           </div>
                         )}
@@ -3131,155 +3150,201 @@ export function PersonalFinancePage({
           subtitle="Your account profile, multi-books, cloud sync, themes, and backups"
         />
 
-        {/* User Profile Hero Card */}
-        <FinancialCard>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 min-w-0">
-              {firebaseUser?.photoURL ? (
-                <img
-                  src={firebaseUser.photoURL}
-                  alt={displayName}
-                  className="w-14 h-14 rounded-full object-cover border-2 border-[var(--primary)]/30 shrink-0"
+        {/* Redesigned User Profile Hero Card */}
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-xs">
+          {/* Soft themed gradient cover banner */}
+          <div
+            className="h-20 sm:h-24 relative"
+            style={{
+              background:
+                'linear-gradient(135deg, color-mix(in srgb, var(--primary) 26%, var(--surface-elevated)), color-mix(in srgb, var(--primary) 10%, var(--surface)))',
+            }}
+          >
+            <div className="absolute top-3 right-3 sm:top-4 sm:right-4 flex items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-sm border ${firebaseUser
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-[var(--success)]'
+                  : 'bg-[var(--surface)]/80 border-[var(--border)] text-[var(--text-secondary)]'
+                  }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${firebaseUser ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]'
+                    }`}
                 />
-              ) : (
-                <div className="w-14 h-14 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-display font-bold text-lg shrink-0">
-                  {initials}
-                </div>
-              )}
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-lg font-bold text-[var(--text)] truncate">
-                    {displayName}
-                  </h2>
-                  <span
-                    className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${firebaseUser
-                      ? 'bg-emerald-500/15 text-[var(--success)]'
-                      : 'bg-[var(--surface-elevated)] text-[var(--text-muted)] border border-[var(--border)]'
-                      }`}
-                  >
-                    {firebaseUser ? 'Google Connected' : 'Local Profile'}
-                  </span>
-                </div>
-                <div className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
-                  {activeBusiness?.name || 'Hisaably Personal'} · {displayEmail}
-                </div>
-                {activeBusiness?.phone && (
-                  <div className="text-xs text-[var(--text-muted)] mt-0.5">
-                    {activeBusiness.phone}
+                {firebaseUser ? 'Google Synced' : 'Local Profile'}
+              </span>
+            </div>
+          </div>
+
+          <div className="px-4 sm:px-6 pb-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 -mt-9 sm:-mt-10">
+              <div className="flex items-end gap-3.5 min-w-0">
+                {firebaseUser?.photoURL ? (
+                  <img
+                    src={firebaseUser.photoURL}
+                    alt={displayName}
+                    className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl object-cover border-4 border-[var(--surface)] shadow-md shrink-0 bg-[var(--surface)]"
+                  />
+                ) : (
+                  <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[var(--primary)] text-white border-4 border-[var(--surface)] shadow-md flex items-center justify-center font-display font-bold text-xl shrink-0">
+                    {initials}
                   </div>
                 )}
+                <div className="min-w-0 pb-0.5">
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text)] truncate">
+                    {displayName}
+                  </h2>
+                  <div className="text-xs text-[var(--text-secondary)] truncate">
+                    {activeBusiness?.name || 'Hisaably Personal'} · {displayEmail}
+                  </div>
+                  {activeBusiness?.phone && (
+                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                      {activeBusiness.phone}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setEditingProfile((v) => !v)}
+                className="self-start sm:self-end shrink-0"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                {editingProfile ? 'Close Editor' : 'Edit Profile'}
+              </Button>
+            </div>
+
+            {/* 4-Column Account Stats Bento */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-5">
+              <div className="p-3 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Cashbooks
+                  </div>
+                  <div className="text-sm font-bold font-mono-num text-[var(--text)]">
+                    {cashBooks.length}
+                  </div>
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-[var(--success)] flex items-center justify-center shrink-0">
+                  <Receipt className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Entries
+                  </div>
+                  <div className="text-sm font-bold font-mono-num text-[var(--text)]">
+                    {personalTransactions.length}
+                  </div>
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-amber-500/12 text-[var(--warning)] flex items-center justify-center shrink-0">
+                  <Target className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Goals
+                  </div>
+                  <div className="text-sm font-bold font-mono-num text-[var(--text)]">
+                    {personalGoals.length}
+                  </div>
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                  <Coins className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Currency
+                  </div>
+                  <div className="text-sm font-bold font-mono-num text-[var(--primary)]">
+                    {currency}
+                  </div>
+                </div>
               </div>
             </div>
 
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setEditingProfile((v) => !v)}
-              className="self-start sm:self-center shrink-0"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              {editingProfile ? 'Close Editor' : 'Edit Profile'}
-            </Button>
+            {profileSavedMsg && (
+              <div className="mt-3 p-2.5 rounded-xl bg-[var(--primary-soft)] text-xs font-semibold text-[var(--primary)] flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5" />
+                {profileSavedMsg}
+              </div>
+            )}
+
+            {editingProfile && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await updateUserProfile({
+                    name: profileName,
+                    businessName: profileBusinessName,
+                    phone: profilePhone,
+                  });
+                  setEditingProfile(false);
+                  setProfileSavedMsg('Profile updated.');
+                  setTimeout(() => setProfileSavedMsg(null), 3000);
+                }}
+                className="mt-4 pt-4 border-t border-[var(--border)] space-y-3 animate-fade-slide"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                      Your Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={profileName}
+                      onChange={(e) => setProfileName(e.target.value)}
+                      placeholder="e.g. Ibrahim Hassan"
+                      className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                      Workspace / Ledger Title
+                    </label>
+                    <input
+                      type="text"
+                      value={profileBusinessName}
+                      onChange={(e) => setProfileBusinessName(e.target.value)}
+                      placeholder="Hisaably Personal"
+                      className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                      Phone Number
+                    </label>
+                    <input
+                      type="tel"
+                      value={profilePhone}
+                      onChange={(e) => setProfilePhone(e.target.value)}
+                      placeholder="+252 61 ..."
+                      className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button size="sm" type="button" variant="secondary" onClick={() => setEditingProfile(false)}>
+                    Cancel
+                  </Button>
+                  <Button size="sm" type="submit">
+                    Save Profile
+                  </Button>
+                </div>
+              </form>
+            )}
           </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4 pt-4 border-t border-[var(--border)]">
-            <div className="p-2.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)]">
-              <div className="text-[11px] text-[var(--text-muted)]">Cashbooks</div>
-              <div className="text-sm font-bold font-mono-num text-[var(--text)] mt-0.5">
-                {cashBooks.length}
-              </div>
-            </div>
-            <div className="p-2.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)]">
-              <div className="text-[11px] text-[var(--text-muted)]">Total Entries</div>
-              <div className="text-sm font-bold font-mono-num text-[var(--text)] mt-0.5">
-                {personalTransactions.length}
-              </div>
-            </div>
-            <div className="p-2.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)]">
-              <div className="text-[11px] text-[var(--text-muted)]">Savings Goals</div>
-              <div className="text-sm font-bold font-mono-num text-[var(--text)] mt-0.5">
-                {personalGoals.length}
-              </div>
-            </div>
-            <div className="p-2.5 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)]">
-              <div className="text-[11px] text-[var(--text-muted)]">Currency</div>
-              <div className="text-sm font-bold font-mono-num text-[var(--primary)] mt-0.5">
-                {currency}
-              </div>
-            </div>
-          </div>
-
-          {profileSavedMsg && (
-            <div className="mt-3 p-2 rounded-[6px] bg-[var(--primary-soft)] text-xs font-medium text-[var(--primary)]">
-              {profileSavedMsg}
-            </div>
-          )}
-
-          {editingProfile && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await updateUserProfile({
-                  name: profileName,
-                  businessName: profileBusinessName,
-                  phone: profilePhone,
-                });
-                setEditingProfile(false);
-                setProfileSavedMsg('Profile updated.');
-                setTimeout(() => setProfileSavedMsg(null), 3000);
-              }}
-              className="mt-4 pt-4 border-t border-[var(--border)] space-y-3"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    Your Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={profileName}
-                    onChange={(e) => setProfileName(e.target.value)}
-                    placeholder="e.g. Ibrahim Hassan"
-                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    Workspace / Ledger Title
-                  </label>
-                  <input
-                    type="text"
-                    value={profileBusinessName}
-                    onChange={(e) => setProfileBusinessName(e.target.value)}
-                    placeholder="Hisaably Personal"
-                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={profilePhone}
-                    onChange={(e) => setProfilePhone(e.target.value)}
-                    placeholder="+252 61 ..."
-                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button size="sm" type="button" variant="secondary" onClick={() => setEditingProfile(false)}>
-                  Cancel
-                </Button>
-                <Button size="sm" type="submit">
-                  Save Profile
-                </Button>
-              </div>
-            </form>
-          )}
-        </FinancialCard>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Multi-Books Manager */}
@@ -3765,43 +3830,70 @@ export function PersonalFinancePage({
   }
 
   // Personal Home Dashboard
+  const firstName = (firebaseUser?.displayName || user?.name || 'there').split(' ')[0];
+  const hourNow = new Date().getHours();
+  const greeting =
+    hourNow < 12 ? 'Good morning' : hourNow < 18 ? 'Good afternoon' : 'Good evening';
+
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="hidden sm:flex items-center justify-end gap-2">
-        <Button size="sm" onClick={() => openTxModal('income')}>
-          <Plus className="w-3.5 h-3.5" />
-          Cash In (+)
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => openTxModal('expense')}
-        >
-          <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
-          Cash Out (−)
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => openTxModal('transfer')}>
-          <ArrowLeftRight className="w-3.5 h-3.5" />
-          Transfer
-        </Button>
+    <div className="space-y-4 sm:space-y-5">
+      {/* Desktop Personalized Greeting + Quick Action Bar */}
+      <div className="hidden sm:flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--primary)]">
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>{activeBook ? activeBook.name : 'All Cashbooks'}</span>
+            <span className="text-[var(--text-muted)]">·</span>
+            <span className="text-[var(--text-muted)] normal-case">{formatDisplayDate(today)}</span>
+          </div>
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)] truncate mt-0.5">
+            {greeting}, {firstName}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button size="sm" onClick={() => openTxModal('income')}>
+            <Plus className="w-3.5 h-3.5" />
+            Cash In (+)
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => openTxModal('expense')}
+          >
+            <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
+            Cash Out (−)
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => openTxModal('transfer')}>
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            Transfer
+          </Button>
+        </div>
       </div>
 
-      {/* Mobile Dashboard Redesign (< sm only; desktop layout untouched) */}
+      {/* Mobile Dashboard Redesign (< sm) */}
       <div className="sm:hidden space-y-3.5">
-        {/* Hero Balance Card */}
-        <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+        {/* Elevated Hero Balance Card */}
+        <div
+          className="relative overflow-hidden rounded-2xl border border-[var(--border)] p-4 shadow-sm"
+          style={{
+            background:
+              'linear-gradient(145deg, color-mix(in srgb, var(--primary) 16%, var(--surface)), var(--surface) 60%)',
+          }}
+        >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--primary)] truncate">
-              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--surface)]/80 border border-[var(--border)] text-[11px] font-semibold text-[var(--primary)] truncate">
+              <BookOpen className="w-3 h-3 shrink-0" />
               <span className="truncate">{activeBook ? activeBook.name : 'All Cashbooks'}</span>
             </span>
-            <span className="shrink-0 px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums">
+            <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[var(--surface)]/80 border border-[var(--border)] text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
               {summary.savingsRate}% saved
             </span>
           </div>
 
-          <div className="mt-2">
-            <div className="text-[11px] text-[var(--text-muted)]">Net Cash Balance</div>
+          <div className="mt-3">
+            <div className="text-[11px] font-medium text-[var(--text-muted)]">
+              {greeting}, {firstName} · Net Balance
+            </div>
             <div
               className={`text-3xl font-bold font-mono-num tracking-tight mt-0.5 ${summary.netCash >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
                 }`}
@@ -3815,7 +3907,7 @@ export function PersonalFinancePage({
             const totalFlow = summary.monthIncome + summary.monthExpense;
             const inPct = totalFlow > 0 ? Math.round((summary.monthIncome / totalFlow) * 100) : 50;
             return (
-              <div className="mt-3">
+              <div className="mt-3.5">
                 <div className="h-1.5 w-full rounded-full bg-[var(--border)]/70 overflow-hidden flex">
                   <div
                     className="h-full bg-[var(--success)] transition-all duration-300"
@@ -3830,14 +3922,15 @@ export function PersonalFinancePage({
             );
           })()}
 
-          <div className="grid grid-cols-2 gap-2 mt-3">
+          <div className="grid grid-cols-2 gap-2.5 mt-3">
             <button
               type="button"
               onClick={() => navigate('/transactions')}
-              className="text-start p-2.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface-elevated)]/70"
+              className="text-start p-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-xs"
             >
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Month In (+)
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)]" />
+                Month In
               </div>
               <div className="text-sm font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
                 +{formatMoney(summary.monthIncome, currency)}
@@ -3846,10 +3939,11 @@ export function PersonalFinancePage({
             <button
               type="button"
               onClick={() => navigate('/transactions')}
-              className="text-start p-2.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface-elevated)]/70"
+              className="text-start p-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-xs"
             >
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Month Out (−)
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)]" />
+                Month Out
               </div>
               <div className="text-sm font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
                 -{formatMoney(summary.monthExpense, currency)}
@@ -3863,51 +3957,51 @@ export function PersonalFinancePage({
           <button
             type="button"
             onClick={() => openTxModal('transfer')}
-            className="flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium text-[var(--text-secondary)] active:scale-95 transition-transform"
+            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
           >
-            <span className="w-7 h-7 rounded-[6px] bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
-              <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+              <ArrowLeftRight className="w-4 h-4" />
             </span>
             <span>Transfer</span>
           </button>
           <button
             type="button"
             onClick={() => navigate('/transactions')}
-            className="flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium text-[var(--text-secondary)] active:scale-95 transition-transform"
+            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
           >
-            <span className="w-7 h-7 rounded-[6px] bg-[var(--surface-elevated)] text-[var(--text)] flex items-center justify-center">
-              <Receipt className="w-3.5 h-3.5" />
+            <span className="w-8 h-8 rounded-lg bg-emerald-500/12 text-[var(--success)] flex items-center justify-center">
+              <Receipt className="w-4 h-4" />
             </span>
             <span>Ledger</span>
           </button>
           <button
             type="button"
             onClick={() => navigate('/budgets')}
-            className="flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium text-[var(--text-secondary)] active:scale-95 transition-transform"
+            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
           >
-            <span className="w-7 h-7 rounded-[6px] bg-[var(--surface-elevated)] text-[var(--text)] flex items-center justify-center">
-              <PiggyBank className="w-3.5 h-3.5" />
+            <span className="w-8 h-8 rounded-lg bg-amber-500/12 text-[var(--warning)] flex items-center justify-center">
+              <PiggyBank className="w-4 h-4" />
             </span>
             <span>Budgets</span>
           </button>
           <button
             type="button"
             onClick={() => navigate('/analytics')}
-            className="flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium text-[var(--text-secondary)] active:scale-95 transition-transform"
+            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
           >
-            <span className="w-7 h-7 rounded-[6px] bg-[var(--surface-elevated)] text-[var(--text)] flex items-center justify-center">
-              <TrendingUp className="w-3.5 h-3.5" />
+            <span className="w-8 h-8 rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+              <TrendingUp className="w-4 h-4" />
             </span>
             <span>Reports</span>
           </button>
         </div>
 
         {/* Mobile Compact Net Worth & Goals Strip */}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => navigate('/analytics')}
-            className="text-start p-3 rounded-[8px] border border-[var(--border)] bg-[var(--surface)]"
+            className="text-start p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
           >
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Net Worth
@@ -3919,7 +4013,7 @@ export function PersonalFinancePage({
           <button
             type="button"
             onClick={() => navigate('/goals')}
-            className="text-start p-3 rounded-[8px] border border-[var(--border)] bg-[var(--surface)]"
+            className="text-start p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
           >
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Goals Saved
@@ -4055,56 +4149,82 @@ export function PersonalFinancePage({
         );
       })()}
 
-      {/* 4 Signature Pastel KPI Cards (Tablet & Desktop) */}
+      {/* Theme-Aware Bento KPI Cards (Tablet & Desktop) */}
       <div className="hidden sm:grid sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <button
           type="button"
           onClick={() => navigate('/analytics')}
-          className="text-start rounded-xl bg-[#DCE6F2] text-slate-900 p-4 transition-opacity hover:opacity-95"
+          className="text-start rounded-2xl border border-[var(--primary)]/30 p-4 shadow-xs hover:shadow-md transition-all group"
+          style={{
+            background:
+              'linear-gradient(145deg, color-mix(in srgb, var(--primary) 16%, var(--surface)), var(--surface))',
+          }}
         >
-          <div className="text-xs font-medium text-slate-700">Personal Net Worth</div>
-          <div className="text-xl sm:text-2xl font-bold tabular-nums mt-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">Personal Net Worth</span>
+            <span className="w-8 h-8 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shadow-xs">
+              <Wallet className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--text)] mt-2.5 truncate">
             {formatMoney(summary.netWorth, currency)}
           </div>
-          <div className="text-[11px] text-slate-600 mt-1">{summary.savingsRate}% savings rate</div>
+          <div className="text-[11px] font-medium text-[var(--primary)] mt-1">
+            {summary.savingsRate}% savings rate · Cash {formatMoney(summary.netCash, currency)}
+          </div>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/transactions')}
-          className="text-start rounded-xl bg-[#E85D3F] text-white p-4 transition-opacity hover:opacity-95"
+          className="text-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs hover:border-[var(--success)]/40 hover:shadow-md transition-all"
         >
-          <div className="text-xs font-medium text-white/90">Month Expenses</div>
-          <div className="text-xl sm:text-2xl font-bold tabular-nums mt-2">
-            {formatMoney(summary.monthExpense, currency)}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">Month Cash In (+)</span>
+            <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-[var(--success)] flex items-center justify-center">
+              <TrendingUp className="w-4 h-4" />
+            </span>
           </div>
-          <div className="text-[11px] text-white/80 mt-1">This month outflow</div>
+          <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--success)] mt-2.5 truncate">
+            +{formatMoney(summary.monthIncome, currency)}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-1">Collected this month</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/transactions')}
+          className="text-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs hover:border-[var(--danger)]/40 hover:shadow-md transition-all"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">Month Cash Out (−)</span>
+            <span className="w-8 h-8 rounded-xl bg-red-500/12 text-[var(--danger)] flex items-center justify-center">
+              <Receipt className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--danger)] mt-2.5 truncate">
+            -{formatMoney(summary.monthExpense, currency)}
+          </div>
+          <div className="text-[11px] text-[var(--text-muted)] mt-1">Spent this month</div>
         </button>
 
         <button
           type="button"
           onClick={() => navigate('/goals')}
-          className="text-start rounded-xl bg-[#F6DF78] text-slate-900 p-4 transition-opacity hover:opacity-95"
+          className="text-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs hover:border-[var(--primary)]/40 hover:shadow-md transition-all"
         >
-          <div className="text-xs font-medium text-slate-800">Goals Saved</div>
-          <div className="text-xl sm:text-2xl font-bold tabular-nums mt-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">Goals &amp; IOUs</span>
+            <span className="w-8 h-8 rounded-xl bg-amber-500/12 text-[var(--warning)] flex items-center justify-center">
+              <Target className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--text)] mt-2.5 truncate">
             {formatMoney(summary.totalGoalsSaved, currency)}
           </div>
-          <div className="text-[11px] text-slate-700 mt-1">
+          <div className="text-[11px] text-[var(--text-muted)] mt-1">
             Net IOUs: {formatMoney(summary.totalLent - summary.totalBorrowed, currency)}
           </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/transactions')}
-          className="text-start rounded-xl bg-[#FCD5B5] text-slate-900 p-4 transition-opacity hover:opacity-95"
-        >
-          <div className="text-xs font-medium text-slate-800">Month Income</div>
-          <div className="text-xl sm:text-2xl font-bold tabular-nums mt-2">
-            {formatMoney(summary.monthIncome, currency)}
-          </div>
-          <div className="text-[11px] text-slate-700 mt-1">This month collected</div>
         </button>
       </div>
 
