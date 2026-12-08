@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "682972069089",
+    "project_id": "sample-firebase-ai-app-212bc",
+    "storage_bucket": "sample-firebase-ai-app-212bc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:682972069089:android:fcb8e2442326df04040ba0",
+        "android_client_info": {
+          "package_name": "com.hisaably.cashbook"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "682972069089-one7q6d6cshr3g020v4p9eu5t4b5aei2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQo3bKTMQaJfanoTS-v_RWJnMWLGGomNI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "682972069089-one7q6d6cshr3g020v4p9eu5t4b5aei2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
