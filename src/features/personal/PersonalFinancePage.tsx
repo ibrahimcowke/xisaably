@@ -426,6 +426,7 @@ export function PersonalFinancePage({
   const [reportPreset, setReportPreset] = useState<'this_week' | 'this_month' | 'last_month' | 'all'>('this_month');
   const [txSort, setTxSort] = useState<'newest' | 'oldest' | 'highest'>('newest');
   const [txFiltersOpen, setTxFiltersOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'account' | 'books' | 'appearance' | 'data'>('account');
   const [fabOpen, setFabOpen] = useState(false);
   const [pinEnabled, setPinEnabled] = useState(() => hasAppPin());
   const [pinInput, setPinInput] = useState('');
@@ -3346,484 +3347,575 @@ export function PersonalFinancePage({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* Multi-Books Manager */}
-          <FinancialCard
-            title="Cashbooks (Multi-Books)"
-            subtitle="Keep separate cashbooks for personal, business, travel, or projects"
-            action={
-              <Button size="sm" onClick={() => openBookModal()} className="btn-glow-circle px-3.5">
-                <span className="w-4 h-4 rounded-full bg-white/25 flex items-center justify-center">
-                  <Plus className="w-3 h-3" />
-                </span>
-                New Book
-              </Button>
-            }
-          >
-            <div className="space-y-2">
-              {bookSummaries.map(({ book, cashIn, cashOut, balance, count }) => {
-                const isActive = activeBookId === book.id;
-                return (
-                  <div
-                    key={book.id}
-                    className={`flex items-center justify-between gap-3 p-2.5 rounded-[6px] border text-xs ${isActive
-                      ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
-                      : 'border-[var(--border)] bg-[var(--surface-elevated)]'
-                      }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setActiveBookId(book.id)}
-                      className="min-w-0 text-left flex-1"
+        {/* Clean Settings Category Tabs */}
+        <div
+          role="tablist"
+          aria-label="Settings sections"
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
+        >
+          {(
+            [
+              { id: 'account', label: 'Account & Security', icon: Cloud },
+              { id: 'books', label: 'Books & Wallets', icon: BookOpen },
+              { id: 'appearance', label: 'Appearance', icon: Sparkles },
+              { id: 'data', label: 'App & Backup', icon: ShieldCheck },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = settingsTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSettingsTab(tab.id)}
+                className={`shrink-0 flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold transition-all ${
+                  active
+                    ? 'bg-[var(--primary)] text-white shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-elevated)]/70'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab 1: Account, Cloud Sync & Security */}
+        {settingsTab === 'account' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 animate-fade-slide">
+            {/* Firebase Google Login & Cloud Sync */}
+            <FinancialCard
+              title="Google Account & Cloud Sync"
+              subtitle="Sync your cashbooks, wallets, budgets, and goals across all devices"
+            >
+              {authError && (
+                <div className="mb-3 p-3 rounded-xl border border-[var(--danger)]/30 bg-red-500/10 text-xs text-[var(--danger)]">
+                  {authError}
+                </div>
+              )}
+
+              {firebaseUser ? (
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/70">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {firebaseUser.photoURL ? (
+                        <img
+                          src={firebaseUser.photoURL}
+                          alt={firebaseUser.displayName || 'Google User'}
+                          className="w-10 h-10 rounded-full shrink-0 border border-[var(--border)]"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-bold shrink-0">
+                          {(firebaseUser.displayName || 'U').slice(0, 1)}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm truncate">
+                          {firebaseUser.displayName || user?.name}
+                        </div>
+                        <div className="text-xs text-[var(--text-secondary)] truncate">
+                          {firebaseUser.email}
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${cloudSyncStatus === 'synced'
+                        ? 'bg-emerald-500/15 text-[var(--success)]'
+                        : cloudSyncStatus === 'syncing'
+                          ? 'bg-amber-500/15 text-[var(--warning)]'
+                          : cloudSyncStatus === 'error'
+                            ? 'bg-red-500/15 text-[var(--danger)]'
+                            : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)]'
+                        }`}
                     >
-                      <div className="flex items-center gap-2">
-                        <BookOpen className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-                        <span className="font-semibold text-[var(--text)] truncate">{book.name}</span>
-                        {isActive && (
-                          <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--primary)] text-white text-[10px] font-semibold">
-                            Active
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                        {count} entries · In {formatMoney(cashIn, currency)} · Out {formatMoney(cashOut, currency)}
-                      </div>
-                    </button>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span
-                        className={`font-mono-num font-bold ${balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
-                          }`}
+                      {cloudSyncStatus === 'syncing'
+                        ? 'Syncing...'
+                        : cloudSyncStatus === 'synced'
+                          ? 'Synced'
+                          : cloudSyncStatus === 'error'
+                            ? 'Sync Error'
+                            : 'Ready'}
+                    </span>
+                  </div>
+
+                  {cloudSyncError && (
+                    <div className="p-3 rounded-xl border border-[var(--danger)]/30 bg-red-500/10 text-xs text-[var(--danger)]">
+                      {cloudSyncError}
+                    </div>
+                  )}
+
+                  <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+                    <Cloud className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    <span>
+                      Last synced:{' '}
+                      {lastCloudSyncAt ? new Date(lastCloudSyncAt).toLocaleString() : 'Not synced yet'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    <Button
+                      size="sm"
+                      onClick={() => void syncCloudNow()}
+                      disabled={cloudSyncStatus === 'syncing'}
+                      className="w-full"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${cloudSyncStatus === 'syncing' ? 'animate-spin' : ''}`}
+                      />
+                      Sync &amp; Merge Now
+                    </Button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void pushCloudNow()}
+                        disabled={cloudSyncStatus === 'syncing'}
                       >
-                        {formatMoney(balance, currency)}
-                      </span>
+                        <Upload className="w-3.5 h-3.5" />
+                        Push
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void pullCloudNow()}
+                        disabled={cloudSyncStatus === 'syncing'}
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Pull
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void switchGoogleAccount()}
+                        disabled={authLoading || cloudSyncStatus === 'syncing'}
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        Switch Account
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void signOutGoogle()}
+                        disabled={authLoading}
+                        className="text-[var(--danger)] hover:bg-red-500/10"
+                      >
+                        Sign Out
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  <div className="p-3.5 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                      <Cloud className="w-4 h-4" />
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {isFirebaseReady
+                        ? 'Sign in with Google to back up and sync your cashbooks, wallets, budgets, goals, and IOUs across phone and desktop.'
+                        : 'Firebase environment variables are not configured.'}
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() => void signInWithGoogle()}
+                    disabled={!isFirebaseReady || authLoading}
+                    className="w-full"
+                  >
+                    <Cloud className="w-4 h-4" />
+                    {authLoading ? 'Connecting to Google...' : 'Continue with Google'}
+                  </Button>
+                </div>
+              )}
+            </FinancialCard>
+
+            {/* App Security (4-Digit PIN Lock) */}
+            <FinancialCard
+              title="App Security (PIN Lock)"
+              subtitle="Protect your cashbook on shared devices with a 4-digit PIN"
+            >
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between gap-2 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/70 text-xs">
+                  <span className="flex items-center gap-2.5 font-semibold text-[var(--text)]">
+                    <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                      <Lock className="w-4 h-4" />
+                    </span>
+                    <span>{pinEnabled ? '4-Digit PIN Active' : 'PIN Lock Disabled'}</span>
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
+                      pinEnabled
+                        ? 'bg-emerald-500/15 text-[var(--success)]'
+                        : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)]'
+                    }`}
+                  >
+                    {pinEnabled ? 'Protected' : 'Off'}
+                  </span>
+                </div>
+
+                {pinMsg && (
+                  <div className="p-2.5 rounded-xl bg-[var(--primary-soft)] text-xs font-semibold text-[var(--primary)]">
+                    {pinMsg}
+                  </div>
+                )}
+
+                {pinEnabled ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => lockAppNow()}>
+                      <Lock className="w-3.5 h-3.5" />
+                      Lock App Now
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => {
+                        clearAppPin();
+                        setPinEnabled(false);
+                        setPinMsg('PIN lock disabled.');
+                      }}
+                    >
+                      Disable PIN
+                    </Button>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const clean = pinInput.replace(/\D/g, '');
+                      if (clean.length !== 4) {
+                        setPinMsg('Please enter exactly 4 digits.');
+                        return;
+                      }
+                      setAppPin(clean);
+                      setPinEnabled(true);
+                      setPinInput('');
+                      setPinMsg('4-digit PIN enabled.');
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      placeholder="••••"
+                      value={pinInput}
+                      onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      className="h-9 flex-1 max-w-[160px] px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm text-center font-mono-num tracking-[0.4em]"
+                    />
+                    <Button size="sm" type="submit">
+                      Enable PIN
+                    </Button>
+                  </form>
+                )}
+              </div>
+            </FinancialCard>
+          </div>
+        )}
+
+        {/* Tab 2: Books & Wallets */}
+        {settingsTab === 'books' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 animate-fade-slide">
+            {/* Multi-Books Manager */}
+            <FinancialCard
+              title="Cashbooks (Multi-Books)"
+              subtitle="Separate cashbooks for personal, business, travel, or family"
+              action={
+                <Button size="sm" onClick={() => openBookModal()}>
+                  <Plus className="w-3.5 h-3.5" />
+                  New Book
+                </Button>
+              }
+            >
+              <div className="space-y-2">
+                {bookSummaries.map(({ book, cashIn, cashOut, balance, count }) => {
+                  const isActive = activeBookId === book.id;
+                  return (
+                    <div
+                      key={book.id}
+                      className={`flex items-center justify-between gap-3 p-3 rounded-xl border text-xs transition-colors ${isActive
+                        ? 'border-[var(--primary)] bg-[var(--primary-soft)]/70'
+                        : 'border-[var(--border)] bg-[var(--surface-elevated)]/60 hover:bg-[var(--surface-elevated)]'
+                        }`}
+                    >
                       <button
                         type="button"
-                        onClick={() => openBookModal(book)}
-                        aria-label={`Rename ${book.name}`}
-                        className="p-1 rounded-[4px] hover:bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                        onClick={() => setActiveBookId(book.id)}
+                        className="min-w-0 text-left flex-1"
                       >
-                        <Pencil className="w-3.5 h-3.5" />
+                        <div className="flex items-center gap-2">
+                          <BookOpen className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                          <span className="font-semibold text-sm text-[var(--text)] truncate">{book.name}</span>
+                          {isActive && (
+                            <span className="px-2 py-0.5 rounded-full bg-[var(--primary)] text-white text-[10px] font-semibold">
+                              Active
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                          {count} entries · In {formatMoney(cashIn, currency)} · Out {formatMoney(cashOut, currency)}
+                        </div>
                       </button>
-                      {cashBooks.length > 1 && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className={`font-mono-num font-bold text-xs sm:text-sm ${balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
+                            }`}
+                        >
+                          {formatMoney(balance, currency)}
+                        </span>
                         <button
                           type="button"
-                          onClick={() => {
-                            if (confirm(`Delete "${book.name}" and its ${count} entries?`)) {
-                              void deleteBook(book.id);
-                            }
+                          onClick={() => openBookModal(book)}
+                          aria-label={`Rename ${book.name}`}
+                          className="p-1.5 rounded-lg hover:bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        {cashBooks.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (confirm(`Delete "${book.name}" and its ${count} entries?`)) {
+                                void deleteBook(book.id);
+                              }
+                            }}
+                            aria-label={`Delete ${book.name}`}
+                            className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </FinancialCard>
+
+            {/* Wallets Management */}
+            <FinancialCard
+              title="Wallets & Accounts"
+              subtitle="Track Cash, Bank, EVC Plus, Zaad, and mobile money balances"
+              action={
+                <Button size="sm" onClick={() => setWalletOpen(true)}>
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Wallet
+                </Button>
+              }
+            >
+              <div className="space-y-2">
+                {summary.walletBalances.map(({ account, balance }) => (
+                  <div
+                    key={account.id}
+                    className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                        <Wallet className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-[var(--text)] truncate">{account.name}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] capitalize">
+                          {account.type.replace('_', ' ')}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-bold font-mono-num text-sm">{formatMoney(balance, currency)}</span>
+                      {summary.walletBalances.length > 1 && (
+                        <button
+                          type="button"
+                          title="Delete Wallet"
+                          onClick={async () => {
+                            await db.accounts.delete(account.id);
+                            await refresh();
                           }}
-                          aria-label={`Delete ${book.name}`}
-                          className="p-1 rounded-[4px] hover:bg-red-500/10 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                          className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-[var(--danger)]"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </FinancialCard>
-
-          {/* Firebase Google Login & Cloud Sync */}
-          <FinancialCard
-            title="Google Account & Cloud Sync"
-            subtitle="Sign in with Google to sync your cashbooks across mobile and desktop"
-          >
-            {authError && (
-              <div className="mb-3 p-2.5 rounded-[6px] border border-[var(--danger)]/30 bg-red-500/10 text-xs text-[var(--danger)]">
-                {authError}
+                ))}
               </div>
-            )}
+            </FinancialCard>
+          </div>
+        )}
 
-            {firebaseUser ? (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-3 p-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)]">
-                  <div className="flex items-center gap-3 min-w-0">
-                    {firebaseUser.photoURL ? (
-                      <img
-                        src={firebaseUser.photoURL}
-                        alt={firebaseUser.displayName || 'Google User'}
-                        className="w-10 h-10 rounded-full shrink-0"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-bold shrink-0">
-                        {(firebaseUser.displayName || 'U').slice(0, 1)}
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <div className="font-semibold text-sm truncate">
-                        {firebaseUser.displayName || user?.name}
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)] truncate">
-                        {firebaseUser.email}
-                      </div>
-                    </div>
+        {/* Tab 3: Appearance, Language & Currency */}
+        {settingsTab === 'appearance' && (
+          <div className="space-y-4 sm:space-y-5 animate-fade-slide">
+            <FinancialCard
+              title="Color Theme & Preferences"
+              subtitle="Personalize your colors, language, and default currency"
+            >
+              <div className="space-y-5">
+                <div>
+                  <div className="text-xs font-semibold text-[var(--text-secondary)] mb-2.5">
+                    Color Theme ({THEME_OPTIONS.length} themes)
                   </div>
-                  <span
-                    className={`shrink-0 px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${cloudSyncStatus === 'synced'
-                      ? 'bg-emerald-500/15 text-[var(--success)]'
-                      : cloudSyncStatus === 'syncing'
-                        ? 'bg-amber-500/15 text-[var(--warning)]'
-                        : cloudSyncStatus === 'error'
-                          ? 'bg-red-500/15 text-[var(--danger)]'
-                          : 'bg-[var(--surface)] text-[var(--text-muted)]'
-                      }`}
-                  >
-                    {cloudSyncStatus === 'syncing'
-                      ? 'Syncing...'
-                      : cloudSyncStatus === 'synced'
-                        ? 'Synced'
-                        : cloudSyncStatus === 'error'
-                          ? 'Sync Error'
-                          : 'Ready'}
-                  </span>
-                </div>
-
-                {cloudSyncError && (
-                  <div className="p-2.5 rounded-[6px] border border-[var(--danger)]/30 bg-red-500/10 text-xs text-[var(--danger)]">
-                    {cloudSyncError}
-                  </div>
-                )}
-
-                <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
-                  <Cloud className="w-3.5 h-3.5 text-[var(--primary)]" />
-                  <span>
-                    Last synced:{' '}
-                    {lastCloudSyncAt ? new Date(lastCloudSyncAt).toLocaleString() : 'Not synced yet'}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => void syncCloudNow()}
-                    disabled={cloudSyncStatus === 'syncing'}
-                  >
-                    <RefreshCw
-                      className={`w-3.5 h-3.5 ${cloudSyncStatus === 'syncing' ? 'animate-spin' : ''}`}
-                    />
-                    Sync & Merge
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void pushCloudNow()}
-                    disabled={cloudSyncStatus === 'syncing'}
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Push to Cloud
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void pullCloudNow()}
-                    disabled={cloudSyncStatus === 'syncing'}
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Pull from Cloud
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void switchGoogleAccount()}
-                    disabled={authLoading || cloudSyncStatus === 'syncing'}
-                  >
-                    <Users className="w-3.5 h-3.5" />
-                    Switch Account
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void signOutGoogle()}
-                    disabled={authLoading}
-                  >
-                    Sign Out
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {isFirebaseReady
-                    ? 'Sign in with Google to back up and sync your cashbooks, wallets, budgets, goals, and IOUs across devices.'
-                    : 'Firebase environment variables are not configured.'}
-                </p>
-                <Button
-                  onClick={() => void signInWithGoogle()}
-                  disabled={!isFirebaseReady || authLoading}
-                >
-                  {authLoading ? 'Connecting to Google...' : 'Continue with Google'}
-                </Button>
-              </div>
-            )}
-          </FinancialCard>
-
-          {/* Theme, Language & Currency */}
-          <FinancialCard title="Appearance, Language & Currency">
-            <div className="space-y-4">
-              <div>
-                <div className="text-xs font-medium text-[var(--text-secondary)] mb-2">
-                  Color Theme ({THEME_OPTIONS.length} themes)
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {THEME_OPTIONS.map((opt) => {
-                    const active = mode === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setMode(opt.id)}
-                        className={`flex items-center gap-2 p-2 rounded-[6px] border text-left text-xs font-medium transition-colors ${active
-                          ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)]'
-                          : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-                          }`}
-                      >
-                        <span
-                          className="w-4 h-4 rounded-full border border-black/15 shrink-0 flex items-center justify-center"
-                          style={{ backgroundColor: opt.bg }}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {THEME_OPTIONS.map((opt) => {
+                      const active = mode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setMode(opt.id)}
+                          className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-left text-xs font-semibold transition-all ${active
+                            ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)] shadow-xs'
+                            : 'border-[var(--border)] bg-[var(--surface-elevated)]/60 text-[var(--text-secondary)] hover:text-[var(--text)]'
+                            }`}
                         >
-                          <span
-                            className="w-2 h-2 rounded-full"
-                            style={{ backgroundColor: opt.swatch }}
-                          />
-                        </span>
-                        <span className="truncate">{opt.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    Language
-                  </label>
-                  <select
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value as LanguageCode)}
-                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                  >
-                    <option value="en">English (LTR)</option>
-                    <option value="so">Somali (LTR)</option>
-                    <option value="ar">Arabic (RTL)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    Currency
-                  </label>
-                  <select
-                    value={currency}
-                    onChange={(e) => void updatePreferences({ currency: e.target.value as CurrencyCode })}
-                    className="w-full h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
-                  >
-                    <option value="USD">USD ($)</option>
-                    <option value="SOS">SOS (Sh)</option>
-                    <option value="KES">KES (KSh)</option>
-                    <option value="ETB">ETB (Br)</option>
-                    <option value="EUR">EUR (€)</option>
-                    <option value="GBP">GBP (£)</option>
-                    <option value="AED">AED</option>
-                    <option value="SAR">SAR</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-semibold text-[var(--text)]">Welcome Tour & App Guide</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">
-                    Preview the animated welcome screen and feature walkthrough anytime.
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-5 h-5 rounded-full border border-black/15 shrink-0 flex items-center justify-center"
+                              style={{ backgroundColor: opt.bg }}
+                            >
+                              <span
+                                className="w-2.5 h-2.5 rounded-full"
+                                style={{ backgroundColor: opt.swatch }}
+                              />
+                            </span>
+                            <span className="truncate">{opt.label}</span>
+                          </span>
+                          {active && <Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => window.dispatchEvent(new Event('hisaably:open-welcome'))}
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
-                  View Welcome Tour
-                </Button>
-              </div>
-            </div>
-          </FinancialCard>
 
-          {/* Wallets / Books Management */}
-          <FinancialCard
-            title="Cashbooks & Wallets"
-            action={
-              <Button size="sm" onClick={() => setWalletOpen(true)}>
-                <Plus className="w-3.5 h-3.5" />
-                Add Wallet
-              </Button>
-            }
-          >
-            <div className="divide-y divide-[var(--border)]">
-              {summary.walletBalances.map(({ account, balance }) => (
-                <div key={account.id} className="py-2.5 flex items-center justify-between text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-[var(--border)]">
                   <div>
-                    <div className="font-semibold">{account.name}</div>
-                    <div className="text-xs text-[var(--text-muted)] capitalize">
-                      {account.type.replace('_', ' ')}
+                    <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                      Language
+                    </label>
+                    <select
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                      className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-semibold"
+                    >
+                      <option value="en">English (LTR)</option>
+                      <option value="so">Somali (LTR)</option>
+                      <option value="ar">Arabic (RTL)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                      Default Currency
+                    </label>
+                    <select
+                      value={currency}
+                      onChange={(e) => void updatePreferences({ currency: e.target.value as CurrencyCode })}
+                      className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-semibold"
+                    >
+                      <option value="USD">USD ($)</option>
+                      <option value="SOS">SOS (Sh)</option>
+                      <option value="KES">KES (KSh)</option>
+                      <option value="ETB">ETB (Br)</option>
+                      <option value="EUR">EUR (€)</option>
+                      <option value="GBP">GBP (£)</option>
+                      <option value="AED">AED</option>
+                      <option value="SAR">SAR</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--text)]">Welcome Tour &amp; App Guide</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      Preview the animated welcome screen and feature walkthrough anytime.
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold tabular-nums">{formatMoney(balance, currency)}</span>
-                    {summary.walletBalances.length > 1 && (
-                      <button
-                        type="button"
-                        title="Delete Wallet"
-                        onClick={async () => {
-                          await db.accounts.delete(account.id);
-                          await refresh();
-                        }}
-                        className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)]"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => window.dispatchEvent(new Event('hisaably:open-welcome'))}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    View Welcome Tour
+                  </Button>
                 </div>
-              ))}
-            </div>
-          </FinancialCard>
+              </div>
+            </FinancialCard>
+          </div>
+        )}
 
-          {/* App Security (4-Digit PIN Lock) */}
-          <FinancialCard
-            title="App Security (PIN Lock)"
-            subtitle="Protect your cashbook on shared phones with a 4-digit PIN"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 p-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs">
-                <span className="flex items-center gap-2 font-medium text-[var(--text)]">
-                  <Lock className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                  <span>{pinEnabled ? '4-Digit PIN Active' : 'PIN Lock Disabled'}</span>
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${
-                    pinEnabled
+        {/* Tab 4: App Install & Backup */}
+        {settingsTab === 'data' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 animate-fade-slide">
+            {/* Install App (PWA) */}
+            <FinancialCard
+              title="Install App (PWA)"
+              subtitle="Use Hisaably offline on your phone or desktop home screen"
+            >
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between gap-2 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/70 text-xs">
+                  <span className="flex items-center gap-2.5 font-semibold text-[var(--text)]">
+                    <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                      <Smartphone className="w-4 h-4" />
+                    </span>
+                    <span>{isInstalled ? 'Installed as App' : 'Running in Browser'}</span>
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${isInstalled
                       ? 'bg-emerald-500/15 text-[var(--success)]'
                       : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)]'
-                  }`}
-                >
-                  {pinEnabled ? 'Protected' : 'Off'}
-                </span>
-              </div>
-
-              {pinMsg && (
-                <div className="p-2 rounded-[6px] bg-[var(--primary-soft)] text-xs font-medium text-[var(--primary)]">
-                  {pinMsg}
-                </div>
-              )}
-
-              {pinEnabled ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => lockAppNow()}>
-                    <Lock className="w-3.5 h-3.5" />
-                    Lock App Now
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    onClick={() => {
-                      clearAppPin();
-                      setPinEnabled(false);
-                      setPinMsg('PIN lock disabled.');
-                    }}
+                      }`}
                   >
-                    Disable PIN
-                  </Button>
+                    {isInstalled ? 'Offline Ready' : 'PWA Ready'}
+                  </span>
                 </div>
-              ) : (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const clean = pinInput.replace(/\D/g, '');
-                    if (clean.length !== 4) {
-                      setPinMsg('Please enter exactly 4 digits.');
-                      return;
-                    }
-                    setAppPin(clean);
-                    setPinEnabled(true);
-                    setPinInput('');
-                    setPinMsg('4-digit PIN enabled.');
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={4}
-                    placeholder="4-digit PIN"
-                    value={pinInput}
-                    onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    className="h-9 w-32 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-sm font-mono-num tracking-widest"
-                  />
-                  <Button size="sm" type="submit">
-                    Set PIN
+
+                {canInstall ? (
+                  <Button size="sm" onClick={() => void promptInstall()} className="w-full">
+                    <Download className="w-3.5 h-3.5" />
+                    Install Hisaably App
                   </Button>
-                </form>
-              )}
-            </div>
-          </FinancialCard>
-
-          {/* Install App (PWA) */}
-          <FinancialCard
-            title="Install App (PWA)"
-            subtitle="Use Hisaably offline on your phone or desktop home screen"
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 p-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs">
-                <span className="flex items-center gap-2 font-medium text-[var(--text)]">
-                  <Smartphone className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                  <span>{isInstalled ? 'Installed as App' : 'Running in Browser'}</span>
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase ${isInstalled
-                    ? 'bg-emerald-500/15 text-[var(--success)]'
-                    : 'bg-[var(--surface)] text-[var(--text-muted)] border border-[var(--border)]'
-                    }`}
-                >
-                  {isInstalled ? 'Offline Ready' : 'PWA Ready'}
-                </span>
+                ) : isIos ? (
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    On iPhone/iPad: tap the <strong>Share</strong> icon in Safari, then choose{' '}
+                    <strong>Add to Home Screen</strong>.
+                  </p>
+                ) : isInstalled ? (
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Hisaably is installed and works offline with local storage and automatic cloud sync.
+                  </p>
+                ) : (
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Open your browser menu and select <strong>Install App</strong> or{' '}
+                    <strong>Add to Home Screen</strong> to use Hisaably like a native app.
+                  </p>
+                )}
               </div>
+            </FinancialCard>
 
-              {canInstall ? (
-                <Button size="sm" onClick={() => void promptInstall()}>
-                  <Download className="w-3.5 h-3.5" />
-                  Install Hisaably App
+            {/* Backup & Data */}
+            <FinancialCard
+              title="Backup & Data Management"
+              subtitle="Export, restore, or reset your local cashbook data"
+            >
+              <div className="space-y-3.5">
+                <div className="p-3.5 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Export all personal cashbook entries, budgets, goals, and IOUs to JSON, restore from a backup file, or clear sample data.
+                  </p>
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => setBackupOpen(true)} className="w-full">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
+                  Open Backup &amp; Reset
                 </Button>
-              ) : isIos ? (
-                <p className="text-xs text-[var(--text-secondary)]">
-                  On iPhone/iPad: tap the <strong>Share</strong> icon in Safari, then choose{' '}
-                  <strong>Add to Home Screen</strong>.
-                </p>
-              ) : isInstalled ? (
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Hisaably is installed and works offline with local storage and automatic cloud sync.
-                </p>
-              ) : (
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Open your browser menu and select <strong>Install App</strong> or{' '}
-                  <strong>Add to Home Screen</strong> to use Hisaably like a native app.
-                </p>
-              )}
-            </div>
-          </FinancialCard>
-
-          {/* Backup & Data */}
-          <FinancialCard title="Backup & Data Management">
-            <p className="text-xs text-[var(--text-secondary)] mb-3">
-              Export all personal cashbook entries, budgets, goals, and IOUs to JSON, restore from a file, or clear sample data.
-            </p>
-            <Button size="sm" variant="secondary" onClick={() => setBackupOpen(true)}>
-              <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
-              Open Backup & Reset
-            </Button>
-          </FinancialCard>
-        </div>
+              </div>
+            </FinancialCard>
+          </div>
+        )}
         {modals}
       </div>
     );
