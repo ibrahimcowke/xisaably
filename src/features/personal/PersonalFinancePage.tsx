@@ -44,6 +44,7 @@ import {
   Shirt,
   ShoppingBag,
   ShoppingCart,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
   Target,
@@ -424,6 +425,7 @@ export function PersonalFinancePage({
   const [lastDeletedTx, setLastDeletedTx] = useState<PersonalTransaction | null>(null);
   const [reportPreset, setReportPreset] = useState<'this_week' | 'this_month' | 'last_month' | 'all'>('this_month');
   const [txSort, setTxSort] = useState<'newest' | 'oldest' | 'highest'>('newest');
+  const [txFiltersOpen, setTxFiltersOpen] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
   const [pinEnabled, setPinEnabled] = useState(() => hasAppPin());
   const [pinInput, setPinInput] = useState('');
@@ -1806,6 +1808,34 @@ export function PersonalFinancePage({
   );
 
   if (section === 'transactions') {
+    const activeFilterCount = [
+      preset !== 'all',
+      walletFilter !== 'all',
+      categoryFilter !== 'all',
+      kindFilter !== 'all',
+    ].filter(Boolean).length;
+
+    const resetTxFilters = () => {
+      setQuery('');
+      setWalletFilter('all');
+      setCategoryFilter('all');
+      setKindFilter('all');
+      setPreset('all');
+    };
+
+    const presetLabels: Record<DateRangePreset, string> = {
+      today: 'Today',
+      yesterday: 'Yesterday',
+      this_week: 'This Week',
+      this_month: 'This Month',
+      last_month: 'Last Month',
+      all: 'All Time',
+      custom: 'Custom Range',
+    };
+
+    const activeWalletName =
+      walletFilter !== 'all' ? accounts.find((a) => a.id === walletFilter)?.name : null;
+
     return (
       <div className="space-y-3.5 sm:space-y-5">
         <div className="sm:hidden flex items-center justify-between gap-2 no-print">
@@ -1923,85 +1953,190 @@ export function PersonalFinancePage({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap no-print">
-          {(['today', 'this_week', 'this_month', 'last_month', 'all', 'custom'] as DateRangePreset[]).map((p) => (
+        {/* Clean, Organized Filter Toolbar */}
+        <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-2.5 sm:p-3 space-y-2.5 no-print">
+          <div className="flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <SearchBar value={query} onChange={setQuery} placeholder="Search title, category, or wallet..." />
+            </div>
+
+            {/* Mobile Filter Drawer Toggle */}
             <button
-              key={p}
               type="button"
-              onClick={() => setPreset(p)}
-              className={`shrink-0 px-3 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${preset === p
-                ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+              onClick={() => setTxFiltersOpen((v) => !v)}
+              aria-expanded={txFiltersOpen}
+              className={`sm:hidden inline-flex items-center gap-1.5 h-9 px-2.5 rounded-[6px] border text-xs font-semibold shrink-0 transition-colors ${txFiltersOpen || activeFilterCount > 0
+                ? 'border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]'
+                : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]'
                 }`}
             >
-              {p.replace(/_/g, ' ')}
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[var(--primary)] text-white text-[10px] font-bold">
+                  {activeFilterCount}
+                </span>
+              )}
             </button>
-          ))}
-          {preset === 'custom' && (
-            <div className="flex items-center gap-1.5 text-xs shrink-0">
-              <input
-                type="date"
-                aria-label="From date"
-                value={customFrom}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                className="h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs"
-              />
-              <span className="text-[var(--text-muted)]">to</span>
-              <input
-                type="date"
-                aria-label="To date"
-                value={customTo}
-                onChange={(e) => setCustomTo(e.target.value)}
-                className="h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs"
-              />
+
+            {/* Desktop Type Segmented Control */}
+            <div className="hidden sm:inline-flex items-center p-0.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-elevated)] shrink-0">
+              {(['all', 'income', 'expense', 'transfer'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setKindFilter(k)}
+                  className={`px-2.5 py-1 rounded-[5px] text-xs font-semibold capitalize transition-colors ${kindFilter === k
+                    ? 'bg-[var(--primary)] text-white shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+                    }`}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+
+            {(activeFilterCount > 0 || query) && (
+              <button
+                type="button"
+                onClick={resetTxFilters}
+                title="Reset filters"
+                className="hidden sm:inline-flex items-center gap-1 h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset
+              </button>
+            )}
+          </div>
+
+          {/* Mobile Active Filter Summary Pills when drawer is collapsed */}
+          {!txFiltersOpen && activeFilterCount > 0 && (
+            <div className="sm:hidden flex items-center gap-1.5 flex-wrap pt-0.5">
+              {preset !== 'all' && (
+                <span className="px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] text-[11px] font-medium text-[var(--text-secondary)]">
+                  {presetLabels[preset]}
+                </span>
+              )}
+              {kindFilter !== 'all' && (
+                <span className="px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] text-[11px] font-medium text-[var(--text-secondary)] capitalize">
+                  {kindFilter}
+                </span>
+              )}
+              {activeWalletName && (
+                <span className="px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] text-[11px] font-medium text-[var(--text-secondary)]">
+                  {activeWalletName}
+                </span>
+              )}
+              {categoryFilter !== 'all' && (
+                <span className="px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] text-[11px] font-medium text-[var(--text-secondary)]">
+                  {categoryFilter}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={resetTxFilters}
+                className="text-[11px] font-semibold text-[var(--primary)] hover:underline ms-auto"
+              >
+                Clear
+              </button>
             </div>
           )}
-        </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 no-print">
-          <div className="flex-1">
-            <SearchBar value={query} onChange={setQuery} placeholder="Search title, category, or wallet..." />
-          </div>
-          <div className="grid grid-cols-2 sm:flex gap-2">
-            <select
-              value={walletFilter}
-              onChange={(e) => setWalletFilter(e.target.value)}
-              className="h-9 px-2.5 sm:px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs font-medium min-w-0"
-            >
-              <option value="all">All Wallets</option>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-9 px-2.5 sm:px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] text-xs font-medium min-w-0"
-            >
-              <option value="all">All Categories</option>
-              {allUsedCategories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-4 sm:flex gap-1.5">
-            {(['all', 'income', 'expense', 'transfer'] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setKindFilter(k)}
-                className={`px-2 sm:px-3 py-1.5 rounded-[6px] text-xs font-semibold border capitalize text-center ${kindFilter === k
-                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
-                  }`}
+          {/* Filter Controls (Collapsible on mobile, clean single row on desktop) */}
+          <div className={`${txFiltersOpen ? 'block' : 'hidden'} sm:block pt-1 sm:pt-0 border-t border-[var(--border)]/60 sm:border-t-0 space-y-2.5 sm:space-y-0`}>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select
+                aria-label="Date range"
+                value={preset}
+                onChange={(e) => setPreset(e.target.value as DateRangePreset)}
+                className="h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium min-w-0"
               >
-                {k}
-              </button>
-            ))}
+                {(['today', 'this_week', 'this_month', 'last_month', 'all', 'custom'] as DateRangePreset[]).map((p) => (
+                  <option key={p} value={p}>
+                    Period: {presetLabels[p]}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Wallet filter"
+                value={walletFilter}
+                onChange={(e) => setWalletFilter(e.target.value)}
+                className="h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium min-w-0"
+              >
+                <option value="all">All Wallets</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Category filter"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium min-w-0"
+              >
+                <option value="all">All Categories</option>
+                {allUsedCategories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {preset === 'custom' && (
+              <div className="flex items-center gap-2 pt-2 text-xs">
+                <input
+                  type="date"
+                  aria-label="From date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="flex-1 sm:flex-none h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs"
+                />
+                <span className="text-[var(--text-muted)]">to</span>
+                <input
+                  type="date"
+                  aria-label="To date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="flex-1 sm:flex-none h-8 px-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs"
+                />
+              </div>
+            )}
+
+            {/* Mobile Type Segmented Control + Reset */}
+            <div className="sm:hidden space-y-2 pt-0.5">
+              <div className="grid grid-cols-4 p-0.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-elevated)]">
+                {(['all', 'income', 'expense', 'transfer'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setKindFilter(k)}
+                    className={`py-1.5 rounded-[5px] text-xs font-semibold capitalize text-center transition-colors ${kindFilter === k
+                      ? 'bg-[var(--primary)] text-white'
+                      : 'text-[var(--text-secondary)]'
+                      }`}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+              {(activeFilterCount > 0 || query) && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={resetTxFilters}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset all filters
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -2165,7 +2300,10 @@ export function PersonalFinancePage({
                     ? cashBooks.find((b) => b.id === (tx.bookId || DEFAULT_BOOK_ID))?.name
                     : null;
                 return (
-                  <div key={tx.id} className="py-3 flex items-center justify-between gap-2 sm:gap-3">
+                  <div
+                    key={tx.id}
+                    className="py-2.5 px-1.5 -mx-1.5 rounded-[8px] flex items-center justify-between gap-2 sm:gap-3 hover:bg-[var(--surface-elevated)]/60 transition-colors"
+                  >
                     <button
                       type="button"
                       onClick={() => openEditTx(tx)}
@@ -2313,8 +2451,8 @@ export function PersonalFinancePage({
                   ) : (
                     <div className="space-y-4">
                       {groups.map((g) => (
-                        <div key={g.date}>
-                          <div className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-[4px] bg-[var(--surface-elevated)] text-[11px] font-semibold text-[var(--text-secondary)]">
+                        <div key={g.date} className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-[7px] bg-[var(--surface-elevated)]/85 border border-[var(--border)]/60 text-[11px] font-semibold text-[var(--text-secondary)]">
                             <span>{formatGroupLabel(g.date)}</span>
                             <span className="flex items-center gap-2 font-mono-num">
                               {g.dayIn > 0 && (
@@ -2329,7 +2467,7 @@ export function PersonalFinancePage({
                               )}
                             </span>
                           </div>
-                          <div className="divide-y divide-[var(--border)]">
+                          <div className="divide-y divide-[var(--border)]/70">
                             {g.items.map(renderRow)}
                           </div>
                         </div>
@@ -2342,18 +2480,59 @@ export function PersonalFinancePage({
           </FinancialCard>
         </div>
 
-        {/* Mobile Sticky Quick-Entry Bar */}
-        <div className="lg:hidden fixed bottom-[calc(60px+env(safe-area-inset-bottom))] inset-x-0 z-20 px-3 pb-2 pointer-events-none no-print">
-          <div className="grid grid-cols-2 gap-2 pointer-events-auto p-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm shadow-md">
-            <Button size="md" onClick={() => openTxModal('income')} className="w-full">
-              <Plus className="w-4 h-4" />
-              Cash In (+)
-            </Button>
-            <Button size="md" variant="danger" onClick={() => openTxModal('expense')} className="w-full">
-              <Plus className="w-4 h-4" />
-              Cash Out (−)
-            </Button>
-          </div>
+        {/* Mobile & Tablet Bottom-Right Floating Action Button (+) */}
+        {fabOpen && (
+          <div
+            className="lg:hidden fixed inset-0 z-20 bg-black/20 no-print"
+            onClick={() => setFabOpen(false)}
+          />
+        )}
+        <div className="lg:hidden fixed right-4 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
+          {fabOpen && (
+            <div className="flex flex-col items-end gap-2 animate-fade-slide">
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false);
+                  openTxModal('income');
+                }}
+                className="inline-flex items-center gap-2 h-10 px-3.5 rounded-full bg-[var(--success)] text-white text-xs font-semibold shadow-md"
+              >
+                <Plus className="w-4 h-4" />
+                Cash In (Income)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false);
+                  openTxModal('expense');
+                }}
+                className="inline-flex items-center gap-2 h-10 px-3.5 rounded-full bg-[var(--danger)] text-white text-xs font-semibold shadow-md"
+              >
+                <Plus className="w-4 h-4" />
+                Cash Out (Expense)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false);
+                  openTxModal('transfer');
+                }}
+                className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-xs font-semibold shadow-md"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--primary)]" />
+                Transfer
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setFabOpen((v) => !v)}
+            aria-label={fabOpen ? 'Close quick add menu' : 'Add transaction'}
+            className="w-13 h-13 rounded-full bg-[var(--primary)] text-white shadow-lg flex items-center justify-center transition-transform active:scale-95"
+          >
+            <Plus className={`w-6 h-6 transition-transform duration-200 ${fabOpen ? 'rotate-45' : ''}`} />
+          </button>
         </div>
         {modals}
       </div>
@@ -2876,18 +3055,59 @@ export function PersonalFinancePage({
           )}
         </div>
 
-        {/* Mobile Sticky Quick-Entry Bar */}
-        <div className="lg:hidden fixed bottom-[calc(60px+env(safe-area-inset-bottom))] inset-x-0 z-20 px-3 pb-2 pointer-events-none no-print">
-          <div className="grid grid-cols-2 gap-2 pointer-events-auto p-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-sm shadow-md">
-            <Button size="md" onClick={() => openTxModal('income')} className="w-full">
-              <Plus className="w-4 h-4" />
-              Cash In (+)
-            </Button>
-            <Button size="md" variant="danger" onClick={() => openTxModal('expense')} className="w-full">
-              <Plus className="w-4 h-4" />
-              Cash Out (−)
-            </Button>
-          </div>
+        {/* Mobile & Tablet Bottom-Right Floating Action Button (+) */}
+        {fabOpen && (
+          <div
+            className="lg:hidden fixed inset-0 z-20 bg-black/20 no-print"
+            onClick={() => setFabOpen(false)}
+          />
+        )}
+        <div className="lg:hidden fixed right-4 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
+          {fabOpen && (
+            <div className="flex flex-col items-end gap-2 animate-fade-slide">
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false);
+                  openTxModal('income');
+                }}
+                className="inline-flex items-center gap-2 h-10 px-3.5 rounded-full bg-[var(--success)] text-white text-xs font-semibold shadow-md"
+              >
+                <Plus className="w-4 h-4" />
+                Cash In (Income)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false);
+                  openTxModal('expense');
+                }}
+                className="inline-flex items-center gap-2 h-10 px-3.5 rounded-full bg-[var(--danger)] text-white text-xs font-semibold shadow-md"
+              >
+                <Plus className="w-4 h-4" />
+                Cash Out (Expense)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false);
+                  openTxModal('transfer');
+                }}
+                className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-xs font-semibold shadow-md"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--primary)]" />
+                Transfer
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setFabOpen((v) => !v)}
+            aria-label={fabOpen ? 'Close quick add menu' : 'Add transaction'}
+            className="w-13 h-13 rounded-full bg-[var(--primary)] text-white shadow-lg flex items-center justify-center transition-transform active:scale-95"
+          >
+            <Plus className={`w-6 h-6 transition-transform duration-200 ${fabOpen ? 'rotate-45' : ''}`} />
+          </button>
         </div>
         {modals}
       </div>
