@@ -27,7 +27,7 @@ interface AuthContextValue {
   authError: string | null;
   activeBusiness: Business | null;
   loading: boolean;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<boolean>;
   signOutGoogle: () => Promise<void>;
   switchGoogleAccount: () => Promise<void>;
   updatePreferences: (patch: Partial<Business>) => Promise<void>;
@@ -115,13 +115,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return unsub;
   }, []);
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (): Promise<boolean> => {
     setAuthError(null);
     setAuthLoading(true);
     try {
-      await signInWithGooglePopup();
+      const signedInUser = await signInWithGooglePopup();
+      return Boolean(signedInUser);
     } catch (err) {
       setAuthError(formatFirebaseError(err));
+      return false;
     } finally {
       setAuthLoading(false);
     }

@@ -29,7 +29,7 @@ import { BrandLogo } from '../ui/BrandLogo';
 import { Dialog, SearchBar } from '../ui/Primitives';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, activeBusiness, updatePreferences, firebaseUser, signInWithGoogle, signOutGoogle } = useAuth();
+  const { user, activeBusiness, updatePreferences, firebaseUser, authError, signInWithGoogle, signOutGoogle } = useAuth();
   const { t, language, setLanguage } = useI18n();
   const { mode, setMode } = useTheme();
   const {
@@ -332,6 +332,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </NavLink>
           </div>
         </header>
+
+        {authError && (
+          <div className="bg-red-500/10 border-b border-red-500/30 px-3 py-1.5 text-center text-xs font-medium text-[var(--danger)] no-print">
+            {authError}
+          </div>
+        )}
 
         {!isOnline && (
           <div className="bg-amber-500/15 border-b border-amber-500/30 px-3 py-1.5 text-center text-[11px] font-medium text-[var(--warning)] flex items-center justify-center gap-1.5 no-print">

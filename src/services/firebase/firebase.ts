@@ -1,9 +1,12 @@
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -73,8 +76,26 @@ export function formatFirebaseError(err: unknown): string {
       return 'Firestore Database is not created yet. Open Firebase Console → Build → Firestore Database → Create database.';
     case 'unavailable':
       return 'Cloud Firestore is unreachable. Check your internet connection and verify Firestore is enabled in Firebase Console.';
-    default:
-      return err instanceof Error ? err.message : 'Firebase request failed.';
+    default: {
+      const msg = err instanceof Error ? err.message : String(err || 'Firebase request failed.');
+      if (Capacitor.isNativePlatform()) {
+        const lower = msg.toLowerCase();
+        if (lower.includes('cancel') || lower.includes('dismiss')) {
+          return 'Google sign-in was cancelled.';
+        }
+        if (
+          lower.includes('no credential') ||
+          lower.includes('developer_error') ||
+          lower.includes('10:') ||
+          lower.includes('default firebaseapp') ||
+          lower.includes('not initialized') ||
+          lower.includes('client id')
+        ) {
+          return 'Android Google Sign-In needs google-services.json (with package com.hisaably.cashbook and your SHA-1) in android/app/google-services.json.';
+        }
+      }
+      return msg;
+    }
   }
 }
 
@@ -82,6 +103,21 @@ export async function signInWithGooglePopup(): Promise<FirebaseUser | null> {
   if (!auth || !googleProvider) {
     throw new Error('Firebase is not configured.');
   }
+
+  // Native Android / iOS: use native Google Sign-In (Android WebView blocks web OAuth)
+  if (Capacitor.isNativePlatform()) {
+    const nativeResult = await FirebaseAuthentication.signInWithGoogle();
+    const idToken = nativeResult.credential?.idToken;
+    if (!idToken) {
+      throw new Error(
+        'Native Google Sign-In did not return an ID token. Verify google-services.json and SHA-1 in Firebase Console.'
+      );
+    }
+    const credential = GoogleAuthProvider.credential(idToken);
+    const jsResult = await signInWithCredential(auth, credential);
+    return jsResult.user;
+  }
+
   try {
     const result = await signInWithPopup(auth, googleProvider);
     return result.user;
@@ -102,7 +138,7 @@ export async function signInWithGooglePopup(): Promise<FirebaseUser | null> {
 }
 
 export async function completeGoogleRedirect(): Promise<FirebaseUser | null> {
-  if (!auth) return null;
+  if (!auth || Capacitor.isNativePlatform()) return null;
   const result = await getRedirectResult(auth);
   return result?.user ?? null;
 }
@@ -113,6 +149,9 @@ export async function updateFirebaseDisplayName(displayName: string): Promise<vo
 }
 
 export async function signOutFromFirebase(): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    await FirebaseAuthentication.signOut().catch(() => {});
+  }
   if (!auth) return;
   await signOut(auth);
 }

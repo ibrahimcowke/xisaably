@@ -338,7 +338,7 @@ interface WelcomeScreenProps {
 }
 
 export function WelcomeScreen({ onComplete }: WelcomeScreenProps) {
-  const { activeBusiness, updatePreferences, firebaseUser, signInWithGoogle, authLoading, isFirebaseReady } = useAuth();
+  const { activeBusiness, updatePreferences, firebaseUser, signInWithGoogle, authLoading, authError, isFirebaseReady } = useAuth();
   const { language, setLanguage } = useI18n();
   const { mode, setMode } = useTheme();
   const [step, setStep] = useState(0);
@@ -365,9 +365,11 @@ export function WelcomeScreen({ onComplete }: WelcomeScreenProps) {
   };
 
   const handleGoogleStart = async () => {
-    await signInWithGoogle();
-    markWelcomeSeen();
-    onComplete();
+    const ok = await signInWithGoogle();
+    if (ok) {
+      markWelcomeSeen();
+      onComplete();
+    }
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -625,6 +627,12 @@ export function WelcomeScreen({ onComplete }: WelcomeScreenProps) {
                   <Cloud className="w-4 h-4 text-[var(--primary)]" />
                   {authLoading ? 'Signing in...' : 'Continue with Google for Cloud Sync'}
                 </button>
+              )}
+
+              {authError && (
+                <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-[var(--danger)] text-center">
+                  {authError}
+                </div>
               )}
             </div>
           </div>
