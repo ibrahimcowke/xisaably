@@ -40,6 +40,7 @@ import {
   Repeat,
   RotateCcw,
   Search,
+  Share2,
   ShieldCheck,
   Shirt,
   ShoppingBag,
@@ -85,7 +86,7 @@ import {
   PERSONAL_EXPENSE_CATEGORIES,
   PERSONAL_INCOME_CATEGORIES,
 } from '../../services/database/seedPersonal';
-import { exportToCSV, exportToExcel, downloadFile, triggerPrintPDF } from '../../services/exports/exportService';
+import { exportToCSV, exportToExcel, downloadFile, shareDocument, triggerPrintPDF } from '../../services/exports/exportService';
 import { usePwaInstall } from '../../services/pwa/pwa';
 import type {
   Account,
@@ -814,6 +815,48 @@ export function PersonalFinancePage({
     setBookDesc('');
   };
 
+  // Safe, zero-eval arithmetic parser for quick amount calculations (e.g. "15+25", "12*4", "100/2")
+  const evaluateAmountExpr = (raw: string): number => {
+    const cleaned = raw.replace(/,/g, '').replace(/\s+/g, '').replace(/×/g, '*').replace(/÷/g, '/');
+    if (!cleaned || !/^[0-9.+\-*/]+$/.test(cleaned)) return NaN;
+    const tokens = cleaned.match(/\d+(?:\.\d+)?|[+\-*/]/g);
+    if (!tokens || tokens.length === 0) return NaN;
+
+    // First pass: * and /
+    const stack: Array<number | string> = [];
+    let i = 0;
+    while (i < tokens.length) {
+      const tok = tokens[i];
+      if (tok === '*' || tok === '/') {
+        const prev = stack.pop();
+        const next = Number(tokens[i + 1]);
+        if (typeof prev !== 'number' || !Number.isFinite(next) || (tok === '/' && next === 0)) {
+          return NaN;
+        }
+        stack.push(tok === '*' ? prev * next : prev / next);
+        i += 2;
+      } else if (tok === '+' || tok === '-') {
+        stack.push(tok);
+        i += 1;
+      } else {
+        stack.push(Number(tok));
+        i += 1;
+      }
+    }
+
+    // Second pass: + and -
+    let total = typeof stack[0] === 'number' ? stack[0] : NaN;
+    for (let j = 1; j < stack.length; j += 2) {
+      const op = stack[j];
+      const val = stack[j + 1];
+      if (typeof val !== 'number' || !Number.isFinite(val)) return NaN;
+      if (op === '+') total += val;
+      else if (op === '-') total -= val;
+      else return NaN;
+    }
+    return Number.isFinite(total) ? Math.round(total * 100) / 100 : NaN;
+  };
+
   const validateTxForm = (): boolean => {
     const errors: Partial<
       Record<'title' | 'category' | 'amount' | 'accountId' | 'toAccountId' | 'date', string>
@@ -832,11 +875,11 @@ export function PersonalFinancePage({
       errors.category = 'Please select a category.';
     }
 
-    const numericAmt = Number(String(txAmount).replace(/,/g, '').trim());
+    const numericAmt = evaluateAmountExpr(String(txAmount));
     if (!String(txAmount).trim()) {
       errors.amount = 'Please enter an amount.';
     } else if (!Number.isFinite(numericAmt) || numericAmt <= 0) {
-      errors.amount = 'Amount must be greater than 0.';
+      errors.amount = 'Enter a valid amount or math expression (e.g. 15+25) greater than 0.';
     } else if (numericAmt > 999_999_999) {
       errors.amount = 'Amount is too large.';
     }
@@ -870,7 +913,8 @@ export function PersonalFinancePage({
     const toAcc = accounts.find((a) => a.id === txToAccountId);
     if (!acc) return;
 
-    const amountMinor = toMinorUnits(txAmount, currency);
+    const resolvedAmount = evaluateAmountExpr(String(txAmount));
+    const amountMinor = toMinorUnits(Number.isFinite(resolvedAmount) ? resolvedAmount : txAmount, currency);
     if (amountMinor <= 0) return;
 
     const record: PersonalTransaction = {
@@ -924,6 +968,132 @@ export function PersonalFinancePage({
     setEditingTx(null);
     showToast(`Duplicated "${clone.title}" to today`);
     await refresh();
+  };
+
+  const handleShareTx = async () => {
+    if (!editingTx) return;
+    const kindLabel =
+      editingTx.kind === 'income'
+        ? 'Cash In (+)'
+        : editingTx.kind === 'expense'
+          ? 'Cash Out (−)'
+          : 'Transfer';
+    const sign = editingTx.kind === 'income' ? '+' : editingTx.kind === 'expense' ? '-' : '';
+    const lines = [
+      `Hisaably Receipt`,
+      `Title: ${editingTx.title}`,
+      `Type: ${kindLabel}`,
+      `Amount: ${sign}${formatMoney(editingTx.amount, currency)}`,
+      `Category: ${editingTx.category}`,
+      `Wallet: ${editingTx.accountName}${editingTx.toAccountName ? ` → ${editingTx.toAccountName}` : ''}`,
+      `Date: ${formatDisplayDate(editingTx.date)}`,
+      ...(editingTx.notes ? [`Note: ${editingTx.notes}`] : []),
+    ];
+    const modeRes = await shareDocument(`Hisaably — ${editingTx.title}`, lines.join('\n'));
+    showToast(modeRes === 'shared' ? 'Receipt shared' : 'Receipt copied to clipboard');
+  };
+
+  const handleImportCSV = async (file: File) => {
+    const raw = await file.text();
+    const lines = raw
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length < 2) {
+      showToast('CSV file has no transaction rows.');
+      return;
+    }
+
+    const parseCsvLine = (line: string): string[] => {
+      const cells: string[] = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          cells.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      cells.push(cur.trim());
+      return cells;
+    };
+
+    const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
+    const idxDate = headers.findIndex((h) => h.includes('date'));
+    const idxType = headers.findIndex((h) => h.includes('type') || h.includes('kind'));
+    const idxCat = headers.findIndex((h) => h.includes('category'));
+    const idxTitle = headers.findIndex((h) => h.includes('title') || h.includes('desc') || h.includes('name'));
+    const idxWallet = headers.findIndex((h) => h.includes('wallet') || h.includes('account'));
+    const idxAmt = headers.findIndex((h) => h.includes('amount'));
+
+    if (idxAmt === -1) {
+      showToast('CSV must include an "Amount" column.');
+      return;
+    }
+
+    const defaultAcc = accounts[0];
+    const targetBookId = activeBookId === 'all' ? DEFAULT_BOOK_ID : activeBookId;
+    const now = new Date().toISOString();
+    const toAdd: PersonalTransaction[] = [];
+
+    for (let r = 1; r < lines.length; r++) {
+      const cols = parseCsvLine(lines[r]);
+      const rawAmt = Number((cols[idxAmt] || '').replace(/[^0-9.-]/g, ''));
+      if (!Number.isFinite(rawAmt) || rawAmt === 0) continue;
+
+      const rawType = (idxType >= 0 ? cols[idxType] : '').toLowerCase();
+      const kind: PersonalTransaction['kind'] =
+        rawType.includes('in') || rawType.includes('credit') || rawAmt > 0 && !rawType.includes('out') && !rawType.includes('exp') && rawType.includes('inc')
+          ? 'income'
+          : rawType.includes('trans')
+            ? 'transfer'
+            : rawAmt < 0 || rawType.includes('out') || rawType.includes('exp') || rawType.includes('debit')
+              ? 'expense'
+              : 'income';
+
+      const dateVal = idxDate >= 0 && /^\d{4}-\d{2}-\d{2}/.test(cols[idxDate] || '')
+        ? cols[idxDate].slice(0, 10)
+        : today;
+      const category = (idxCat >= 0 && cols[idxCat]) || (kind === 'income' ? 'Other Income' : 'Other Expense');
+      const title = (idxTitle >= 0 && cols[idxTitle]) || category;
+      const walletName = idxWallet >= 0 ? cols[idxWallet] : '';
+      const matchedAcc =
+        accounts.find((a) => a.name.toLowerCase() === walletName.toLowerCase()) || defaultAcc;
+
+      toAdd.push({
+        id: uid('ptx'),
+        bookId: targetBookId,
+        kind,
+        title: title.slice(0, 80),
+        category,
+        amount: toMinorUnits(Math.abs(rawAmt), currency),
+        accountId: matchedAcc?.id || 'acc_cash',
+        accountName: matchedAcc?.name || walletName || 'Cash',
+        date: dateVal,
+        recurring: 'none',
+        createdAt: now,
+      });
+    }
+
+    if (toAdd.length === 0) {
+      showToast('No valid entries found in CSV.');
+      return;
+    }
+
+    await db.personalTransactions.bulkAdd(toAdd);
+    await refresh();
+    showToast(`Imported ${toAdd.length} entries from CSV`);
   };
 
   const handleSaveWallet = async (e: React.FormEvent) => {
@@ -1123,21 +1293,39 @@ export function PersonalFinancePage({
             )}
 
             <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                Amount ({currency}) <span className="text-[var(--danger)]">*</span>
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                  Amount ({currency}) <span className="text-[var(--danger)]">*</span>
+                </label>
+                {/[+\-*/×÷]/.test(txAmount) && (() => {
+                  const preview = evaluateAmountExpr(txAmount);
+                  return Number.isFinite(preview) && preview > 0 ? (
+                    <span className="px-1.5 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] text-[11px] font-bold font-mono-num">
+                      = {formatMoney(toMinorUnits(preview, currency), currency)}
+                    </span>
+                  ) : null;
+                })()}
+              </div>
               <input
-                type="number"
+                type="text"
+                inputMode="decimal"
                 required
-                min="0.01"
-                step="any"
+                placeholder="0.00 or 15+25"
                 value={txAmount}
                 onChange={(e) => {
                   setTxAmount(e.target.value);
                   if (txErrors.amount) setTxErrors((prev) => ({ ...prev, amount: undefined }));
                 }}
+                onBlur={() => {
+                  if (/[+\-*/×÷]/.test(txAmount)) {
+                    const resolved = evaluateAmountExpr(txAmount);
+                    if (Number.isFinite(resolved) && resolved > 0) {
+                      setTxAmount(String(resolved));
+                    }
+                  }
+                }}
                 aria-invalid={Boolean(txErrors.amount)}
-                className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm ${txErrors.amount ? 'border-[var(--danger)]' : 'border-[var(--border)]'
+                className={`w-full h-10 px-3 rounded-xl border bg-[var(--surface-elevated)] text-sm font-mono-num ${txErrors.amount ? 'border-[var(--danger)]' : 'border-[var(--border)]'
                   }`}
               />
               {txErrors.amount && (
@@ -1292,12 +1480,18 @@ export function PersonalFinancePage({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-            <div>
+            <div className="flex items-center gap-1.5">
               {editingTx && (
-                <Button type="button" variant="secondary" size="sm" onClick={() => void handleDuplicateTx()}>
-                  <Copy className="w-3.5 h-3.5" />
-                  Duplicate
-                </Button>
+                <>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => void handleDuplicateTx()}>
+                    <Copy className="w-3.5 h-3.5" />
+                    Duplicate
+                  </Button>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => void handleShareTx()}>
+                    <Share2 className="w-3.5 h-3.5" />
+                    Share
+                  </Button>
+                </>
               )}
             </div>
             <div className="flex flex-wrap justify-end gap-2">
@@ -2933,6 +3127,27 @@ export function PersonalFinancePage({
               <Button
                 size="sm"
                 variant="secondary"
+                onClick={async () => {
+                  const topExp = expenseList[0];
+                  const summaryLines = [
+                    `Hisaably Report (${activeBook ? activeBook.name : 'All Cashbooks'})`,
+                    `Period: ${formatDisplayDate(rRange.from)} – ${formatDisplayDate(rRange.to)}`,
+                    `Cash In: +${formatMoney(rIncome, currency)}`,
+                    `Cash Out: -${formatMoney(rExpense, currency)}`,
+                    `Net Flow: ${formatMoney(rIncome - rExpense, currency, { showSign: true })}`,
+                    `Savings Rate: ${rSavingsRate}%`,
+                    ...(topExp ? [`Top Expense: ${topExp[0]} (${formatMoney(topExp[1].amount, currency)})`] : []),
+                  ];
+                  const res = await shareDocument('Hisaably Financial Report', summaryLines.join('\n'));
+                  showToast(res === 'shared' ? 'Report shared' : 'Report summary copied');
+                }}
+                aria-label="Share Report"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
                 onClick={() => triggerPrintPDF(`Hisaably_Report_${reportPreset}`)}
                 aria-label="Print Report"
               >
@@ -4020,10 +4235,26 @@ export function PersonalFinancePage({
                     Export all personal cashbook entries, budgets, goals, and IOUs to JSON, restore from a backup file, or clear sample data.
                   </p>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => setBackupOpen(true)} className="w-full">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
-                  Open Backup &amp; Reset
-                </Button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => setBackupOpen(true)} className="w-full">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    Backup &amp; Reset
+                  </Button>
+                  <label className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] hover:border-[var(--primary)] text-xs font-semibold text-[var(--text)] cursor-pointer transition-colors">
+                    <Upload className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    <span>Import CSV</span>
+                    <input
+                      type="file"
+                      accept=".csv,text/csv"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void handleImportCSV(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
             </FinancialCard>
           </div>
