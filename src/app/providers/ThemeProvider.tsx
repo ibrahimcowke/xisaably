@@ -52,7 +52,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       'theme-midnight',
       'theme-forest'
     );
-    if (DARK_MODES.includes(mode)) root.classList.add('dark');
+    const isDark = DARK_MODES.includes(mode);
+    if (isDark) root.classList.add('dark');
     if (mode !== 'cream' && mode !== 'dark') {
       root.classList.add(`theme-${mode}`);
     }
@@ -61,6 +62,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (metaTheme && activeOpt) {
       metaTheme.setAttribute('content', activeOpt.surface);
     }
+    const metaIosBar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (metaIosBar) {
+      metaIosBar.setAttribute('content', isDark ? 'black-translucent' : 'default');
+    }
+    const nativeBridge = (
+      window as unknown as {
+        HisaablyNative?: { setSystemBars?: (dark: boolean, surfaceHex: string) => void };
+      }
+    ).HisaablyNative;
+    nativeBridge?.setSystemBars?.(isDark, activeOpt?.surface || (isDark ? '#191C24' : '#FFFBEB'));
     localStorage.setItem(STORAGE_KEY, mode);
   }, [mode]);
 

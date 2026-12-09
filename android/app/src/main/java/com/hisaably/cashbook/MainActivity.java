@@ -3,6 +3,7 @@ package com.hisaably.cashbook;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -10,10 +11,13 @@ import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -24,13 +28,42 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        applySystemBars(false, "#FFFBEB");
 
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().addJavascriptInterface(new HisaablyNativeBridge(), "HisaablyNative");
         }
     }
 
+    private void applySystemBars(boolean isDark, String surfaceHex) {
+        Window window = getWindow();
+        if (window == null) return;
+        WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(window, window.getDecorView());
+        if (controller != null) {
+            // Light themes -> dark icons (true); Dark themes -> white icons (false)
+            controller.setAppearanceLightStatusBars(!isDark);
+            controller.setAppearanceLightNavigationBars(!isDark);
+        }
+        if (surfaceHex != null && !surfaceHex.isEmpty()) {
+            try {
+                int color = Color.parseColor(surfaceHex);
+                window.getDecorView().setBackgroundColor(color);
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().setBackgroundColor(color);
+                }
+            } catch (IllegalArgumentException ignored) {
+                // ignore invalid color hex
+            }
+        }
+    }
+
     private class HisaablyNativeBridge {
+        @JavascriptInterface
+        public void setSystemBars(final boolean isDark, final String surfaceHex) {
+            runOnUiThread(() -> applySystemBars(isDark, surfaceHex));
+        }
+
         @JavascriptInterface
         public boolean printPage(final String jobName) {
             final String title = (jobName == null || jobName.trim().isEmpty())
