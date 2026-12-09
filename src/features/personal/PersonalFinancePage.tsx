@@ -3399,24 +3399,15 @@ export function PersonalFinancePage({
               {firebaseUser ? (
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/70">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {firebaseUser.photoURL ? (
-                        <img
-                          src={firebaseUser.photoURL}
-                          alt={firebaseUser.displayName || 'Google User'}
-                          className="w-10 h-10 rounded-full shrink-0 border border-[var(--border)]"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-bold shrink-0">
-                          {(firebaseUser.displayName || 'U').slice(0, 1)}
-                        </div>
-                      )}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                        <Cloud className="w-4 h-4" />
+                      </span>
                       <div className="min-w-0">
-                        <div className="font-semibold text-sm truncate">
-                          {firebaseUser.displayName || user?.name}
-                        </div>
-                        <div className="text-xs text-[var(--text-secondary)] truncate">
-                          {firebaseUser.email}
+                        <div className="text-xs font-semibold text-[var(--text)]">Cloud Backup Active</div>
+                        <div className="text-[11px] text-[var(--text-muted)] truncate">
+                          Last synced:{' '}
+                          {lastCloudSyncAt ? new Date(lastCloudSyncAt).toLocaleString() : 'Not synced yet'}
                         </div>
                       </div>
                     </div>
@@ -3445,14 +3436,6 @@ export function PersonalFinancePage({
                       {cloudSyncError}
                     </div>
                   )}
-
-                  <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
-                    <Cloud className="w-3.5 h-3.5 text-[var(--primary)]" />
-                    <span>
-                      Last synced:{' '}
-                      {lastCloudSyncAt ? new Date(lastCloudSyncAt).toLocaleString() : 'Not synced yet'}
-                    </span>
-                  </div>
 
                   <div className="space-y-2 pt-1">
                     <Button
