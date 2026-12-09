@@ -243,6 +243,7 @@ async function applySnapshotToLocal(snapshot: CloudCashbookSnapshot): Promise<vo
     async () => {
       await Promise.all([
         db.cashBooks.clear(),
+        ...(snapshot.accounts?.length ? [db.accounts.clear()] : []),
         db.personalTransactions.clear(),
         db.personalBudgets.clear(),
         db.personalGoals.clear(),
@@ -299,6 +300,23 @@ export async function pullCloudToLocal(uid: string): Promise<string | null> {
   return cloud.updatedAt || new Date().toISOString();
 }
 
+/**
+ * Lightweight check used for live cross-device sync (mobile <-> desktop):
+ * Pulls and applies cloud snapshot ONLY if another device saved a newer updatedAt.
+ */
+export async function pullIfCloudNewer(
+  uid: string,
+  lastKnownUpdatedAt: string | null
+): Promise<string | null> {
+  const cloud = await fetchCloudSnapshot(uid);
+  if (!cloud || !cloud.updatedAt) return null;
+  if (lastKnownUpdatedAt && cloud.updatedAt <= lastKnownUpdatedAt) {
+    return null;
+  }
+  await applySnapshotToLocal(cloud);
+  return cloud.updatedAt;
+}
+
 export async function syncAndMergeWithCloud(uid: string): Promise<string> {
   const local = await buildLocalSnapshot();
   const cloud = await fetchCloudSnapshot(uid);
@@ -341,7 +359,7 @@ export async function initializeCloudSessionForUser(
     prevOwner = null;
   }
 
-  // If a different Google user previously used this browser, wipe local data first so accounts never mix
+  // Case 1: A different Google user previously used this device — wipe local data first so accounts never mix
   if (prevOwner && prevOwner !== uid) {
     await resetLocalUserWorkspace(userProfile);
     const pulledTs = await pullCloudToLocal(uid);
@@ -352,6 +370,23 @@ export async function initializeCloudSessionForUser(
       // ignore storage errors
     }
     return ts;
+  }
+
+  // Case 2: Fresh device (first sign-in on mobile or desktop with same email)
+  // If cloud already has data for this email and local has no transactions, pull cleanly from cloud!
+  if (!prevOwner) {
+    const localTxCount = await db.personalTransactions.count();
+    if (localTxCount === 0) {
+      const pulledTs = await pullCloudToLocal(uid);
+      if (pulledTs) {
+        try {
+          localStorage.setItem(LOCAL_OWNER_KEY, uid);
+        } catch {
+          // ignore storage errors
+        }
+        return pulledTs;
+      }
+    }
   }
 
   const ts = await syncAndMergeWithCloud(uid);

@@ -9,6 +9,7 @@ import { DEFAULT_BOOK_ID, ensurePersonalSeeded } from '../../services/database/s
 import {
   initializeCloudSessionForUser,
   pullCloudToLocal,
+  pullIfCloudNewer,
   pushLocalToCloud,
   syncAndMergeWithCloud,
 } from '../../services/firebase/cloudSync';
@@ -110,6 +111,7 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
   const autoSyncedUidRef = useRef<string | null>(null);
   const skipAutoPushRef = useRef(true);
   const isSyncingRef = useRef(false);
+  const lastCloudSyncRef = useRef<string | null>(lastCloudSyncAt);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -391,6 +393,7 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
 
   const recordSyncSuccess = useCallback(
     (ts: string) => {
+      lastCloudSyncRef.current = ts;
       setCloudSyncStatus('synced');
       setCloudSyncError(null);
       setLastCloudSyncAt(ts);
@@ -404,6 +407,24 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     },
     [firebaseUser?.uid]
   );
+
+  const checkCloudUpdatesNow = useCallback(async () => {
+    if (!firebaseUser || !isOnline || isSyncingRef.current) return;
+    isSyncingRef.current = true;
+    try {
+      const newerTs = await pullIfCloudNewer(firebaseUser.uid, lastCloudSyncRef.current);
+      if (newerTs) {
+        skipAutoPushRef.current = true;
+        recordSyncSuccess(newerTs);
+        await refreshAuth();
+        await refresh();
+      }
+    } catch {
+      // silent background check; manual sync surfaces full error
+    } finally {
+      isSyncingRef.current = false;
+    }
+  }, [firebaseUser, isOnline, recordSyncSuccess, refresh, refreshAuth]);
 
   const syncCloudNow = useCallback(async () => {
     if (!firebaseUser || isSyncingRef.current) return;
@@ -478,8 +499,10 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
 
     try {
       const savedTs = localStorage.getItem(`hisaably_last_cloud_sync_${firebaseUser.uid}`);
+      lastCloudSyncRef.current = savedTs || null;
       setLastCloudSyncAt(savedTs || null);
     } catch {
+      lastCloudSyncRef.current = null;
       setLastCloudSyncAt(null);
     }
 
@@ -511,7 +534,7 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     void initForUser();
   }, [firebaseUser, isOnline, recordSyncSuccess, refresh, refreshAuth]);
 
-  // Auto-push local changes to Firestore (debounced 2s) when signed in & online
+  // Auto-push local changes to Firestore (debounced 1.5s) when signed in & online
   useEffect(() => {
     if (!firebaseUser || !isOnline || loading) return;
     if (skipAutoPushRef.current) {
@@ -520,12 +543,16 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     }
     const timer = window.setTimeout(() => {
       void pushCloudNow();
-    }, 2000);
+    }, 1500);
     return () => window.clearTimeout(timer);
   }, [
     firebaseUser,
     isOnline,
     loading,
+    accounts,
+    activeBusiness?.name,
+    activeBusiness?.phone,
+    activeBusiness?.currency,
     personalTransactions,
     cashBooks,
     personalBudgets,
@@ -533,6 +560,34 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     personalDebts,
     pushCloudNow,
   ]);
+
+  // Live cross-device sync: auto-pull when returning to app/tab, reconnecting, or every 15s while visible
+  useEffect(() => {
+    if (!firebaseUser || !isOnline) return;
+
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        void checkCloudUpdatesNow();
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void checkCloudUpdatesNow();
+      }
+    }, 15000);
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    window.addEventListener('online', handleResume);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+      window.removeEventListener('online', handleResume);
+    };
+  }, [firebaseUser, isOnline, checkCloudUpdatesNow]);
 
   return (
     <WorkspaceContext.Provider
