@@ -1,14 +1,71 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import type { ThemeMode } from '../../types/domain';
+import type { AppFont, ThemeMode } from '../../types/domain';
 
 interface ThemeContextValue {
   mode: ThemeMode;
   resolved: 'light' | 'dark';
   setMode: (mode: ThemeMode) => void;
+  font: AppFont;
+  setFont: (font: AppFont) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const STORAGE_KEY = 'hisaably_theme_v2';
+const FONT_STORAGE_KEY = 'hisaably_font_v1';
+
+export interface FontOption {
+  id: AppFont;
+  label: string;
+  tagline: string;
+  sans: string;
+  display: string;
+  num: string;
+}
+
+export const FONT_OPTIONS: FontOption[] = [
+  {
+    id: 'inter',
+    label: 'Inter + Mono',
+    tagline: 'Clean fintech default',
+    sans: "'Inter', 'IBM Plex Sans Arabic', system-ui, sans-serif",
+    display: "'Plus Jakarta Sans', 'IBM Plex Sans Arabic', 'Inter', system-ui, sans-serif",
+    num: "'JetBrains Mono', ui-monospace, monospace",
+  },
+  {
+    id: 'poppins',
+    label: 'Poppins',
+    tagline: 'Soft & rounded',
+    sans: "'Poppins', 'IBM Plex Sans Arabic', system-ui, sans-serif",
+    display: "'Poppins', 'IBM Plex Sans Arabic', system-ui, sans-serif",
+    num: "'Poppins', system-ui, sans-serif",
+  },
+  {
+    id: 'manrope',
+    label: 'Manrope + Space',
+    tagline: 'Sharp modern banking',
+    sans: "'Manrope', 'IBM Plex Sans Arabic', system-ui, sans-serif",
+    display: "'Manrope', 'IBM Plex Sans Arabic', system-ui, sans-serif",
+    num: "'Space Grotesk', 'Manrope', system-ui, sans-serif",
+  },
+  {
+    id: 'outfit',
+    label: 'Outfit',
+    tagline: 'Bold geometric style',
+    sans: "'Outfit', 'IBM Plex Sans Arabic', system-ui, sans-serif",
+    display: "'Outfit', 'IBM Plex Sans Arabic', system-ui, sans-serif",
+    num: "'Space Grotesk', 'Outfit', system-ui, sans-serif",
+  },
+  {
+    id: 'cairo',
+    label: 'Cairo + Plex',
+    tagline: 'Crisp Latin & Arabic',
+    sans: "'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif",
+    display: "'Cairo', 'IBM Plex Sans Arabic', system-ui, sans-serif",
+    num: "'IBM Plex Mono', ui-monospace, monospace",
+  },
+];
+
+const VALID_FONTS: AppFont[] = FONT_OPTIONS.map((f) => f.id);
 
 export interface ThemeOption {
   id: ThemeMode;
@@ -43,7 +100,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return saved && VALID_MODES.includes(saved) ? saved : 'cream';
   });
 
+  const [font, setFontState] = useState<AppFont>(() => {
+    const saved = localStorage.getItem(FONT_STORAGE_KEY) as AppFont | null;
+    return saved && VALID_FONTS.includes(saved) ? saved : 'inter';
+  });
+
   const resolved: 'light' | 'dark' = DARK_MODES.includes(mode) ? 'dark' : 'light';
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const activeFont = FONT_OPTIONS.find((f) => f.id === font) || FONT_OPTIONS[0];
+    root.style.setProperty('--font-sans', activeFont.sans);
+    root.style.setProperty('--font-display', activeFont.display);
+    root.style.setProperty('--font-num', activeFont.num);
+    localStorage.setItem(FONT_STORAGE_KEY, font);
+  }, [font]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -84,9 +155,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [mode]);
 
   const setMode = (m: ThemeMode) => setModeState(m);
+  const setFont = (f: AppFont) => setFontState(f);
 
   return (
-    <ThemeContext.Provider value={{ mode, resolved, setMode }}>
+    <ThemeContext.Provider value={{ mode, resolved, setMode, font, setFont }}>
       {children}
     </ThemeContext.Provider>
   );

@@ -61,7 +61,7 @@ import {
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { useI18n } from '../../app/providers/I18nProvider';
-import { THEME_OPTIONS, useTheme } from '../../app/providers/ThemeProvider';
+import { FONT_OPTIONS, THEME_OPTIONS, useTheme } from '../../app/providers/ThemeProvider';
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { DonutChart } from '../../components/charts/DonutChart';
 import { TrendChart } from '../../components/charts/TrendChart';
@@ -371,7 +371,7 @@ export function PersonalFinancePage({
     updateUserProfile,
   } = useAuth();
   const { language, setLanguage } = useI18n();
-  const { mode, setMode } = useTheme();
+  const { mode, setMode, font, setFont } = useTheme();
   const {
     accounts,
     personalTransactions,
@@ -3852,6 +3852,51 @@ export function PersonalFinancePage({
                         );
                       })}
                     </div>
+                  </div>
+                </div>
+
+                {/* App Font & Numbers Picker (5 fonts) */}
+                <div className="pt-3 border-t border-[var(--border)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                    App Font &amp; Numbers ({FONT_OPTIONS.length} fonts)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                    {FONT_OPTIONS.map((opt) => {
+                      const active = font === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setFont(opt.id)}
+                          className={`rounded-xl border p-2.5 text-left transition-all ${active
+                            ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/20 bg-[var(--primary-soft)]/50 shadow-xs'
+                            : 'border-[var(--border)] bg-[var(--surface-elevated)]/40 hover:border-[var(--border-strong)]'
+                            }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span
+                              className="text-xs font-bold text-[var(--text)] truncate"
+                              style={{ fontFamily: opt.display }}
+                            >
+                              {opt.label}
+                            </span>
+                            {active && <Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+                          </div>
+                          <div
+                            className="text-sm font-bold text-[var(--primary)] mt-1 tabular-nums"
+                            style={{ fontFamily: opt.num }}
+                          >
+                            $1,250.00
+                          </div>
+                          <div
+                            className="text-[10px] text-[var(--text-muted)] mt-0.5 truncate"
+                            style={{ fontFamily: opt.sans }}
+                          >
+                            {opt.tagline}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 

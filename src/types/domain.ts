@@ -16,6 +16,8 @@ export type ThemeMode =
   | 'amoled'
   | 'royal';
 
+export type AppFont = 'inter' | 'poppins' | 'manrope' | 'outfit' | 'cairo';
+
 export type UserRole = 'owner' | 'staff' | 'customer' | 'personal';
 
 export type SyncStatus = 'synced' | 'syncing' | 'pending' | 'failed';
