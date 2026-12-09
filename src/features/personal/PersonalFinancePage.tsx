@@ -3145,27 +3145,29 @@ export function PersonalFinancePage({
       .join('') || 'P';
 
     return (
-      <div className="space-y-5">
-        <PageHeader
-          title="Profile & Settings"
-          subtitle="Your account profile, multi-books, cloud sync, themes, and backups"
-        />
+      <div className="space-y-4 sm:space-y-5">
+        <div className="hidden sm:block">
+          <PageHeader
+            title="Profile & Settings"
+            subtitle="Your account profile, multi-books, cloud sync, themes, and backups"
+          />
+        </div>
 
         {/* Redesigned User Profile Hero Card */}
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-xs">
           {/* Soft themed gradient cover banner */}
           <div
-            className="h-20 sm:h-24 relative"
+            className="h-16 sm:h-24 relative"
             style={{
               background:
                 'linear-gradient(135deg, color-mix(in srgb, var(--primary) 26%, var(--surface-elevated)), color-mix(in srgb, var(--primary) 10%, var(--surface)))',
             }}
           >
-            <div className="absolute top-3 right-3 sm:top-4 sm:right-4 flex items-center gap-2">
+            <div className="absolute top-2.5 right-3 sm:top-4 sm:right-4 flex items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-sm border ${firebaseUser
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold backdrop-blur-sm border ${firebaseUser
                   ? 'bg-emerald-500/15 border-emerald-500/30 text-[var(--success)]'
-                  : 'bg-[var(--surface)]/80 border-[var(--border)] text-[var(--text-secondary)]'
+                  : 'bg-[var(--surface)]/85 border-[var(--border)] text-[var(--text-secondary)]'
                   }`}
               >
                 <span
@@ -3177,48 +3179,49 @@ export function PersonalFinancePage({
             </div>
           </div>
 
-          <div className="px-4 sm:px-6 pb-5">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 -mt-9 sm:-mt-10">
-              <div className="flex items-end gap-3.5 min-w-0">
-                {firebaseUser?.photoURL ? (
-                  <img
-                    src={firebaseUser.photoURL}
-                    alt={displayName}
-                    className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl object-cover border-4 border-[var(--surface)] shadow-md shrink-0 bg-[var(--surface)]"
-                  />
-                ) : (
-                  <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[var(--primary)] text-white border-4 border-[var(--surface)] shadow-md flex items-center justify-center font-display font-bold text-xl shrink-0">
-                    {initials}
-                  </div>
-                )}
-                <div className="min-w-0 pb-0.5">
-                  <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text)] truncate">
-                    {displayName}
-                  </h2>
-                  <div className="text-xs text-[var(--text-secondary)] truncate">
-                    {activeBusiness?.name || 'Hisaably Personal'} · {displayEmail}
-                  </div>
-                  {activeBusiness?.phone && (
-                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                      {activeBusiness.phone}
-                    </div>
-                  )}
+          <div className="px-4 sm:px-6 pb-4 sm:pb-5">
+            {/* Row 1: Overlapping Avatar + Edit Profile button (never collides with text!) */}
+            <div className="flex items-end justify-between gap-3 -mt-8 sm:-mt-10">
+              {firebaseUser?.photoURL ? (
+                <img
+                  src={firebaseUser.photoURL}
+                  alt={displayName}
+                  className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl object-cover border-4 border-[var(--surface)] shadow-md shrink-0 bg-[var(--surface)]"
+                />
+              ) : (
+                <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[var(--primary)] text-white border-4 border-[var(--surface)] shadow-md flex items-center justify-center font-display font-bold text-xl shrink-0">
+                  {initials}
                 </div>
-              </div>
+              )}
 
               <Button
                 size="sm"
                 variant="secondary"
                 onClick={() => setEditingProfile((v) => !v)}
-                className="self-start sm:self-end shrink-0"
+                className="shrink-0"
               >
                 <Pencil className="w-3.5 h-3.5" />
-                {editingProfile ? 'Close Editor' : 'Edit Profile'}
+                {editingProfile ? 'Close' : 'Edit Profile'}
               </Button>
             </div>
 
+            {/* Row 2: Name, Workspace & Email cleanly on solid card surface */}
+            <div className="mt-2.5 min-w-0">
+              <h2 className="font-display text-lg sm:text-xl font-bold text-[var(--text)] truncate">
+                {displayName}
+              </h2>
+              <div className="text-xs text-[var(--text-secondary)] break-all sm:truncate mt-0.5">
+                {activeBusiness?.name || 'Hisaably Personal'} · {displayEmail}
+              </div>
+              {activeBusiness?.phone && (
+                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                  {activeBusiness.phone}
+                </div>
+              )}
+            </div>
+
             {/* 4-Column Account Stats Bento */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 mt-4">
               <div className="p-3 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
                   <BookOpen className="w-4 h-4" />
@@ -3347,18 +3350,18 @@ export function PersonalFinancePage({
           </div>
         </div>
 
-        {/* Clean Settings Category Tabs */}
+        {/* Clean Settings Category Tabs (All 4 visible on mobile with zero horizontal cutoff) */}
         <div
           role="tablist"
           aria-label="Settings sections"
-          className="flex items-center gap-1.5 overflow-x-auto pb-0.5 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
+          className="grid grid-cols-4 gap-1 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
         >
           {(
             [
-              { id: 'account', label: 'Account & Security', icon: Cloud },
-              { id: 'books', label: 'Books & Wallets', icon: BookOpen },
-              { id: 'appearance', label: 'Appearance', icon: Sparkles },
-              { id: 'data', label: 'App & Backup', icon: ShieldCheck },
+              { id: 'account', shortLabel: 'Account', label: 'Account & Security', icon: Cloud },
+              { id: 'books', shortLabel: 'Books', label: 'Books & Wallets', icon: BookOpen },
+              { id: 'appearance', shortLabel: 'Theme', label: 'Appearance', icon: Sparkles },
+              { id: 'data', shortLabel: 'Backup', label: 'App & Backup', icon: ShieldCheck },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -3370,14 +3373,15 @@ export function PersonalFinancePage({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSettingsTab(tab.id)}
-                className={`shrink-0 flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold transition-all ${
+                className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-0 sm:h-9 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-semibold transition-all min-w-0 ${
                   active
                     ? 'bg-[var(--primary)] text-white shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-elevated)]/70'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{tab.label}</span>
+                <Icon className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <span className="sm:hidden truncate max-w-full">{tab.shortLabel}</span>
+                <span className="hidden sm:inline truncate">{tab.label}</span>
               </button>
             );
           })}
@@ -3634,58 +3638,60 @@ export function PersonalFinancePage({
                   return (
                     <div
                       key={book.id}
-                      className={`flex items-center justify-between gap-3 p-3 rounded-xl border text-xs transition-colors ${isActive
+                      className={`p-3 rounded-xl border text-xs transition-colors space-y-2 ${isActive
                         ? 'border-[var(--primary)] bg-[var(--primary-soft)]/70'
                         : 'border-[var(--border)] bg-[var(--surface-elevated)]/60 hover:bg-[var(--surface-elevated)]'
                         }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => setActiveBookId(book.id)}
-                        className="min-w-0 text-left flex-1"
-                      >
-                        <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveBookId(book.id)}
+                          className="flex items-center gap-2 min-w-0 flex-1 text-left"
+                        >
                           <BookOpen className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
                           <span className="font-semibold text-sm text-[var(--text)] truncate">{book.name}</span>
                           {isActive && (
-                            <span className="px-2 py-0.5 rounded-full bg-[var(--primary)] text-white text-[10px] font-semibold">
+                            <span className="shrink-0 px-2 py-0.5 rounded-full bg-[var(--primary)] text-white text-[10px] font-semibold">
                               Active
                             </span>
                           )}
-                        </div>
-                        <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                          {count} entries · In {formatMoney(cashIn, currency)} · Out {formatMoney(cashOut, currency)}
-                        </div>
-                      </button>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                        </button>
                         <span
-                          className={`font-mono-num font-bold text-xs sm:text-sm ${balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
+                          className={`shrink-0 font-mono-num font-bold text-xs sm:text-sm ${balance >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
                             }`}
                         >
                           {formatMoney(balance, currency)}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => openBookModal(book)}
-                          aria-label={`Rename ${book.name}`}
-                          className="p-1.5 rounded-lg hover:bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        {cashBooks.length > 1 && (
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--border)]/50">
+                        <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                          {count} entries · In {formatMoney(cashIn, currency)} · Out {formatMoney(cashOut, currency)}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
-                            onClick={() => {
-                              if (confirm(`Delete "${book.name}" and its ${count} entries?`)) {
-                                void deleteBook(book.id);
-                              }
-                            }}
-                            aria-label={`Delete ${book.name}`}
-                            className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                            onClick={() => openBookModal(book)}
+                            aria-label={`Rename ${book.name}`}
+                            className="p-1.5 rounded-lg hover:bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
-                        )}
+                          {cashBooks.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm(`Delete "${book.name}" and its ${count} entries?`)) {
+                                  void deleteBook(book.id);
+                                }
+                              }}
+                              aria-label={`Delete ${book.name}`}
+                              className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
