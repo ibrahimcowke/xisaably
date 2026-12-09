@@ -9,6 +9,7 @@ export interface AiConfig {
 export interface AiChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  source?: 'cloud' | 'local';
 }
 
 export interface ParsedTransactionDraft {
@@ -20,6 +21,29 @@ export interface ParsedTransactionDraft {
   date?: string;
   notes?: string;
   source: 'ai' | 'local';
+}
+
+export interface FinancialAiContext {
+  bookName: string;
+  currency: string;
+  month: string;
+  netCashText: string;
+  monthIn: number;
+  monthOut: number;
+  monthInText: string;
+  monthOutText: string;
+  monthNetText: string;
+  savingsRate: number;
+  dailyAvgSpendText: string;
+  entryCount: number;
+  topCategories: Array<{ category: string; amount: number; amountText: string; pct: number }>;
+  largestExpense?: { title: string; category: string; amountText: string; date: string };
+  wallets: Array<{ name: string; balanceText: string }>;
+  budgets: Array<{ category: string; spentText: string; limitText: string; pct: number }>;
+  goals: Array<{ name: string; savedText: string; targetText: string; pct: number }>;
+  lentText: string;
+  borrowedText: string;
+  snapshotText: string;
 }
 
 export const AI_MODELS = [
@@ -77,9 +101,19 @@ export function saveAiConfig(patch: Partial<AiConfig>): void {
   }
 }
 
-export function isAiConfigured(): boolean {
-  const cfg = getAiConfig();
-  return Boolean(cfg.baseUrl && cfg.apiKey);
+export async function testAiConnection(): Promise<{ ok: boolean; message: string }> {
+  try {
+    const reply = await callChatCompletion(
+      [{ role: 'user', content: 'Reply with OK' }],
+      { maxTokens: 12, temperature: 0 }
+    );
+    return { ok: true, message: `Connected (${getAiConfig().model}): "${reply.slice(0, 30)}"` };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Cloud AI provider is unavailable right now.',
+    };
+  }
 }
 
 async function callChatCompletion(
@@ -97,12 +131,12 @@ async function callChatCompletion(
   // Native Android / iOS: use CapacitorHttp to bypass WebView CORS directly
   if (Capacitor.isNativePlatform()) {
     if (!cfg.apiKey) {
-      throw new Error('Add your AI API key in the AI settings (gear icon) to enable AI.');
+      throw new Error('Add your AI API key in AI Settings (gear icon).');
     }
     const fallbacks = [cfg.model, 'claude-haiku-5.5', 'claude-sonnet-5.5', 'claude-sonnet-5'].filter(
       (v, i, arr) => v && arr.indexOf(v) === i
     );
-    let lastErr = 'AI service is temporarily unavailable.';
+    let lastErr = 'Cloud AI provider is temporarily busy (503).';
     for (const model of fallbacks) {
       const res = await CapacitorHttp.post({
         url: `${cfg.baseUrl}/v1/chat/completions`,
@@ -111,8 +145,8 @@ async function callChatCompletion(
           Authorization: `Bearer ${cfg.apiKey}`,
         },
         data: { ...payload, model },
-        connectTimeout: 20000,
-        readTimeout: 25000,
+        connectTimeout: 12000,
+        readTimeout: 16000,
       });
 
       const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
@@ -126,16 +160,18 @@ async function callChatCompletion(
     throw new Error(lastErr);
   }
 
-  // Web / Vercel: call our /api/ai serverless proxy (avoids browser CORS)
+  // Web / Vercel / Local Dev: call /api/ai proxy
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 28000);
+  const timer = window.setTimeout(() => controller.abort(), 16000);
   try {
     const res = await fetch('/api/ai', {
       method: 'POST',
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
-        ...(cfg.apiKey ? { 'x-ai-api-key': cfg.apiKey } : {}),
+        ...(cfg.apiKey
+          ? { Authorization: `Bearer ${cfg.apiKey}`, 'x-ai-api-key': cfg.apiKey }
+          : {}),
         ...(cfg.baseUrl ? { 'x-ai-base-url': cfg.baseUrl } : {}),
       },
       body: JSON.stringify(payload),
@@ -143,13 +179,12 @@ async function callChatCompletion(
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(
-        (data as { error?: string | { message?: string } })?.error
-          ? typeof (data as { error: unknown }).error === 'string'
-            ? (data as { error: string }).error
-            : ((data as { error: { message?: string } }).error.message || `AI HTTP ${res.status}`)
-          : `AI request failed (${res.status})`
-      );
+      const errField = (data as { error?: unknown })?.error;
+      const msg =
+        typeof errField === 'string'
+          ? errField
+          : (errField as { message?: string } | undefined)?.message || `AI HTTP ${res.status}`;
+      throw new Error(msg);
     }
 
     const content = (data as { choices?: Array<{ message?: { content?: string } }> })?.choices?.[0]
@@ -160,7 +195,7 @@ async function callChatCompletion(
     return content.trim();
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('AI request timed out. Please try again.');
+      throw new Error('Cloud AI timed out.');
     }
     throw err;
   } finally {
@@ -169,7 +204,7 @@ async function callChatCompletion(
 }
 
 /**
- * Fast offline fallback parser when AI provider is offline or busy.
+ * Smart local offline/fallback parser supporting English, Somali, and Arabic.
  */
 export function localParseTransaction(
   input: string,
@@ -183,25 +218,51 @@ export function localParseTransaction(
 
   const lower = clean.toLowerCase();
   const isIncome =
-    /\b(received|got|earned|salary|income|paid me|profit|bonus|deposit|helay|mushaar|dakhli|راتب|دخل)\b/i.test(
+    /\b(received|got|earned|salary|income|paid me|profit|bonus|deposit|sold|sale|helay|mushaar|dakhli|iib|faaiido|راتب|دخل|استلمت|ربح)\b/i.test(
       lower
     );
-  const isTransfer = /\b(transfer|moved|sent to wallet|wareeji|تحويل)\b/i.test(lower);
+  const isTransfer = /\b(transfer|moved|sent to wallet|wareeji|u dir|تحويل)\b/i.test(lower);
   const kind: ParsedTransactionDraft['kind'] = isTransfer
     ? 'transfer'
     : isIncome
       ? 'income'
       : 'expense';
 
-  const matchedWallet = opts.wallets.find((w) => lower.includes(w.toLowerCase()));
+  const matchedWallet = opts.wallets.find((w) => {
+    const wl = w.toLowerCase();
+    return lower.includes(wl) || (wl.includes('evc') && /\bevc\b/i.test(lower));
+  });
+
+  const keywordCatMap: Array<[RegExp, string]> = [
+    [/\b(lunch|dinner|breakfast|coffee|tea|food|grocer|restaurant|qado|casho|shaah|cunto|مطعم|طعام|غداء|قهوة)\b/i, 'Food & Dining'],
+    [/\b(rent|house|apartment|kire|guri|إيجار)\b/i, 'Rent & Housing'],
+    [/\b(uber|taxi|bajaj|fuel|gas|bus|transport|gaadiid|shidaal|مواصلات|بنزين)\b/i, 'Transport'],
+    [/\b(electric|water|wifi|internet|bill|phone|koronto|biyo|فاتورة|انترنت)\b/i, 'Utilities & Bills'],
+    [/\b(medicine|doctor|hospital|pharmacy|health|caafimaad|dawo|صحة|دواء)\b/i, 'Health & Medical'],
+    [/\b(clothes|shirt|shoes|shop|shopping|dhar|kabaha|تسوق)\b/i, 'Shopping'],
+    [/\b(school|tuition|course|book|waxbarasho|مدرسة|كتب)\b/i, 'Education'],
+    [/\b(salary|wage|payroll|mushaar|راتب)\b/i, 'Salary'],
+    [/\b(business|shop|sale|client|freelance|ganacsi|تجارة)\b/i, 'Business / Freelance'],
+    [/\b(gift|family|send|hadye|qoys|هدية)\b/i, kind === 'income' ? 'Gifts & Support' : 'Family & Gifts'],
+  ];
+
   const pool = kind === 'income' ? opts.incomeCategories : opts.expenseCategories;
-  const matchedCat =
-    pool.find((c) => lower.includes(c.toLowerCase().split(' ')[0])) ||
-    (kind === 'income' ? pool[0] || 'Other Income' : pool[0] || 'Other Expense');
+  let matchedCat =
+    keywordCatMap.find(([rx]) => rx.test(lower))?.[1] ||
+    pool.find((c) => lower.includes(c.toLowerCase().split(' ')[0]));
+
+  if (!matchedCat || (kind !== 'transfer' && !pool.includes(matchedCat))) {
+    matchedCat =
+      pool.find((c) => matchedCat && c.toLowerCase().includes(matchedCat.toLowerCase().split(' ')[0])) ||
+      (kind === 'income' ? pool[0] || 'Other Income' : pool[0] || 'Other Expense');
+  }
 
   const title = clean
     .replace(/\$?\d+(?:,\d{3})*(?:\.\d{1,2})?/g, '')
-    .replace(/\b(spent|paid|bought|received|got|on|for|with|from|into|using|usd|sos)\b/gi, '')
+    .replace(
+      /\b(spent|paid|bought|received|got|on|for|with|from|into|using|usd|sos|kes|etb|eur|gbp|evc plus|evc|cash|bank|waxaan|ku|iibsaday|helay)\b/gi,
+      ''
+    )
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -216,7 +277,7 @@ export function localParseTransaction(
   };
 }
 
-export async function parseNaturalTransaction(
+export async function parseNaturalTransactions(
   input: string,
   opts: {
     currency: string;
@@ -225,14 +286,19 @@ export async function parseNaturalTransaction(
     expenseCategories: string[];
     today: string;
   }
-): Promise<ParsedTransactionDraft> {
-  const systemPrompt = `You extract a single financial transaction from user text (English, Somali, or Arabic) into strict JSON.
+): Promise<ParsedTransactionDraft[]> {
+  const lines = input
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const systemPrompt = `You extract one or more financial transactions from user text (English, Somali, or Arabic) into a strict JSON array.
 Today's date: ${opts.today}. Currency: ${opts.currency}.
 Available wallets: ${opts.wallets.join(', ')}.
 Income categories: ${opts.incomeCategories.join(', ')}.
 Expense categories: ${opts.expenseCategories.join(', ')}.
-Return ONLY a valid JSON object (no markdown, no explanation) with keys:
-{"kind":"income"|"expense"|"transfer","title":"short title","amount":number,"category":"best matching category","accountName":"best matching wallet","date":"YYYY-MM-DD","notes":"optional short note"}`;
+Return ONLY a valid JSON array (no markdown) of objects:
+[{"kind":"income"|"expense"|"transfer","title":"short title","amount":number,"category":"best matching category","accountName":"best matching wallet","date":"YYYY-MM-DD","notes":"optional"}]`;
 
   try {
     const raw = await callChatCompletion(
@@ -240,58 +306,178 @@ Return ONLY a valid JSON object (no markdown, no explanation) with keys:
         { role: 'system', content: systemPrompt },
         { role: 'user', content: input },
       ],
-      { maxTokens: 220, temperature: 0.1 }
+      { maxTokens: 400, temperature: 0.1 }
     );
-    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    const jsonMatch = raw.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
     if (!jsonMatch) throw new Error('Could not parse AI JSON');
-    const parsed = JSON.parse(jsonMatch[0]) as Partial<ParsedTransactionDraft>;
-    const amount = Number(parsed.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      throw new Error('Invalid amount from AI');
+    const parsedRaw = JSON.parse(jsonMatch[0]);
+    const list = Array.isArray(parsedRaw) ? parsedRaw : [parsedRaw];
+    const drafts: ParsedTransactionDraft[] = [];
+    for (const item of list as Array<Partial<ParsedTransactionDraft>>) {
+      const amount = Number(item.amount);
+      if (!Number.isFinite(amount) || amount <= 0) continue;
+      drafts.push({
+        kind:
+          item.kind === 'income' || item.kind === 'expense' || item.kind === 'transfer'
+            ? item.kind
+            : 'expense',
+        title: (item.title || input).trim().slice(0, 80),
+        amount,
+        category: (item.category || 'Other Expense').trim(),
+        accountName: item.accountName || opts.wallets[0],
+        date: item.date && /^\d{4}-\d{2}-\d{2}$/.test(item.date) ? item.date : opts.today,
+        notes: item.notes?.trim() || undefined,
+        source: 'ai',
+      });
     }
-    return {
-      kind:
-        parsed.kind === 'income' || parsed.kind === 'expense' || parsed.kind === 'transfer'
-          ? parsed.kind
-          : 'expense',
-      title: (parsed.title || input).trim().slice(0, 80),
-      amount,
-      category: (parsed.category || 'Other Expense').trim(),
-      accountName: parsed.accountName || opts.wallets[0],
-      date: parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : opts.today,
-      notes: parsed.notes?.trim() || undefined,
-      source: 'ai',
-    };
-  } catch (err) {
-    const fallback = localParseTransaction(input, opts);
-    if (fallback) return fallback;
-    throw err;
+    if (drafts.length > 0) return drafts;
+    throw new Error('No valid entries returned by AI');
+  } catch {
+    const localDrafts = lines
+      .map((line) => localParseTransaction(line, opts))
+      .filter((d): d is ParsedTransactionDraft => Boolean(d));
+    if (localDrafts.length > 0) return localDrafts;
+    throw new Error('Please include an amount (e.g. "Spent 18.50 on lunch with EVC Plus").');
   }
+}
+
+/**
+ * Smart Local Financial Advisor fallback so Ask Finance AI always gives accurate,
+ * instant answers grounded in live Cashbook numbers even if the cloud API returns 503 or is offline.
+ */
+function buildLocalFinancialReply(question: string, ctx: FinancialAiContext): string {
+  const q = question.toLowerCase();
+
+  if (/\b(spend|expense|outflow|kharash|مصروف)\b/i.test(q)) {
+    const topLines =
+      ctx.topCategories.length > 0
+        ? ctx.topCategories
+            .map((c, i) => `${i + 1}. ${c.category}: ${c.amountText} (${c.pct}%)`)
+            .join('\n')
+        : 'No expenses recorded this month yet.';
+    return [
+      `Spending Analysis — ${ctx.bookName} (${ctx.month})`,
+      `• Total Cash Out: ${ctx.monthOutText} (avg ${ctx.dailyAvgSpendText}/day)`,
+      `• Cash In: ${ctx.monthInText} | Net: ${ctx.monthNetText} (${ctx.savingsRate}% saved)`,
+      '',
+      `Top Spending Categories:`,
+      topLines,
+      ...(ctx.largestExpense
+        ? [
+            '',
+            `Largest Expense: ${ctx.largestExpense.title} (${ctx.largestExpense.category}) — ${ctx.largestExpense.amountText} on ${ctx.largestExpense.date}.`,
+          ]
+        : []),
+    ].join('\n');
+  }
+
+  if (/\b(save|saving|cut|reduce|20%|keyd|توفير|ادخار)\b/i.test(q)) {
+    const top2 = ctx.topCategories.slice(0, 2);
+    const tips =
+      top2.length > 0
+        ? top2
+            .map(
+              (c) =>
+                `• Trim ${c.category} (${c.amountText}) by 20% to keep more cash each month.`
+            )
+            .join('\n')
+        : '• Start by logging your daily expenses so I can identify the biggest savings areas.';
+    return [
+      `Savings Plan (${ctx.month})`,
+      `• Current Savings Rate: ${ctx.savingsRate}% (In ${ctx.monthInText} vs Out ${ctx.monthOutText})`,
+      `• Daily Average Spend: ${ctx.dailyAvgSpendText}/day`,
+      '',
+      `Actionable Next Steps:`,
+      tips,
+      `• Set monthly budgets for your top 2–3 categories in the Budgets tab to get automatic 80% alerts.`,
+    ].join('\n');
+  }
+
+  if (/\b(budget|limit|over|miisaaniyad|ميزانية)\b/i.test(q)) {
+    if (ctx.budgets.length === 0) {
+      return [
+        `No Monthly Budgets Set Yet`,
+        `You spent ${ctx.monthOutText} so far in ${ctx.month}.`,
+        ...(ctx.topCategories.length > 0
+          ? [
+              `Recommended starter budgets based on your spending:`,
+              ...ctx.topCategories.slice(0, 3).map((c) => `• ${c.category}: currently ${c.amountText}`),
+            ]
+          : []),
+        `Open the Budgets tab to set monthly limits and unlock automatic warnings.`,
+      ].join('\n');
+    }
+    const alerts = ctx.budgets.filter((b) => b.pct >= 80);
+    return [
+      `Monthly Budget Health (${ctx.month})`,
+      ...ctx.budgets.map((b) => `• ${b.category}: ${b.spentText} / ${b.limitText} (${b.pct}%)`),
+      '',
+      alerts.length > 0
+        ? `Watch out: ${alerts.map((a) => `${a.category} (${a.pct}%)`).join(', ')} need attention.`
+        : `All budgets are currently under 80% — great discipline!`,
+    ].join('\n');
+  }
+
+  if (/\b(wallet|account|iou|debt|goal|deyn|jeeb|محفظة|ديون|أهداف)\b/i.test(q)) {
+    return [
+      `Wallets, Goals & IOUs — ${ctx.bookName}`,
+      `• Net Cash Balance: ${ctx.netCashText}`,
+      '',
+      `Wallets:`,
+      ...(ctx.wallets.length > 0
+        ? ctx.wallets.map((w) => `• ${w.name}: ${w.balanceText}`)
+        : ['• No wallets added yet.']),
+      '',
+      `Savings Goals: ${ctx.goals.length > 0 ? ctx.goals.map((g) => `${g.name} (${g.savedText}/${g.targetText}, ${g.pct}%)`).join(', ') : 'None yet'}`,
+      `Open IOUs: Lent ${ctx.lentText} | Borrowed ${ctx.borrowedText}`,
+    ].join('\n');
+  }
+
+  return [
+    `Cashbook Overview — ${ctx.bookName} (${ctx.month})`,
+    `• Net Balance: ${ctx.netCashText} (${ctx.entryCount} entries)`,
+    `• This Month: In ${ctx.monthInText} | Out ${ctx.monthOutText} | Net ${ctx.monthNetText}`,
+    `• Savings Rate: ${ctx.savingsRate}% | Daily Avg Spend: ${ctx.dailyAvgSpendText}`,
+    ...(ctx.topCategories[0]
+      ? [`• Top Expense Category: ${ctx.topCategories[0].category} (${ctx.topCategories[0].amountText}, ${ctx.topCategories[0].pct}%)`]
+      : []),
+    `• Open IOUs: Lent ${ctx.lentText} | Borrowed ${ctx.borrowedText}`,
+  ].join('\n');
 }
 
 export async function askFinancialAssistant(
   question: string,
-  financialSnapshot: string,
+  ctx: FinancialAiContext,
   history: AiChatMessage[]
-): Promise<string> {
+): Promise<{ content: string; source: 'cloud' | 'local'; note?: string }> {
   const systemPrompt = `You are Hisaably AI, a friendly, concise personal finance assistant built into the Hisaably Cashbook app.
 You can reply in English, Somali, or Arabic — match the user's language.
 Keep answers concise, structured with short bullet points, and directly grounded in the user's live cashbook numbers below. Never invent transactions.
 
 USER CASHBOOK SNAPSHOT:
-${financialSnapshot}`;
+${ctx.snapshotText}`;
 
   const recentHistory = history.slice(-6).map((m) => ({
     role: m.role,
     content: m.content,
   }));
 
-  return callChatCompletion(
-    [
-      { role: 'system', content: systemPrompt },
-      ...recentHistory,
-      { role: 'user', content: question },
-    ],
-    { maxTokens: 650, temperature: 0.35 }
-  );
+  try {
+    const content = await callChatCompletion(
+      [
+        { role: 'system', content: systemPrompt },
+        ...recentHistory,
+        { role: 'user', content: question },
+      ],
+      { maxTokens: 650, temperature: 0.35 }
+    );
+    return { content, source: 'cloud' };
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Cloud AI busy';
+    return {
+      content: buildLocalFinancialReply(question, ctx),
+      source: 'local',
+      note: `Answered with Smart Local AI (${reason})`,
+    };
+  }
 }

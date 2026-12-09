@@ -3,10 +3,13 @@ import {
   Check,
   Loader2,
   Plus,
+  RotateCcw,
   Send,
   Settings2,
   Sparkles,
+  Trash2,
   Wand2,
+  Wifi,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -17,9 +20,11 @@ import {
   AI_MODELS,
   askFinancialAssistant,
   getAiConfig,
-  parseNaturalTransaction,
+  parseNaturalTransactions,
   saveAiConfig,
+  testAiConnection,
   type AiChatMessage,
+  type FinancialAiContext,
   type ParsedTransactionDraft,
 } from '../../services/ai/aiService';
 import { db } from '../../services/database/db';
@@ -42,6 +47,12 @@ const QUICK_PROMPTS = [
   'Summarize my wallets & IOUs',
 ];
 
+const QUICK_ADD_EXAMPLES = [
+  'Spent 18.50 on lunch with EVC Plus',
+  'Received 450 salary into Bank',
+  '12 coffee cash\n35 groceries evc',
+];
+
 export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
   const { activeBusiness } = useAuth();
   const {
@@ -60,31 +71,32 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
   const [cfgBase, setCfgBase] = useState(() => getAiConfig().baseUrl);
   const [cfgKey, setCfgKey] = useState(() => getAiConfig().apiKey);
   const [cfgModel, setCfgModel] = useState(() => getAiConfig().model);
-  const [cfgSaved, setCfgSaved] = useState(false);
+  const [cfgStatus, setCfgStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testingConn, setTestingConn] = useState(false);
 
   // Chat state
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
-  const [chatError, setChatError] = useState<string | null>(null);
+  const [chatNote, setChatNote] = useState<string | null>(null);
 
-  // Quick Add state
+  // Quick Add state (supports 1 or multiple drafts with inline edit!)
   const [quickInput, setQuickInput] = useState('');
   const [quickLoading, setQuickLoading] = useState(false);
   const [quickError, setQuickError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<ParsedTransactionDraft | null>(null);
+  const [drafts, setDrafts] = useState<ParsedTransactionDraft[]>([]);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const currency = activeBusiness?.currency || 'USD';
   const today = toISODate(new Date());
   const thisMonth = today.slice(0, 7);
 
-  const financialSnapshot = useMemo(() => {
+  const financialCtx = useMemo<FinancialAiContext>(() => {
     const bookTxs =
       activeBookId === 'all'
         ? personalTransactions
         : personalTransactions.filter((t) => (t.bookId || DEFAULT_BOOK_ID) === activeBookId);
-    const activeBookName =
+    const bookName =
       activeBookId === 'all'
         ? 'All Cashbooks'
         : cashBooks.find((b) => b.id === activeBookId)?.name || 'Personal Book';
@@ -100,45 +112,112 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
     const totalOut = bookTxs.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
     const netCash = totalIn - totalOut;
     const savingsRate = monthIn > 0 ? Math.round(((monthIn - monthOut) / monthIn) * 100) : 0;
+    const dayOfMonth = Math.max(1, new Date().getDate());
+    const dailyAvg = Math.round(monthOut / dayOfMonth);
 
     const catTotals = new Map<string, number>();
+    let largestExpTx: (typeof monthTxs)[number] | undefined;
     for (const tx of monthTxs) {
       if (tx.kind === 'expense') {
         catTotals.set(tx.category, (catTotals.get(tx.category) || 0) + tx.amount);
+        if (!largestExpTx || tx.amount > largestExpTx.amount) largestExpTx = tx;
       }
     }
-    const topCats = [...catTotals.entries()]
+
+    const topCategories = [...catTotals.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
-      .map(([c, amt]) => `${c}: ${formatMoney(amt, currency)}`)
-      .join(', ');
+      .map(([category, amount]) => ({
+        category,
+        amount,
+        amountText: formatMoney(amount, currency),
+        pct: monthOut > 0 ? Math.round((amount / monthOut) * 100) : 0,
+      }));
 
-    const budgetsSummary = personalBudgets
-      .map((b) => {
-        const spent = catTotals.get(b.category) || 0;
-        const pct = b.monthlyLimit > 0 ? Math.round((spent / b.monthlyLimit) * 100) : 0;
-        return `${b.category}: ${formatMoney(spent, currency)} / ${formatMoney(b.monthlyLimit, currency)} (${pct}%)`;
-      })
-      .join('; ');
+    // Wallet balances
+    const wallets = accounts.map((acc) => {
+      let bal = acc.openingBalance || 0;
+      for (const tx of bookTxs) {
+        if (tx.kind === 'income' && tx.accountId === acc.id) bal += tx.amount;
+        else if (tx.kind === 'expense' && tx.accountId === acc.id) bal -= tx.amount;
+        else if (tx.kind === 'transfer') {
+          if (tx.accountId === acc.id) bal -= tx.amount;
+          if (tx.toAccountId === acc.id) bal += tx.amount;
+        }
+      }
+      return { name: acc.name, balanceText: formatMoney(bal, currency) };
+    });
 
-    const goalsSummary = personalGoals
-      .map((g) => `${g.name}: ${formatMoney(g.savedAmount, currency)} / ${formatMoney(g.targetAmount, currency)}`)
-      .join('; ');
+    const budgets = personalBudgets.map((b) => {
+      const spent = catTotals.get(b.category) || 0;
+      const pct = b.monthlyLimit > 0 ? Math.round((spent / b.monthlyLimit) * 100) : 0;
+      return {
+        category: b.category,
+        spentText: formatMoney(spent, currency),
+        limitText: formatMoney(b.monthlyLimit, currency),
+        pct,
+      };
+    });
+
+    const goals = personalGoals.map((g) => ({
+      name: g.name,
+      savedText: formatMoney(g.savedAmount, currency),
+      targetText: formatMoney(g.targetAmount, currency),
+      pct: g.targetAmount > 0 ? Math.round((g.savedAmount / g.targetAmount) * 100) : 0,
+    }));
 
     const openDebts = personalDebts.filter((d) => d.status !== 'settled');
     const lent = openDebts.filter((d) => d.direction === 'lent').reduce((s, d) => s + d.amount, 0);
     const borrowed = openDebts.filter((d) => d.direction === 'borrowed').reduce((s, d) => s + d.amount, 0);
 
-    return [
-      `Active Cashbook: ${activeBookName} | Currency: ${currency} | Month: ${thisMonth}`,
-      `Net Cash Balance: ${formatMoney(netCash, currency)} (${bookTxs.length} total entries)`,
-      `This Month Cash In: ${formatMoney(monthIn, currency)} | Cash Out: ${formatMoney(monthOut, currency)} | Net: ${formatMoney(monthIn - monthOut, currency, { showSign: true })} | Savings Rate: ${savingsRate}%`,
-      `Wallets: ${accounts.map((a) => a.name).join(', ') || 'None'}`,
-      `Top Expense Categories This Month: ${topCats || 'None yet'}`,
-      `Monthly Budgets: ${budgetsSummary || 'None set'}`,
-      `Savings Goals: ${goalsSummary || 'None set'}`,
-      `Open IOUs: Lent ${formatMoney(lent, currency)}, Borrowed ${formatMoney(borrowed, currency)}`,
+    const netCashText = formatMoney(netCash, currency);
+    const monthInText = formatMoney(monthIn, currency);
+    const monthOutText = formatMoney(monthOut, currency);
+    const monthNetText = formatMoney(monthIn - monthOut, currency, { showSign: true });
+    const dailyAvgSpendText = formatMoney(dailyAvg, currency);
+    const lentText = formatMoney(lent, currency);
+    const borrowedText = formatMoney(borrowed, currency);
+
+    const snapshotText = [
+      `Active Cashbook: ${bookName} | Currency: ${currency} | Month: ${thisMonth}`,
+      `Net Cash Balance: ${netCashText} (${bookTxs.length} total entries)`,
+      `This Month Cash In: ${monthInText} | Cash Out: ${monthOutText} | Net: ${monthNetText} | Savings Rate: ${savingsRate}% | Daily Avg Spend: ${dailyAvgSpendText}`,
+      `Wallets: ${wallets.map((w) => `${w.name} (${w.balanceText})`).join(', ') || 'None'}`,
+      `Top Expense Categories: ${topCategories.map((c) => `${c.category} ${c.amountText} (${c.pct}%)`).join(', ') || 'None'}`,
+      `Monthly Budgets: ${budgets.map((b) => `${b.category} ${b.spentText}/${b.limitText} (${b.pct}%)`).join('; ') || 'None'}`,
+      `Savings Goals: ${goals.map((g) => `${g.name} ${g.savedText}/${g.targetText} (${g.pct}%)`).join('; ') || 'None'}`,
+      `Open IOUs: Lent ${lentText}, Borrowed ${borrowedText}`,
     ].join('\n');
+
+    return {
+      bookName,
+      currency,
+      month: thisMonth,
+      netCashText,
+      monthIn,
+      monthOut,
+      monthInText,
+      monthOutText,
+      monthNetText,
+      savingsRate,
+      dailyAvgSpendText,
+      entryCount: bookTxs.length,
+      topCategories,
+      largestExpense: largestExpTx
+        ? {
+            title: largestExpTx.title,
+            category: largestExpTx.category,
+            amountText: formatMoney(largestExpTx.amount, currency),
+            date: largestExpTx.date,
+          }
+        : undefined,
+      wallets,
+      budgets,
+      goals,
+      lentText,
+      borrowedText,
+      snapshotText,
+    };
   }, [
     accounts,
     activeBookId,
@@ -156,16 +235,18 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
   const sendQuestion = async (promptText?: string) => {
     const q = (promptText ?? chatInput).trim();
     if (!q || chatLoading) return;
-    setChatError(null);
+    setChatNote(null);
     setChatInput('');
     const nextHistory: AiChatMessage[] = [...messages, { role: 'user', content: q }];
     setMessages(nextHistory);
     setChatLoading(true);
     try {
-      const reply = await askFinancialAssistant(q, financialSnapshot, messages);
-      setMessages([...nextHistory, { role: 'assistant', content: reply }]);
-    } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'AI request failed.');
+      const reply = await askFinancialAssistant(q, financialCtx, messages);
+      setMessages([
+        ...nextHistory,
+        { role: 'assistant', content: reply.content, source: reply.source },
+      ]);
+      if (reply.note) setChatNote(reply.note);
     } finally {
       setChatLoading(false);
     }
@@ -177,17 +258,17 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
     if (!text || quickLoading) return;
     setQuickError(null);
     setSavedNotice(null);
-    setDraft(null);
+    setDrafts([]);
     setQuickLoading(true);
     try {
-      const parsed = await parseNaturalTransaction(text, {
+      const parsed = await parseNaturalTransactions(text, {
         currency,
         wallets: accounts.map((a) => a.name),
         incomeCategories: PERSONAL_INCOME_CATEGORIES,
         expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
         today,
       });
-      setDraft(parsed);
+      setDrafts(parsed);
     } catch (err) {
       setQuickError(err instanceof Error ? err.message : 'Could not understand that entry.');
     } finally {
@@ -195,45 +276,75 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
     }
   };
 
-  const handleSaveDraft = async () => {
-    if (!draft) return;
-    const matchedAcc =
-      accounts.find((a) => a.name.toLowerCase() === (draft.accountName || '').toLowerCase()) ||
-      accounts[0];
-    const amountMinor = toMinorUnits(draft.amount, currency);
-    if (amountMinor <= 0) return;
+  const updateDraft = (index: number, patch: Partial<ParsedTransactionDraft>) => {
+    setDrafts((prev) => prev.map((d, i) => (i === index ? { ...d, ...patch } : d)));
+  };
 
-    await db.personalTransactions.add({
-      id: uid('ptx'),
-      bookId: activeBookId === 'all' ? DEFAULT_BOOK_ID : activeBookId,
-      kind: draft.kind,
-      title: draft.title,
-      category: draft.category,
-      amount: amountMinor,
-      accountId: matchedAcc?.id || 'acc_cash',
-      accountName: matchedAcc?.name || draft.accountName || 'Cash',
-      date: draft.date || today,
-      recurring: 'none',
-      notes: draft.notes,
-      createdAt: new Date().toISOString(),
-    });
+  const removeDraft = (index: number) => {
+    setDrafts((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSaveAllDrafts = async () => {
+    if (drafts.length === 0) return;
+    const now = new Date().toISOString();
+    const targetBookId = activeBookId === 'all' ? DEFAULT_BOOK_ID : activeBookId;
+    const records = drafts
+      .map((d) => {
+        const amountMinor = toMinorUnits(d.amount, currency);
+        if (amountMinor <= 0) return null;
+        const matchedAcc =
+          accounts.find((a) => a.name.toLowerCase() === (d.accountName || '').toLowerCase()) ||
+          accounts[0];
+        return {
+          id: uid('ptx'),
+          bookId: targetBookId,
+          kind: d.kind,
+          title: d.title.trim() || d.category,
+          category: d.category,
+          amount: amountMinor,
+          accountId: matchedAcc?.id || 'acc_cash',
+          accountName: matchedAcc?.name || d.accountName || 'Cash',
+          date: d.date || today,
+          recurring: 'none' as const,
+          notes: d.notes,
+          createdAt: now,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => Boolean(r));
+
+    if (records.length === 0) return;
+    await db.personalTransactions.bulkAdd(records);
     await refresh();
-    setSavedNotice(`Saved "${draft.title}" (${formatMoney(amountMinor, currency)})`);
-    setDraft(null);
+    setSavedNotice(
+      records.length === 1
+        ? `Saved "${records[0].title}" (${formatMoney(records[0].amount, currency)})`
+        : `Saved ${records.length} entries to Cashbook`
+    );
+    setDrafts([]);
     setQuickInput('');
   };
 
   const handleSaveConfig = (e: React.FormEvent) => {
     e.preventDefault();
     saveAiConfig({ baseUrl: cfgBase, apiKey: cfgKey, model: cfgModel });
-    setCfgSaved(true);
-    window.setTimeout(() => setCfgSaved(false), 2000);
-    setConfigOpen(false);
+    setCfgStatus({ ok: true, text: 'AI settings saved.' });
+  };
+
+  const handleTestConnection = async () => {
+    saveAiConfig({ baseUrl: cfgBase, apiKey: cfgKey, model: cfgModel });
+    setTestingConn(true);
+    setCfgStatus(null);
+    try {
+      const res = await testAiConnection();
+      setCfgStatus({ ok: res.ok, text: res.message });
+    } finally {
+      setTestingConn(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs p-0 sm:p-4 no-print">
-      <div className="w-full sm:max-w-lg max-h-[88dvh] sm:max-h-[82dvh] rounded-t-3xl sm:rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl flex flex-col overflow-hidden animate-sheet-up">
+      <div className="w-full sm:max-w-lg max-h-[90dvh] sm:max-h-[84dvh] rounded-t-3xl sm:rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl flex flex-col overflow-hidden animate-sheet-up">
         {/* Header */}
         <div className="px-4 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -245,12 +356,26 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 Hisaably AI Assistant
               </h2>
               <div className="text-[11px] text-[var(--text-muted)] truncate">
-                Smart insights &amp; natural-language entry
+                Live insights &amp; multi-entry AI quick add
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            {tab === 'chat' && messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMessages([]);
+                  setChatNote(null);
+                }}
+                aria-label="Clear chat"
+                title="New chat"
+                className="w-8 h-8 rounded-full flex items-center justify-center border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setConfigOpen((v) => !v)}
@@ -275,7 +400,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
           </div>
         </div>
 
-        {/* Optional AI Config Panel */}
+        {/* AI Config Panel */}
         {configOpen && (
           <form
             onSubmit={handleSaveConfig}
@@ -284,7 +409,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-                  API Base URL
+                  OpenAI-Compatible Base URL
                 </label>
                 <input
                   type="url"
@@ -323,22 +448,42 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 className="w-full h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-mono-num"
               />
             </div>
-            <div className="flex justify-end">
+
+            {cfgStatus && (
+              <div
+                className={`p-2 rounded-lg text-[11px] font-medium ${
+                  cfgStatus.ok
+                    ? 'bg-emerald-500/12 text-[var(--success)]'
+                    : 'bg-amber-500/12 text-[var(--warning)]'
+                }`}
+              >
+                {cfgStatus.text}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={testingConn}
+                onClick={() => void handleTestConnection()}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--text)] disabled:opacity-50"
+              >
+                {testingConn ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Wifi className="w-3.5 h-3.5 text-[var(--primary)]" />
+                )}
+                Test API
+              </button>
               <button
                 type="submit"
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold"
               >
                 <Check className="w-3.5 h-3.5" />
-                Save AI Config
+                Save Config
               </button>
             </div>
           </form>
-        )}
-
-        {cfgSaved && (
-          <div className="px-4 py-1.5 bg-[var(--primary-soft)] text-[var(--primary)] text-xs font-semibold text-center">
-            AI settings saved
-          </div>
         )}
 
         {/* Mode Switcher Tabs */}
@@ -378,7 +523,8 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
               {messages.length === 0 ? (
                 <div className="space-y-3 py-2">
                   <div className="p-3.5 rounded-2xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] text-xs text-[var(--text-secondary)] leading-relaxed">
-                    Ask me anything about your cashbook in <strong>English, Somali, or Arabic</strong> — spending breakdown, saving tips, budgets, or IOUs.
+                    Ask anything about <strong>{financialCtx.bookName}</strong> in{' '}
+                    <strong>English, Somali, or Arabic</strong> — works with Cloud AI and automatic instant offline intelligence.
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {QUICK_PROMPTS.map((prompt) => (
@@ -397,10 +543,10 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 messages.map((m, idx) => (
                   <div
                     key={idx}
-                    className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                    className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
                     <div
-                      className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
+                      className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
                         m.role === 'user'
                           ? 'bg-[var(--primary)] text-white rounded-br-md'
                           : 'bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--text)] rounded-bl-md'
@@ -408,6 +554,11 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                     >
                       {m.content}
                     </div>
+                    {m.role === 'assistant' && m.source && (
+                      <span className="text-[10px] text-[var(--text-muted)] mt-1 px-1">
+                        {m.source === 'cloud' ? 'Cloud AI' : 'Smart Local AI'}
+                      </span>
+                    )}
                   </div>
                 ))
               )}
@@ -415,14 +566,12 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
               {chatLoading && (
                 <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] py-1">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)]" />
-                  <span>Thinking...</span>
+                  <span>Analyzing your cashbook...</span>
                 </div>
               )}
 
-              {chatError && (
-                <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-[var(--danger)]">
-                  {chatError}
-                </div>
+              {chatNote && (
+                <div className="text-[10px] text-[var(--text-muted)] px-1">{chatNote}</div>
               )}
             </div>
 
@@ -451,17 +600,31 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
             </form>
           </>
         ) : (
-          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Type or paste a sentence in English, Somali, or Arabic and AI will extract the amount, category, and wallet automatically.
+              Type one or multiple lines in English, Somali, or Arabic. Edit any parsed detail before saving.
             </p>
+
+            {/* Example chips */}
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_ADD_EXAMPLES.map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  onClick={() => setQuickInput(ex)}
+                  className="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/70 hover:border-[var(--primary)] text-[11px] font-medium text-[var(--text-secondary)]"
+                >
+                  {ex.replace('\n', ' + ')}
+                </button>
+              ))}
+            </div>
 
             <form onSubmit={handleParseQuickAdd} className="space-y-2.5">
               <textarea
                 rows={3}
                 value={quickInput}
                 onChange={(e) => setQuickInput(e.target.value)}
-                placeholder='e.g. "Spent 18.50 on lunch with EVC Plus" or "Received 450 salary into Bank"'
+                placeholder='e.g. "Spent 18.50 on lunch with EVC Plus" (one per line for multiple entries)'
                 className="w-full p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs focus:outline-none focus:border-[var(--primary)] resize-none"
               />
               <button
@@ -472,12 +635,12 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 {quickLoading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Parsing with AI...
+                    Parsing...
                   </>
                 ) : (
                   <>
                     <Wand2 className="w-4 h-4" />
-                    Parse Transaction
+                    Parse Entries
                   </>
                 )}
               </button>
@@ -496,49 +659,98 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
               </div>
             )}
 
-            {draft && (
-              <div className="p-3.5 rounded-2xl border border-[var(--primary)]/35 bg-[var(--surface-elevated)]/70 space-y-3 animate-fade-slide">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      draft.kind === 'income'
-                        ? 'bg-emerald-500/15 text-[var(--success)]'
-                        : draft.kind === 'expense'
-                          ? 'bg-red-500/15 text-[var(--danger)]'
-                          : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
-                    }`}
-                  >
-                    {draft.kind === 'income' ? 'Cash In (+)' : draft.kind === 'expense' ? 'Cash Out (−)' : 'Transfer'}
-                  </span>
-                  <span className="text-[10px] font-semibold text-[var(--text-muted)]">
-                    {draft.source === 'ai' ? 'Parsed by AI' : 'Instant Local Parse'}
-                  </span>
-                </div>
+            {drafts.length > 0 && (
+              <div className="space-y-2.5 animate-fade-slide">
+                {drafts.map((d, idx) => {
+                  const catPool =
+                    d.kind === 'income' ? PERSONAL_INCOME_CATEGORIES : PERSONAL_EXPENSE_CATEGORIES;
+                  return (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-2xl border border-[var(--primary)]/35 bg-[var(--surface-elevated)]/70 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={d.kind}
+                            onChange={(e) =>
+                              updateDraft(idx, {
+                                kind: e.target.value as ParsedTransactionDraft['kind'],
+                              })
+                            }
+                            className="h-7 px-2 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[11px] font-bold"
+                          >
+                            <option value="expense">Cash Out (−)</option>
+                            <option value="income">Cash In (+)</option>
+                            <option value="transfer">Transfer</option>
+                          </select>
+                          <span className="text-[10px] font-semibold text-[var(--text-muted)]">
+                            {d.source === 'ai' ? 'Cloud AI' : 'Smart Local'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeDraft(idx)}
+                          aria-label="Remove parsed entry"
+                          className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)]"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
 
-                <div className="flex items-baseline justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-bold text-sm text-[var(--text)] truncate">{draft.title}</div>
-                    <div className="text-xs text-[var(--text-muted)]">
-                      {draft.category} · {draft.accountName || accounts[0]?.name || 'Cash'} · {draft.date}
+                      <div className="grid grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          value={d.title}
+                          onChange={(e) => updateDraft(idx, { title: e.target.value })}
+                          placeholder="Title"
+                          className="col-span-2 h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold"
+                        />
+                        <input
+                          type="number"
+                          step="any"
+                          value={d.amount}
+                          onChange={(e) => updateDraft(idx, { amount: Number(e.target.value) })}
+                          className="h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-bold font-mono-num text-right"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={d.category}
+                          onChange={(e) => updateDraft(idx, { category: e.target.value })}
+                          className="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium"
+                        >
+                          {!catPool.includes(d.category) && <option value={d.category}>{d.category}</option>}
+                          {catPool.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={d.accountName || accounts[0]?.name || 'Cash'}
+                          onChange={(e) => updateDraft(idx, { accountName: e.target.value })}
+                          className="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium"
+                        >
+                          {accounts.map((a) => (
+                            <option key={a.id} value={a.name}>
+                              {a.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                  </div>
-                  <div
-                    className={`text-lg font-bold font-mono-num shrink-0 ${
-                      draft.kind === 'income' ? 'text-[var(--success)]' : 'text-[var(--danger)]'
-                    }`}
-                  >
-                    {draft.kind === 'income' ? '+' : '-'}
-                    {formatMoney(toMinorUnits(draft.amount, currency), currency)}
-                  </div>
-                </div>
+                  );
+                })}
 
                 <button
                   type="button"
-                  onClick={() => void handleSaveDraft()}
-                  className="w-full h-9 rounded-xl bg-[var(--success)] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                  onClick={() => void handleSaveAllDrafts()}
+                  className="w-full h-10 rounded-xl bg-[var(--success)] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm"
                 >
                   <Plus className="w-4 h-4" />
-                  Confirm &amp; Save to Cashbook
+                  Confirm &amp; Save {drafts.length === 1 ? 'Entry' : `${drafts.length} Entries`}
                 </button>
               </div>
             )}
