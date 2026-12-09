@@ -469,47 +469,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile & Tablet Floating Pill-Dock Bottom Navigation */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 px-3 sm:px-6 pb-[max(10px,env(safe-area-inset-bottom))] pt-1 pointer-events-none no-print">
+      {/* Mobile & Tablet Floating Icon-Only Pill Dock */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 px-4 sm:px-6 pb-[max(12px,env(safe-area-inset-bottom))] pt-1 pointer-events-none no-print">
         <nav
           aria-label="Mobile Navigation"
-          className="pointer-events-auto max-w-md mx-auto rounded-2xl border border-[var(--border)]/90 bg-[var(--surface)]/92 backdrop-blur-lg shadow-[0_8px_28px_rgba(15,23,42,0.14)] px-1.5 py-1.5 flex items-center justify-between gap-1"
+          className="pointer-events-auto max-w-[320px] mx-auto rounded-full border border-[var(--border)]/90 bg-[var(--surface)]/92 backdrop-blur-lg shadow-[0_8px_28px_rgba(15,23,42,0.16)] px-2 py-1.5 flex items-center justify-between gap-1"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
             const active =
               item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
-            const shortLabel =
-              item.to === '/transactions'
-                ? 'Ledger'
-                : item.to === '/goals'
-                  ? 'Goals'
-                  : item.to === '/analytics'
-                    ? 'Reports'
-                    : item.label;
 
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={`relative flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl transition-all duration-200 active:scale-95 ${
+                aria-label={item.label}
+                title={item.label}
+                className={`relative flex-1 h-11 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 ${
                   active
-                    ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--primary)] text-white shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-elevated)]/70'
                 }`}
               >
                 <Icon
-                  className={`w-[19px] h-[19px] shrink-0 transition-transform duration-200 ${
+                  className={`w-[21px] h-[21px] shrink-0 transition-transform duration-200 ${
                     active ? 'scale-105' : ''
                   }`}
                   strokeWidth={active ? 2.3 : 1.9}
                 />
-                <span className="text-[10px] leading-tight truncate max-w-full">
-                  {shortLabel}
-                </span>
-                {active && (
-                  <span className="absolute -bottom-0.5 w-4 h-0.5 rounded-full bg-[var(--primary)]" />
-                )}
               </NavLink>
             );
           })}
