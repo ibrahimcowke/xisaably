@@ -2,7 +2,19 @@ export type CurrencyCode = 'USD' | 'SOS' | 'KES' | 'ETB' | 'EUR' | 'GBP' | 'AED'
 
 export type LanguageCode = 'en' | 'so' | 'ar';
 
-export type ThemeMode = 'cream' | 'light' | 'ocean' | 'emerald' | 'lavender' | 'dark' | 'midnight' | 'forest';
+export type ThemeMode =
+  | 'cream'
+  | 'light'
+  | 'ocean'
+  | 'emerald'
+  | 'lavender'
+  | 'rose'
+  | 'sunset'
+  | 'dark'
+  | 'midnight'
+  | 'forest'
+  | 'amoled'
+  | 'royal';
 
 export type UserRole = 'owner' | 'staff' | 'customer' | 'personal';
 

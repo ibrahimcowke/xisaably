@@ -20,18 +20,22 @@ export interface ThemeOption {
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
-  { id: 'cream', label: 'Yellow Cream', swatch: '#E85D3F', bg: '#FEFCE8', surface: '#FFFBEB' },
-  { id: 'light', label: 'Crisp White', swatch: '#E85D3F', bg: '#FFFFFF', surface: '#FFFFFF' },
-  { id: 'ocean', label: 'Ocean Blue', swatch: '#0284C7', bg: '#F0F9FF', surface: '#F8FAFC' },
-  { id: 'emerald', label: 'Emerald Mint', swatch: '#0E5A43', bg: '#ECFDF5', surface: '#FFFFFF' },
-  { id: 'lavender', label: 'Soft Lavender', swatch: '#6D28D9', bg: '#F5F3FF', surface: '#FFFFFF' },
-  { id: 'dark', label: 'Dark Slate', swatch: '#F06A4D', bg: '#111318', surface: '#191C24', isDark: true },
-  { id: 'midnight', label: 'Midnight Navy', swatch: '#38BDF8', bg: '#0B1120', surface: '#111A2E', isDark: true },
-  { id: 'forest', label: 'Forest Dark', swatch: '#10B981', bg: '#0A1410', surface: '#10201A', isDark: true },
+  { id: 'cream', label: 'Yellow Cream', swatch: '#E05336', bg: '#FDF9E7', surface: '#FFFDF5' },
+  { id: 'light', label: 'Crisp White', swatch: '#E05336', bg: '#F6F7F9', surface: '#FFFFFF' },
+  { id: 'ocean', label: 'Ocean Blue', swatch: '#0284C7', bg: '#EEF7FE', surface: '#FFFFFF' },
+  { id: 'emerald', label: 'Emerald Mint', swatch: '#0D7A56', bg: '#EEFBF4', surface: '#FFFFFF' },
+  { id: 'lavender', label: 'Soft Lavender', swatch: '#6D28D9', bg: '#F5F2FF', surface: '#FFFFFF' },
+  { id: 'rose', label: 'Rose Quartz', swatch: '#E11D48', bg: '#FFF1F4', surface: '#FFFFFF' },
+  { id: 'sunset', label: 'Sunset Sand', swatch: '#EA580C', bg: '#FFF5ED', surface: '#FFFFFF' },
+  { id: 'dark', label: 'Dark Slate', swatch: '#F26B4E', bg: '#0E1015', surface: '#161A22', isDark: true },
+  { id: 'midnight', label: 'Midnight Navy', swatch: '#38BDF8', bg: '#070D1A', surface: '#0F172A', isDark: true },
+  { id: 'forest', label: 'Forest Dark', swatch: '#10B981', bg: '#07120E', surface: '#0E1D17', isDark: true },
+  { id: 'amoled', label: 'AMOLED Black', swatch: '#F97316', bg: '#000000', surface: '#0C0D10', isDark: true },
+  { id: 'royal', label: 'Royal Gold', swatch: '#F59E0B', bg: '#0F0B1A', surface: '#171226', isDark: true },
 ];
 
 const VALID_MODES: ThemeMode[] = THEME_OPTIONS.map((t) => t.id);
-const DARK_MODES: ThemeMode[] = ['dark', 'midnight', 'forest'];
+const DARK_MODES: ThemeMode[] = ['dark', 'midnight', 'forest', 'amoled', 'royal'];
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(() => {
@@ -49,8 +53,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       'theme-ocean',
       'theme-emerald',
       'theme-lavender',
+      'theme-rose',
+      'theme-sunset',
       'theme-midnight',
-      'theme-forest'
+      'theme-forest',
+      'theme-amoled',
+      'theme-royal'
     );
     const isDark = DARK_MODES.includes(mode);
     if (isDark) root.classList.add('dark');

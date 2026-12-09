@@ -3753,39 +3753,105 @@ export function PersonalFinancePage({
               subtitle="Personalize your colors, language, and default currency"
             >
               <div className="space-y-5">
-                <div>
-                  <div className="text-xs font-semibold text-[var(--text-secondary)] mb-2.5">
-                    Color Theme ({THEME_OPTIONS.length} themes)
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {THEME_OPTIONS.map((opt) => {
-                      const active = mode === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setMode(opt.id)}
-                          className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-left text-xs font-semibold transition-all ${active
-                            ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)] shadow-xs'
-                            : 'border-[var(--border)] bg-[var(--surface-elevated)]/60 text-[var(--text-secondary)] hover:text-[var(--text)]'
-                            }`}
-                        >
-                          <span className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="w-5 h-5 rounded-full border border-black/15 shrink-0 flex items-center justify-center"
+                <div className="space-y-4">
+                  {/* Light Themes */}
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                      Light Themes ({THEME_OPTIONS.filter((o) => !o.isDark).length})
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                      {THEME_OPTIONS.filter((o) => !o.isDark).map((opt) => {
+                        const active = mode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setMode(opt.id)}
+                            className={`group rounded-xl border p-2 text-left transition-all ${active
+                              ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/20 bg-[var(--primary-soft)]/50 shadow-xs'
+                              : 'border-[var(--border)] bg-[var(--surface-elevated)]/40 hover:border-[var(--border-strong)]'
+                              }`}
+                          >
+                            {/* Mini live theme preview */}
+                            <div
+                              className="h-10 rounded-lg border border-black/10 p-1.5 flex flex-col justify-between mb-2"
                               style={{ backgroundColor: opt.bg }}
                             >
-                              <span
-                                className="w-2.5 h-2.5 rounded-full"
-                                style={{ backgroundColor: opt.swatch }}
+                              <div className="flex items-center justify-between">
+                                <span
+                                  className="w-7 h-1.5 rounded-full"
+                                  style={{ backgroundColor: opt.swatch }}
+                                />
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full"
+                                  style={{ backgroundColor: opt.swatch }}
+                                />
+                              </div>
+                              <div
+                                className="h-3.5 rounded-md border border-black/5"
+                                style={{ backgroundColor: opt.surface }}
                               />
-                            </span>
-                            <span className="truncate">{opt.label}</span>
-                          </span>
-                          {active && <Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
-                        </button>
-                      );
-                    })}
+                            </div>
+                            <div className="flex items-center justify-between gap-1 px-0.5">
+                              <span className="text-xs font-semibold text-[var(--text)] truncate">
+                                {opt.label}
+                              </span>
+                              {active && <Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Dark Themes */}
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                      Dark &amp; OLED Themes ({THEME_OPTIONS.filter((o) => o.isDark).length})
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                      {THEME_OPTIONS.filter((o) => o.isDark).map((opt) => {
+                        const active = mode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setMode(opt.id)}
+                            className={`group rounded-xl border p-2 text-left transition-all ${active
+                              ? 'border-[var(--primary)] ring-2 ring-[var(--primary)]/20 bg-[var(--primary-soft)]/50 shadow-xs'
+                              : 'border-[var(--border)] bg-[var(--surface-elevated)]/40 hover:border-[var(--border-strong)]'
+                              }`}
+                          >
+                            {/* Mini live dark preview */}
+                            <div
+                              className="h-10 rounded-lg border border-white/10 p-1.5 flex flex-col justify-between mb-2"
+                              style={{ backgroundColor: opt.bg }}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span
+                                  className="w-7 h-1.5 rounded-full"
+                                  style={{ backgroundColor: opt.swatch }}
+                                />
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full"
+                                  style={{ backgroundColor: opt.swatch }}
+                                />
+                              </div>
+                              <div
+                                className="h-3.5 rounded-md border border-white/10"
+                                style={{ backgroundColor: opt.surface }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between gap-1 px-0.5">
+                              <span className="text-xs font-semibold text-[var(--text)] truncate">
+                                {opt.label}
+                              </span>
+                              {active && <Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
