@@ -85,7 +85,7 @@ import {
   PERSONAL_EXPENSE_CATEGORIES,
   PERSONAL_INCOME_CATEGORIES,
 } from '../../services/database/seedPersonal';
-import { exportToCSV, exportToExcel, downloadFile } from '../../services/exports/exportService';
+import { exportToCSV, exportToExcel, downloadFile, triggerPrintPDF } from '../../services/exports/exportService';
 import { usePwaInstall } from '../../services/pwa/pwa';
 import type {
   Account,
@@ -1853,7 +1853,7 @@ export function PersonalFinancePage({
             <Button
               variant="secondary"
               size="sm"
-              onClick={() =>
+              onClick={() => {
                 exportToCSV(
                   'Hisaably_Cashbook',
                   ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
@@ -1866,13 +1866,19 @@ export function PersonalFinancePage({
                     fromMinorUnits(t.amount, currency),
                     fromMinorUnits(t.runningBalance, currency),
                   ])
-                )
-              }
+                );
+                showToast('CSV exported');
+              }}
             >
               <Download className="w-3.5 h-3.5" />
               CSV
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => window.print()} aria-label="Print">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => triggerPrintPDF(`Hisaably_${activeBook ? activeBook.name : 'Cashbook'}`)}
+              aria-label="Print"
+            >
               <Printer className="w-3.5 h-3.5" />
             </Button>
           </div>
@@ -1887,7 +1893,7 @@ export function PersonalFinancePage({
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() =>
+                  onClick={() => {
                     exportToCSV(
                       'Hisaably_Cashbook',
                       ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
@@ -1900,8 +1906,9 @@ export function PersonalFinancePage({
                         fromMinorUnits(t.amount, currency),
                         fromMinorUnits(t.runningBalance, currency),
                       ])
-                    )
-                  }
+                    );
+                    showToast('CSV exported');
+                  }}
                 >
                   <Download className="w-3.5 h-3.5" />
                   CSV
@@ -1909,7 +1916,7 @@ export function PersonalFinancePage({
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() =>
+                  onClick={() => {
                     exportToExcel(
                       'Hisaably_Cashbook',
                       'Cashbook',
@@ -1923,13 +1930,18 @@ export function PersonalFinancePage({
                         fromMinorUnits(t.amount, currency),
                         fromMinorUnits(t.runningBalance, currency),
                       ])
-                    )
-                  }
+                    );
+                    showToast('Excel exported');
+                  }}
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
                   Excel
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => window.print()}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => triggerPrintPDF(`Hisaably_${activeBook ? activeBook.name : 'Cashbook'}`)}
+                >
                   <Printer className="w-3.5 h-3.5" />
                   Print / PDF
                 </Button>
@@ -2918,7 +2930,12 @@ export function PersonalFinancePage({
                 <Download className="w-3.5 h-3.5" />
                 CSV
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => window.print()} aria-label="Print Report">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => triggerPrintPDF(`Hisaably_Report_${reportPreset}`)}
+                aria-label="Print Report"
+              >
                 <Printer className="w-3.5 h-3.5" />
               </Button>
             </div>

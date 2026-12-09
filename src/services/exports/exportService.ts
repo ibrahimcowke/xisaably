@@ -1,13 +1,31 @@
-export function downloadFile(filename: string, content: string, mimeType: string): void {
+interface HisaablyNativeBridge {
+  printPage?: (jobName: string) => boolean;
+  saveFile?: (filename: string, content: string, mimeType: string) => boolean;
+}
+
+function getNativeBridge(): HisaablyNativeBridge | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as { HisaablyNative?: HisaablyNativeBridge };
+  return w.HisaablyNative ?? null;
+}
+
+export function downloadFile(filename: string, content: string, mimeType: string): boolean {
+  const native = getNativeBridge();
+  if (native?.saveFile) {
+    return native.saveFile(filename, content, mimeType);
+  }
+
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return true;
 }
 
 function escapeCsvCell(val: string | number | undefined | null): string {
@@ -80,7 +98,13 @@ export function exportToExcel(
   );
 }
 
-export function triggerPrintPDF(): void {
+export function triggerPrintPDF(title?: unknown): void {
+  const jobTitle = typeof title === 'string' && title.trim() ? title.trim() : 'Hisaably Statement';
+  const native = getNativeBridge();
+  if (native?.printPage) {
+    native.printPage(jobTitle);
+    return;
+  }
   window.print();
 }
 
