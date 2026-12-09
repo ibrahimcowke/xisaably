@@ -66,6 +66,7 @@ import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { DonutChart } from '../../components/charts/DonutChart';
 import { TrendChart } from '../../components/charts/TrendChart';
 import { clearAppPin, hasAppPin, lockAppNow, setAppPin } from '../../components/security/AppLockGate';
+import { BrandLogo } from '../../components/ui/BrandLogo';
 import {
   Button,
   Dialog,
@@ -3137,12 +3138,6 @@ export function PersonalFinancePage({
   if (section === 'settings') {
     const displayName = firebaseUser?.displayName || user?.name || 'Personal Cashbook';
     const displayEmail = firebaseUser?.email || user?.email || 'Local offline profile';
-    const initials = displayName
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() || '')
-      .join('') || 'P';
 
     return (
       <div className="space-y-4 sm:space-y-5">
@@ -3179,8 +3174,8 @@ export function PersonalFinancePage({
             </div>
           </div>
 
-          <div className="px-4 sm:px-6 pb-4 sm:pb-5">
-            {/* Row 1: Overlapping Avatar + Edit Profile button (never collides with text!) */}
+          <div className="relative z-10 px-4 sm:px-6 pb-4 sm:pb-5">
+            {/* Row 1: Overlapping Personal Cashbook Icon / Avatar + Edit Profile button */}
             <div className="flex items-end justify-between gap-3 -mt-8 sm:-mt-10">
               {firebaseUser?.photoURL ? (
                 <img
@@ -3189,8 +3184,8 @@ export function PersonalFinancePage({
                   className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl object-cover border-4 border-[var(--surface)] shadow-md shrink-0 bg-[var(--surface)]"
                 />
               ) : (
-                <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[var(--primary)] text-white border-4 border-[var(--surface)] shadow-md flex items-center justify-center font-display font-bold text-xl shrink-0">
-                  {initials}
+                <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[var(--surface)] border-4 border-[var(--surface)] shadow-md flex items-center justify-center shrink-0 overflow-hidden">
+                  <BrandLogo className="w-full h-full" />
                 </div>
               )}
 
