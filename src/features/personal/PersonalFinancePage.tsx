@@ -2520,7 +2520,7 @@ export function PersonalFinancePage({
             onClick={() => setFabOpen(false)}
           />
         )}
-        <div className="lg:hidden fixed right-4 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
+        <div className="lg:hidden fixed right-4 bottom-[calc(82px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
           {fabOpen && (
             <div className="flex flex-col items-end gap-2 animate-fade-slide">
               <button
@@ -3100,7 +3100,7 @@ export function PersonalFinancePage({
             onClick={() => setFabOpen(false)}
           />
         )}
-        <div className="lg:hidden fixed right-4 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
+        <div className="lg:hidden fixed right-4 bottom-[calc(82px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
           {fabOpen && (
             <div className="flex flex-col items-end gap-2 animate-fade-slide">
               <button
@@ -4545,7 +4545,7 @@ export function PersonalFinancePage({
           onClick={() => setFabOpen(false)}
         />
       )}
-      <div className="sm:hidden fixed right-4 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
+      <div className="sm:hidden fixed right-4 bottom-[calc(82px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
         {fabOpen && (
           <div className="flex flex-col items-end gap-2 animate-fade-slide">
             <button

@@ -469,28 +469,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Mobile & Tablet Bottom Navigation */}
-      <nav
-        aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 min-h-[60px] pb-[env(safe-area-inset-bottom)] border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-around px-1 no-print"
-      >
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active =
-            item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
-          return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-[6px] min-h-[44px] active:scale-95 transition-transform ${active ? 'text-[var(--primary)] font-semibold' : 'text-[var(--text-secondary)]'
+      {/* Mobile & Tablet Floating Pill-Dock Bottom Navigation */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 px-3 sm:px-6 pb-[max(10px,env(safe-area-inset-bottom))] pt-1 pointer-events-none no-print">
+        <nav
+          aria-label="Mobile Navigation"
+          className="pointer-events-auto max-w-md mx-auto rounded-2xl border border-[var(--border)]/90 bg-[var(--surface)]/92 backdrop-blur-lg shadow-[0_8px_28px_rgba(15,23,42,0.14)] px-1.5 py-1.5 flex items-center justify-between gap-1"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active =
+              item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
+            const shortLabel =
+              item.to === '/transactions'
+                ? 'Ledger'
+                : item.to === '/goals'
+                  ? 'Goals'
+                  : item.to === '/analytics'
+                    ? 'Reports'
+                    : item.label;
+
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={`relative flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl transition-all duration-200 active:scale-95 ${
+                  active
+                    ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-bold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
-            >
-              <Icon className="w-5 h-5 shrink-0" />
-              <span className="text-[10px] sm:text-[11px] truncate max-w-full">{item.label}</span>
-            </NavLink>
-          );
-        })}
-      </nav>
+              >
+                <Icon
+                  className={`w-[19px] h-[19px] shrink-0 transition-transform duration-200 ${
+                    active ? 'scale-105' : ''
+                  }`}
+                  strokeWidth={active ? 2.3 : 1.9}
+                />
+                <span className="text-[10px] leading-tight truncate max-w-full">
+                  {shortLabel}
+                </span>
+                {active && (
+                  <span className="absolute -bottom-0.5 w-4 h-0.5 rounded-full bg-[var(--primary)]" />
+                )}
+              </NavLink>
+            );
+          })}
+        </nav>
+      </div>
 
       {/* Global Search */}
       <Dialog open={searchOpen} onClose={() => setSearchOpen(false)} title="Search Personal Finance" maxWidth="max-w-xl">
