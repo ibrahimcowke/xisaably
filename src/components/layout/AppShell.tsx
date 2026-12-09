@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Sparkles,
   Wallet,
   WifiOff,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { formatMoney } from '../../lib/formatting/money';
 import { usePwaUpdate } from '../../services/pwa/pwa';
 import type { CurrencyCode, LanguageCode, ThemeMode } from '../../types/domain';
+import { AiAssistantDrawer } from '../ai/AiAssistantDrawer';
 import { BrandLogo } from '../ui/BrandLogo';
 import { Dialog, SearchBar } from '../ui/Primitives';
 
@@ -47,6 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [bookMenuOpen, setBookMenuOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const { updateAvailable, applyUpdate } = usePwaUpdate();
   const [privacyMode, setPrivacyMode] = useState(() => {
     try {
@@ -351,6 +354,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </select>
               </div>
 
+              {/* Hisaably AI Assistant Trigger */}
+              <button
+                type="button"
+                onClick={() => setAiOpen(true)}
+                aria-label="Hisaably AI Assistant"
+                title="Hisaably AI Assistant"
+                className="w-9 h-9 rounded-full flex items-center justify-center border border-[var(--primary)]/30 bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white transition-all shadow-xs"
+              >
+                <Sparkles className="w-4 h-4" />
+              </button>
+
               {/* Compact Utility Icon Buttons */}
               <button
                 type="button"
@@ -505,6 +519,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Global Search */}
+      <AiAssistantDrawer open={aiOpen} onClose={() => setAiOpen(false)} />
       <Dialog open={searchOpen} onClose={() => setSearchOpen(false)} title="Search Personal Finance" maxWidth="max-w-xl">
         <div className="space-y-4">
           <SearchBar
