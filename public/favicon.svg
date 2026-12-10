@@ -1,10 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#E85D3F"/>
-  <rect x="15" y="14" width="32" height="36" rx="5" fill="#FFFFFF"/>
-  <rect x="15" y="14" width="7" height="36" rx="3.5" fill="#FFEDD5"/>
-  <rect x="27" y="23" width="14" height="3.5" rx="1.75" fill="#E85D3F"/>
-  <rect x="27" y="30.5" width="10" height="3.5" rx="1.75" fill="#E85D3F" opacity="0.55"/>
-  <rect x="27" y="38" width="13" height="3.5" rx="1.75" fill="#E85D3F" opacity="0.35"/>
-  <circle cx="46" cy="18" r="8.5" fill="#FDE68A" stroke="#E85D3F" stroke-width="2.5"/>
-  <path d="M46 14.2V21.8M42.2 18H49.8" stroke="#B45309" stroke-width="2.4" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F26B4D"/>
+      <stop offset="100%" stop-color="#C84429"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="32" y1="0" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="40" y1="10" x2="54" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <rect width="64" height="64" rx="16" fill="url(#sheen)"/>
+  <rect x="1" y="1" width="62" height="62" rx="15" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+  <rect x="14" y="14" width="33" height="37" rx="7" fill="#FFFFFF"/>
+  <path d="M14 21C14 17.134 17.134 14 21 14H22.5V51H21C17.134 51 14 47.866 14 44V21Z" fill="#FFEDD5"/>
+  <rect x="26" y="23" width="4.2" height="19" rx="2.1" fill="#E05336"/>
+  <rect x="37.8" y="21" width="4.2" height="21" rx="2.1" fill="#E05336"/>
+  <path d="M28 34.5L39.8 29.5" stroke="#E05336" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="47" cy="17.5" r="9.5" fill="url(#coin)" stroke="#E05336" stroke-width="2.5"/>
+  <path d="M47 13.5V21.5M43 17.5H51" stroke="#92400E" stroke-width="2.4" stroke-linecap="round"/>
 </svg>
