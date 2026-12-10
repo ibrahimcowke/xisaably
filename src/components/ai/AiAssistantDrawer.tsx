@@ -715,8 +715,9 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <select
+                          aria-label="Category"
                           value={d.category}
                           onChange={(e) => updateDraft(idx, { category: e.target.value })}
                           className="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium"
@@ -729,6 +730,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                           ))}
                         </select>
                         <select
+                          aria-label="Wallet"
                           value={d.accountName || accounts[0]?.name || 'Cash'}
                           onChange={(e) => updateDraft(idx, { accountName: e.target.value })}
                           className="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium"
@@ -739,6 +741,13 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                             </option>
                           ))}
                         </select>
+                        <input
+                          type="date"
+                          aria-label="Date"
+                          value={d.date || today}
+                          onChange={(e) => updateDraft(idx, { date: e.target.value })}
+                          className="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium font-mono-num"
+                        />
                       </div>
                     </div>
                   );
