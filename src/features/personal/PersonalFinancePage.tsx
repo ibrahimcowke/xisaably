@@ -2767,18 +2767,113 @@ export function PersonalFinancePage({
   }
 
   if (section === 'budgets') {
+    const totalBudgeted = personalBudgets.reduce((s, b) => s + b.monthlyLimit, 0);
+    const totalBudgetSpent = personalBudgets.reduce(
+      (s, b) => s + (summary.expenseByCat.get(b.category) || 0),
+      0
+    );
+    const totalRemaining = totalBudgeted - totalBudgetSpent;
+    const overallPct =
+      totalBudgeted > 0 ? Math.min(100, Math.round((totalBudgetSpent / totalBudgeted) * 100)) : 0;
+    const nowDate = new Date();
+    const daysInMonth = new Date(nowDate.getFullYear(), nowDate.getMonth() + 1, 0).getDate();
+    const daysLeft = Math.max(1, daysInMonth - nowDate.getDate() + 1);
+    const dailyAllowance = totalRemaining > 0 ? Math.round(totalRemaining / daysLeft) : 0;
+
+    const unbudgetedTopCats = [...summary.expenseByCat.entries()]
+      .filter(([cat]) => !personalBudgets.some((b) => b.category === cat))
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3);
+
+    const handleAutoSuggestBudgets = async () => {
+      if (unbudgetedTopCats.length === 0) return;
+      const nowIso = new Date().toISOString();
+      await db.personalBudgets.bulkAdd(
+        unbudgetedTopCats.map(([cat, spent]) => ({
+          id: uid('pbud'),
+          category: cat,
+          monthlyLimit: Math.max(spent, Math.round(spent * 1.15)),
+          month: thisMonth,
+          createdAt: nowIso,
+        }))
+      );
+      await refresh();
+      showToast(`Created ${unbudgetedTopCats.length} smart starter budgets`);
+    };
+
     return (
-      <div className="space-y-5">
+      <div className="space-y-4 sm:space-y-5">
         <PageHeader
           title="Monthly Budgets"
-          subtitle={`Spending limits for ${thisMonth}`}
+          subtitle={`Spending limits for ${thisMonth} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
           actions={
-            <Button onClick={() => setBudgetOpen(true)}>
-              <Plus className="w-4 h-4" />
-              Set Budget
-            </Button>
+            <div className="flex items-center gap-2">
+              {unbudgetedTopCats.length > 0 && (
+                <Button size="sm" variant="secondary" onClick={() => void handleAutoSuggestBudgets()}>
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+                  Auto-Suggest ({unbudgetedTopCats.length})
+                </Button>
+              )}
+              <Button size="sm" onClick={() => setBudgetOpen(true)}>
+                <Plus className="w-4 h-4" />
+                Set Budget
+              </Button>
+            </div>
           }
         />
+
+        {personalBudgets.length > 0 && (
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs space-y-3">
+            <div className="grid grid-cols-3 divide-x divide-[var(--border)]">
+              <div className="pe-2 sm:pe-4">
+                <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Budgeted
+                </div>
+                <div className="text-sm sm:text-lg font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
+                  {formatMoney(totalBudgeted, currency)}
+                </div>
+              </div>
+              <div className="px-2 sm:px-4">
+                <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Spent ({overallPct}%)
+                </div>
+                <div
+                  className={`text-sm sm:text-lg font-bold font-mono-num mt-0.5 truncate ${
+                    totalBudgetSpent > totalBudgeted ? 'text-[var(--danger)]' : 'text-[var(--text)]'
+                  }`}
+                >
+                  {formatMoney(totalBudgetSpent, currency)}
+                </div>
+              </div>
+              <div className="ps-2 sm:ps-4">
+                <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {totalRemaining >= 0 ? 'Safe / Day' : 'Over Budget'}
+                </div>
+                <div
+                  className={`text-sm sm:text-lg font-bold font-mono-num mt-0.5 truncate ${
+                    totalRemaining >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
+                  }`}
+                >
+                  {totalRemaining >= 0
+                    ? `${formatMoney(dailyAllowance, currency)}/d`
+                    : formatMoney(Math.abs(totalRemaining), currency)}
+                </div>
+              </div>
+            </div>
+            <div className="h-2 w-full rounded-full bg-[var(--surface-elevated)] overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  totalBudgetSpent > totalBudgeted
+                    ? 'bg-[var(--danger)]'
+                    : overallPct >= 80
+                      ? 'bg-[var(--warning)]'
+                      : 'bg-[var(--primary)]'
+                }`}
+                style={{ width: `${overallPct}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         {personalBudgets.length === 0 ? (
           <FinancialCard>
@@ -2786,10 +2881,18 @@ export function PersonalFinancePage({
               <p className="text-sm text-[var(--text-muted)]">
                 No monthly budgets set yet. Set a limit on categories like Groceries or Rent to get alerts.
               </p>
-              <Button size="sm" onClick={() => setBudgetOpen(true)}>
-                <Plus className="w-3.5 h-3.5" />
-                Set First Budget
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {unbudgetedTopCats.length > 0 && (
+                  <Button size="sm" variant="secondary" onClick={() => void handleAutoSuggestBudgets()}>
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    Auto-Suggest from Spending
+                  </Button>
+                )}
+                <Button size="sm" onClick={() => setBudgetOpen(true)}>
+                  <Plus className="w-3.5 h-3.5" />
+                  Set First Budget
+                </Button>
+              </div>
             </div>
           </FinancialCard>
         ) : (
@@ -2801,10 +2904,19 @@ export function PersonalFinancePage({
               return (
                 <FinancialCard key={b.id}>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="font-semibold text-sm flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategoryFilter(b.category);
+                        setPreset('this_month');
+                        navigate('/transactions');
+                      }}
+                      title={`View ${b.category} transactions`}
+                      className="font-semibold text-sm flex items-center gap-2 hover:text-[var(--primary)] transition-colors text-left"
+                    >
                       <CategoryIcon category={b.category} className="w-4 h-4 text-[var(--primary)]" />
-                      {b.category}
-                    </span>
+                      <span>{b.category}</span>
+                    </button>
                     <div className="flex items-center gap-2">
                       <span
                         className={`text-xs font-bold tabular-nums ${over ? 'text-[var(--danger)]' : 'text-[var(--text-secondary)]'
@@ -2844,10 +2956,23 @@ export function PersonalFinancePage({
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <div className="text-xs text-[var(--text-muted)] mt-2">
-                    {over
-                      ? `Over budget by ${formatMoney(spent - b.monthlyLimit, currency)}`
-                      : `${formatMoney(b.monthlyLimit - spent, currency)} remaining`}
+                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mt-2">
+                    <span>
+                      {over
+                        ? `Over budget by ${formatMoney(spent - b.monthlyLimit, currency)}`
+                        : `${formatMoney(b.monthlyLimit - spent, currency)} remaining`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategoryFilter(b.category);
+                        setPreset('this_month');
+                        navigate('/transactions');
+                      }}
+                      className="text-[11px] font-semibold text-[var(--primary)] hover:underline"
+                    >
+                      View entries →
+                    </button>
                   </div>
                 </FinancialCard>
               );
@@ -2860,8 +2985,17 @@ export function PersonalFinancePage({
   }
 
   if (section === 'goals') {
+    const totalGoalsSaved = personalGoals.reduce((s, g) => s + g.savedAmount, 0);
+    const totalGoalsTarget = personalGoals.reduce((s, g) => s + g.targetAmount, 0);
+    const openLent = personalDebts
+      .filter((d) => d.status !== 'settled' && d.direction === 'lent')
+      .reduce((s, d) => s + Math.max(0, d.amount - d.paidAmount), 0);
+    const openBorrowed = personalDebts
+      .filter((d) => d.status !== 'settled' && d.direction === 'borrowed')
+      .reduce((s, d) => s + Math.max(0, d.amount - d.paidAmount), 0);
+
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeader
           title="Savings Goals & Personal IOUs"
           subtitle="Track reserve targets and money lent or borrowed"
@@ -2879,6 +3013,39 @@ export function PersonalFinancePage({
           }
         />
 
+        {/* Goals & IOUs Summary Bento Strip */}
+        <div className="grid grid-cols-3 divide-x divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-xs">
+          <div className="pe-2 sm:pe-4">
+            <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Goals Saved
+            </div>
+            <div className="text-sm sm:text-lg font-bold font-mono-num text-[var(--primary)] mt-0.5 truncate">
+              {formatMoney(totalGoalsSaved, currency)}
+            </div>
+            {totalGoalsTarget > 0 && (
+              <div className="text-[10px] text-[var(--text-muted)] truncate">
+                of {formatMoney(totalGoalsTarget, currency)}
+              </div>
+            )}
+          </div>
+          <div className="px-2 sm:px-4">
+            <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Owed to You
+            </div>
+            <div className="text-sm sm:text-lg font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
+              +{formatMoney(openLent, currency)}
+            </div>
+          </div>
+          <div className="ps-2 sm:ps-4">
+            <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              You Owe
+            </div>
+            <div className="text-sm sm:text-lg font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
+              -{formatMoney(openBorrowed, currency)}
+            </div>
+          </div>
+        </div>
+
         {personalGoals.length === 0 ? (
           <FinancialCard>
             <div className="py-8 text-center space-y-3">
@@ -2895,11 +3062,25 @@ export function PersonalFinancePage({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {personalGoals.map((g) => {
               const pct = g.targetAmount > 0 ? Math.min(100, Math.round((g.savedAmount / g.targetAmount) * 100)) : 0;
+              const remainingGoal = Math.max(0, g.targetAmount - g.savedAmount);
+              const completed = remainingGoal === 0 && g.targetAmount > 0;
+              let paceHint: string | null = null;
+              if (!completed && g.deadline) {
+                const msLeft = new Date(g.deadline).getTime() - Date.now();
+                const monthsLeft = Math.max(1, Math.ceil(msLeft / (1000 * 60 * 60 * 24 * 30)));
+                paceHint = `Save ~${formatMoney(Math.round(remainingGoal / monthsLeft), currency)}/mo`;
+              }
               return (
                 <FinancialCard
                   key={g.id}
                   title={g.name}
-                  subtitle={g.deadline ? `Target date: ${formatDisplayDate(g.deadline)}` : undefined}
+                  subtitle={
+                    completed
+                      ? 'Target reached!'
+                      : g.deadline
+                        ? `Target date: ${formatDisplayDate(g.deadline)}${paceHint ? ` · ${paceHint}` : ''}`
+                        : `${formatMoney(remainingGoal, currency)} remaining`
+                  }
                   action={
                     <div className="flex items-center gap-1.5">
                       <Button
@@ -2930,13 +3111,19 @@ export function PersonalFinancePage({
                     <span className="font-semibold tabular-nums">
                       {formatMoney(g.savedAmount, currency)} saved
                     </span>
-                    <span className="text-[var(--text-muted)] tabular-nums">
+                    <span
+                      className={`tabular-nums font-semibold ${
+                        completed ? 'text-[var(--success)]' : 'text-[var(--text-muted)]'
+                      }`}
+                    >
                       Goal: {formatMoney(g.targetAmount, currency)} ({pct}%)
                     </span>
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[var(--primary)] transition-all duration-500"
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        completed ? 'bg-[var(--success)]' : 'bg-[var(--primary)]'
+                      }`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -2953,10 +3140,11 @@ export function PersonalFinancePage({
             <div className="divide-y divide-[var(--border)]">
               {personalDebts.map((d) => {
                 const rem = Math.max(0, d.amount - d.paidAmount);
+                const overdue = d.status === 'open' && Boolean(d.dueDate && d.dueDate < today);
                 return (
-                  <div key={d.id} className="py-3 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
+                  <div key={d.id} className="py-3 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${d.direction === 'lent'
                             ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
@@ -2965,29 +3153,56 @@ export function PersonalFinancePage({
                         >
                           {d.direction === 'lent' ? 'Lent' : 'Borrowed'}
                         </span>
-                        <span className="font-semibold text-sm">{d.personName}</span>
+                        <span className="font-semibold text-sm truncate">{d.personName}</span>
+                        {overdue && (
+                          <span className="px-2 py-0.5 rounded-full bg-red-500/15 text-[var(--danger)] text-[10px] font-bold uppercase">
+                            Overdue
+                          </span>
+                        )}
+                        {d.status === 'settled' && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-[var(--success)] text-[10px] font-bold uppercase">
+                            Settled
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-[var(--text-muted)] mt-0.5">
                         Total {formatMoney(d.amount, currency)} • Paid {formatMoney(d.paidAmount, currency)}
                         {d.dueDate ? ` • Due ${formatDisplayDate(d.dueDate)}` : ''}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold tabular-nums text-sm">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-bold tabular-nums text-sm me-1">
                         {formatMoney(rem, currency)}
                       </span>
                       {d.status === 'open' && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => {
-                            setPayingDebt(d);
-                            setDebtPayAmt(String(fromMinorUnits(rem, currency)));
-                            setDebtPayAccId(accounts[0]?.id || '');
-                          }}
-                        >
-                          Pay / Settle
-                        </Button>
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            title="Share IOU Reminder"
+                            onClick={async () => {
+                              const msg =
+                                d.direction === 'lent'
+                                  ? `Hi ${d.personName}, friendly reminder of the remaining balance ${formatMoney(rem, currency)} (Total ${formatMoney(d.amount, currency)}, Paid ${formatMoney(d.paidAmount, currency)}). — Hisaably`
+                                  : `IOU note with ${d.personName}: remaining to pay ${formatMoney(rem, currency)} (Total ${formatMoney(d.amount, currency)}, Paid ${formatMoney(d.paidAmount, currency)}). — Hisaably`;
+                              const res = await shareDocument(`Hisaably IOU — ${d.personName}`, msg);
+                              showToast(res === 'shared' ? 'Reminder shared' : 'Reminder copied');
+                            }}
+                          >
+                            <Share2 className="w-3.5 h-3.5 text-[var(--primary)]" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setPayingDebt(d);
+                              setDebtPayAmt(String(fromMinorUnits(rem, currency)));
+                              setDebtPayAccId(accounts[0]?.id || '');
+                            }}
+                          >
+                            Pay / Settle
+                          </Button>
+                        </>
                       )}
                       <Button
                         size="sm"
