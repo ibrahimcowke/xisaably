@@ -4480,47 +4480,93 @@ export function PersonalFinancePage({
   }
 
   // Personal Home Dashboard
-  const firstName = (firebaseUser?.displayName || user?.name || 'there').split(' ')[0];
-  const hourNow = new Date().getHours();
-  const greeting =
-    hourNow < 12 ? 'Good morning' : hourNow < 18 ? 'Good afternoon' : 'Good evening';
+  const activeBookTitle = activeBook ? activeBook.name : 'All Cashbooks';
+  const dayOfMonth = Math.max(1, new Date().getDate());
+  const dailyAvgSpend = Math.round(summary.monthExpense / dayOfMonth);
+  const hasMonthActivity = summary.monthIncome > 0 || summary.monthExpense > 0;
+  const insightTone = !hasMonthActivity
+    ? 'neutral'
+    : summary.savingsRate >= 20
+      ? 'good'
+      : summary.monthExpense > summary.monthIncome
+        ? 'warn'
+        : 'neutral';
+  const insightText = !hasMonthActivity
+    ? 'Ready to track! Add a Cash In or Cash Out entry to see live monthly insights.'
+    : summary.savingsRate >= 20
+      ? `Great momentum — saving ${summary.savingsRate}% this month (avg ${formatMoney(dailyAvgSpend, currency)}/day).`
+      : summary.monthExpense > summary.monthIncome
+        ? `Outflow exceeds inflow this month (avg ${formatMoney(dailyAvgSpend, currency)}/day) — review your budgets.`
+        : `Positive cashflow (${summary.savingsRate}% saved) · Avg spend ${formatMoney(dailyAvgSpend, currency)}/day.`;
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Desktop Personalized Greeting + Quick Action Bar */}
-      <div className="hidden sm:flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--primary)]">
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>{activeBook ? activeBook.name : 'All Cashbooks'}</span>
-            <span className="text-[var(--text-muted)]">·</span>
-            <span className="text-[var(--text-muted)] normal-case">{formatDisplayDate(today)}</span>
+      {/* Unified Desktop Welcome & Quick Action Panel */}
+      <div className="hidden sm:block rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Welcome · {formatDisplayDate(today)}
+              </div>
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)] truncate">
+                {activeBookTitle}
+              </h1>
+            </div>
           </div>
-          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)] truncate mt-0.5">
-            {greeting}, {firstName}
-          </h1>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button size="sm" variant="secondary" onClick={() => navigate('/ai')}>
+              <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+              Ask AI
+            </Button>
+            <Button size="sm" onClick={() => openTxModal('income')}>
+              <Plus className="w-3.5 h-3.5" />
+              Cash In (+)
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => openTxModal('expense')}
+            >
+              <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
+              Cash Out (−)
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => openTxModal('transfer')}>
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              Transfer
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Button size="sm" variant="secondary" onClick={() => navigate('/ai')}>
-            <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
-            Ask AI
-          </Button>
-          <Button size="sm" onClick={() => openTxModal('income')}>
-            <Plus className="w-3.5 h-3.5" />
-            Cash In (+)
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => openTxModal('expense')}
+
+        {/* Integrated Smart Monthly Insight Row */}
+        <div className="pt-3 border-t border-[var(--border)]/70 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div
+              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${insightTone === 'good'
+                ? 'bg-emerald-500/12 text-[var(--success)]'
+                : insightTone === 'warn'
+                  ? 'bg-red-500/12 text-[var(--danger)]'
+                  : 'bg-[var(--primary-soft)] text-[var(--primary)]'
+                }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+            </div>
+            <p className="text-xs font-medium text-[var(--text-secondary)] truncate">
+              <span className="font-semibold text-[var(--text)] me-1.5">Monthly Insight:</span>
+              {insightText}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/analytics')}
+            className="text-xs font-semibold text-[var(--primary)] hover:underline shrink-0"
           >
-            <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
-            Cash Out (−)
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => openTxModal('transfer')}>
-            <ArrowLeftRight className="w-3.5 h-3.5" />
-            Transfer
-          </Button>
+            View Reports →
+          </button>
         </div>
       </div>
 
@@ -4537,7 +4583,7 @@ export function PersonalFinancePage({
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--surface)]/80 border border-[var(--border)] text-[11px] font-semibold text-[var(--primary)] truncate">
               <BookOpen className="w-3 h-3 shrink-0" />
-              <span className="truncate">{activeBook ? activeBook.name : 'All Cashbooks'}</span>
+              <span className="truncate">{activeBookTitle}</span>
             </span>
             <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[var(--surface)]/80 border border-[var(--border)] text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
               {summary.savingsRate}% saved
@@ -4546,7 +4592,7 @@ export function PersonalFinancePage({
 
           <div className="mt-3">
             <div className="text-[11px] font-medium text-[var(--text-muted)]">
-              {greeting}, {firstName} · Net Balance
+              Welcome · Net Cash Balance
             </div>
             <div
               className={`text-3xl font-bold font-mono-num tracking-tight mt-0.5 ${summary.netCash >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
@@ -4750,58 +4796,31 @@ export function PersonalFinancePage({
         </div>
       )}
 
-      {/* Smart Financial Health & Daily Insight Strip */}
-      {(() => {
-        const dayOfMonth = Math.max(1, new Date().getDate());
-        const dailyAvgSpend = Math.round(summary.monthExpense / dayOfMonth);
-        const hasActivity = summary.monthIncome > 0 || summary.monthExpense > 0;
-        const tone = !hasActivity
-          ? 'neutral'
-          : summary.savingsRate >= 20
-            ? 'good'
-            : summary.monthExpense > summary.monthIncome
-              ? 'warn'
-              : 'neutral';
-        const insightText = !hasActivity
-          ? 'Ready to track! Add a Cash In or Cash Out entry to see live monthly insights.'
-          : summary.savingsRate >= 20
-            ? `Great momentum — you are saving ${summary.savingsRate}% this month (avg ${formatMoney(dailyAvgSpend, currency)}/day).`
-            : summary.monthExpense > summary.monthIncome
-              ? `Outflow exceeds inflow this month (avg ${formatMoney(dailyAvgSpend, currency)}/day) — review your budgets.`
-              : `Positive cashflow (${summary.savingsRate}% saved) · Avg spend ${formatMoney(dailyAvgSpend, currency)}/day.`;
-
-        return (
-          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 animate-fade-slide">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div
-                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${tone === 'good'
-                  ? 'bg-emerald-500/12 text-[var(--success)]'
-                  : tone === 'warn'
-                    ? 'bg-red-500/12 text-[var(--danger)]'
-                    : 'bg-[var(--primary-soft)] text-[var(--primary)]'
-                  }`}
-              >
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Smart Monthly Insight
-                </div>
-                <p className="text-xs font-medium text-[var(--text)] truncate sm:whitespace-normal">
-                  {insightText}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/analytics')}
-              className="text-xs font-semibold text-[var(--primary)] hover:underline shrink-0"
-            >
-              View Reports →
-            </button>
+      {/* Mobile Smart Monthly Insight Strip (Desktop already integrated in Welcome Panel above) */}
+      <div className="sm:hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 flex items-center justify-between gap-2 animate-fade-slide">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div
+            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${insightTone === 'good'
+              ? 'bg-emerald-500/12 text-[var(--success)]'
+              : insightTone === 'warn'
+                ? 'bg-red-500/12 text-[var(--danger)]'
+                : 'bg-[var(--primary-soft)] text-[var(--primary)]'
+              }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
           </div>
-        );
-      })()}
+          <p className="text-xs font-medium text-[var(--text)] truncate">
+            {insightText}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/analytics')}
+          className="text-xs font-semibold text-[var(--primary)] shrink-0"
+        >
+          Reports →
+        </button>
+      </div>
 
       {/* Theme-Aware Bento KPI Cards (Tablet & Desktop) */}
       <div className="hidden sm:grid sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
