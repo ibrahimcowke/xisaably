@@ -49,18 +49,26 @@ export const PERSONAL_EXPENSE_CATEGORIES = [
 ];
 
 export const DEFAULT_BOOK_ID = 'book_personal';
+export const DEFAULT_BOOK_NAME = 'Mohamed';
+const LEGACY_DEFAULT_BOOK_NAMES = new Set(['personal book', 'main cashbook']);
 
 export async function ensureDefaultCashBook(): Promise<void> {
   const bookCount = await db.cashBooks.count();
   if (bookCount === 0) {
     await db.cashBooks.add({
       id: DEFAULT_BOOK_ID,
-      name: 'Personal Book',
+      name: DEFAULT_BOOK_NAME,
       description: 'Main personal income & expense cashbook',
       color: '#0E5A43',
       isDefault: true,
       createdAt: new Date().toISOString(),
     });
+    return;
+  }
+
+  const defaultBook = await db.cashBooks.get(DEFAULT_BOOK_ID);
+  if (defaultBook && LEGACY_DEFAULT_BOOK_NAMES.has(defaultBook.name.trim().toLowerCase())) {
+    await db.cashBooks.update(DEFAULT_BOOK_ID, { name: DEFAULT_BOOK_NAME });
   }
 }
 
