@@ -4286,6 +4286,10 @@ export function PersonalFinancePage({
           </h1>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <Button size="sm" variant="secondary" onClick={() => navigate('/ai')}>
+            <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+            Ask AI
+          </Button>
           <Button size="sm" onClick={() => openTxModal('income')}>
             <Plus className="w-3.5 h-3.5" />
             Cash In (+)

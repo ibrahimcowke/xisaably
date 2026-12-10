@@ -4,6 +4,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { AppShell } from '../../components/layout/AppShell';
 import { hasSeenWelcome, WelcomeScreen } from '../../components/onboarding/WelcomeScreen';
 import { LoadingState } from '../../components/ui/Primitives';
+import { AiWorkspacePage } from '../../features/ai/AiWorkspacePage';
 import { PersonalFinancePage } from '../../features/personal/PersonalFinancePage';
 
 export function AppRouter() {
@@ -34,6 +35,7 @@ export function AppRouter() {
           <Route path="/budgets" element={<PersonalFinancePage section="budgets" />} />
           <Route path="/goals" element={<PersonalFinancePage section="goals" />} />
           <Route path="/analytics" element={<PersonalFinancePage section="analytics" />} />
+          <Route path="/ai" element={<AiWorkspacePage />} />
           <Route path="/settings" element={<PersonalFinancePage section="settings" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

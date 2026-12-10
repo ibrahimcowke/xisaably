@@ -1,0 +1,764 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Send,
+  Settings2,
+  Sparkles,
+  Trash2,
+  Wand2,
+  Wifi,
+} from 'lucide-react';
+import { useAuth } from '../../app/providers/AuthProvider';
+import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
+import { PageHeader } from '../../components/ui/Primitives';
+import { toISODate } from '../../lib/formatting/date';
+import { formatMoney, toMinorUnits } from '../../lib/formatting/money';
+import {
+  AI_MODELS,
+  askFinancialAssistant,
+  getAiConfig,
+  parseNaturalTransactions,
+  saveAiConfig,
+  testAiConnection,
+  type AiChatMessage,
+  type FinancialAiContext,
+  type ParsedTransactionDraft,
+} from '../../services/ai/aiService';
+import { db } from '../../services/database/db';
+import { uid } from '../../services/database/engine';
+import {
+  DEFAULT_BOOK_ID,
+  PERSONAL_EXPENSE_CATEGORIES,
+  PERSONAL_INCOME_CATEGORIES,
+} from '../../services/database/seedPersonal';
+
+const QUICK_PROMPTS = [
+  'Analyze my spending this month',
+  'Where can I save 20% next month?',
+  'Am I close to any budget limit?',
+  'Summarize my wallets & IOUs',
+];
+
+const QUICK_ADD_EXAMPLES = [
+  'Spent 18.50 on lunch with EVC Plus',
+  'Received 450 salary into Bank',
+  '12 coffee cash\n35 groceries evc',
+];
+
+export function AiWorkspacePage() {
+  const { activeBusiness } = useAuth();
+  const {
+    accounts,
+    personalTransactions,
+    personalBudgets,
+    personalGoals,
+    personalDebts,
+    cashBooks,
+    activeBookId,
+    refresh,
+  } = useWorkspace();
+
+  const [configOpen, setConfigOpen] = useState(false);
+  const [cfgBase, setCfgBase] = useState(() => getAiConfig().baseUrl);
+  const [cfgKey, setCfgKey] = useState(() => getAiConfig().apiKey);
+  const [cfgModel, setCfgModel] = useState(() => getAiConfig().model);
+  const [cfgStatus, setCfgStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testingConn, setTestingConn] = useState(false);
+
+  // Chat state
+  const [messages, setMessages] = useState<AiChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatNote, setChatNote] = useState<string | null>(null);
+
+  // Quick Add state
+  const [quickInput, setQuickInput] = useState('');
+  const [quickLoading, setQuickLoading] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<ParsedTransactionDraft[]>([]);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const currency = activeBusiness?.currency || 'USD';
+  const today = toISODate(new Date());
+  const thisMonth = today.slice(0, 7);
+
+  const financialCtx = useMemo<FinancialAiContext>(() => {
+    const bookTxs =
+      activeBookId === 'all'
+        ? personalTransactions
+        : personalTransactions.filter((t) => (t.bookId || DEFAULT_BOOK_ID) === activeBookId);
+    const bookName =
+      activeBookId === 'all'
+        ? 'All Cashbooks'
+        : cashBooks.find((b) => b.id === activeBookId)?.name || 'Personal Book';
+
+    const monthTxs = bookTxs.filter((t) => t.date.startsWith(thisMonth));
+    const monthIn = monthTxs
+      .filter((t) => t.kind === 'income')
+      .reduce((s, t) => s + t.amount, 0);
+    const monthOut = monthTxs
+      .filter((t) => t.kind === 'expense')
+      .reduce((s, t) => s + t.amount, 0);
+    const totalIn = bookTxs.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
+    const totalOut = bookTxs.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
+    const netCash = totalIn - totalOut;
+    const savingsRate = monthIn > 0 ? Math.round(((monthIn - monthOut) / monthIn) * 100) : 0;
+    const dayOfMonth = Math.max(1, new Date().getDate());
+    const dailyAvg = Math.round(monthOut / dayOfMonth);
+
+    const catTotals = new Map<string, number>();
+    let largestExpTx: (typeof monthTxs)[number] | undefined;
+    for (const tx of monthTxs) {
+      if (tx.kind === 'expense') {
+        catTotals.set(tx.category, (catTotals.get(tx.category) || 0) + tx.amount);
+        if (!largestExpTx || tx.amount > largestExpTx.amount) largestExpTx = tx;
+      }
+    }
+
+    const topCategories = [...catTotals.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([category, amount]) => ({
+        category,
+        amount,
+        amountText: formatMoney(amount, currency),
+        pct: monthOut > 0 ? Math.round((amount / monthOut) * 100) : 0,
+      }));
+
+    const wallets = accounts.map((acc) => {
+      let bal = acc.openingBalance || 0;
+      for (const tx of bookTxs) {
+        if (tx.kind === 'income' && tx.accountId === acc.id) bal += tx.amount;
+        else if (tx.kind === 'expense' && tx.accountId === acc.id) bal -= tx.amount;
+        else if (tx.kind === 'transfer') {
+          if (tx.accountId === acc.id) bal -= tx.amount;
+          if (tx.toAccountId === acc.id) bal += tx.amount;
+        }
+      }
+      return { name: acc.name, balanceText: formatMoney(bal, currency) };
+    });
+
+    const budgets = personalBudgets.map((b) => {
+      const spent = catTotals.get(b.category) || 0;
+      const pct = b.monthlyLimit > 0 ? Math.round((spent / b.monthlyLimit) * 100) : 0;
+      return {
+        category: b.category,
+        spentText: formatMoney(spent, currency),
+        limitText: formatMoney(b.monthlyLimit, currency),
+        pct,
+      };
+    });
+
+    const goals = personalGoals.map((g) => ({
+      name: g.name,
+      savedText: formatMoney(g.savedAmount, currency),
+      targetText: formatMoney(g.targetAmount, currency),
+      pct: g.targetAmount > 0 ? Math.round((g.savedAmount / g.targetAmount) * 100) : 0,
+    }));
+
+    const openDebts = personalDebts.filter((d) => d.status !== 'settled');
+    const lent = openDebts.filter((d) => d.direction === 'lent').reduce((s, d) => s + d.amount, 0);
+    const borrowed = openDebts.filter((d) => d.direction === 'borrowed').reduce((s, d) => s + d.amount, 0);
+
+    const netCashText = formatMoney(netCash, currency);
+    const monthInText = formatMoney(monthIn, currency);
+    const monthOutText = formatMoney(monthOut, currency);
+    const monthNetText = formatMoney(monthIn - monthOut, currency, { showSign: true });
+    const dailyAvgSpendText = formatMoney(dailyAvg, currency);
+    const lentText = formatMoney(lent, currency);
+    const borrowedText = formatMoney(borrowed, currency);
+
+    const snapshotText = [
+      `Active Cashbook: ${bookName} | Currency: ${currency} | Month: ${thisMonth}`,
+      `Net Cash Balance: ${netCashText} (${bookTxs.length} total entries)`,
+      `This Month Cash In: ${monthInText} | Cash Out: ${monthOutText} | Net: ${monthNetText} | Savings Rate: ${savingsRate}% | Daily Avg Spend: ${dailyAvgSpendText}`,
+      `Wallets: ${wallets.map((w) => `${w.name} (${w.balanceText})`).join(', ') || 'None'}`,
+      `Top Expense Categories: ${topCategories.map((c) => `${c.category} ${c.amountText} (${c.pct}%)`).join(', ') || 'None'}`,
+      `Monthly Budgets: ${budgets.map((b) => `${b.category} ${b.spentText}/${b.limitText} (${b.pct}%)`).join('; ') || 'None'}`,
+      `Savings Goals: ${goals.map((g) => `${g.name} ${g.savedText}/${g.targetText} (${g.pct}%)`).join('; ') || 'None'}`,
+      `Open IOUs: Lent ${lentText}, Borrowed ${borrowedText}`,
+    ].join('\n');
+
+    return {
+      bookName,
+      currency,
+      month: thisMonth,
+      netCashText,
+      monthIn,
+      monthOut,
+      monthInText,
+      monthOutText,
+      monthNetText,
+      savingsRate,
+      dailyAvgSpendText,
+      entryCount: bookTxs.length,
+      topCategories,
+      largestExpense: largestExpTx
+        ? {
+            title: largestExpTx.title,
+            category: largestExpTx.category,
+            amountText: formatMoney(largestExpTx.amount, currency),
+            date: largestExpTx.date,
+          }
+        : undefined,
+      wallets,
+      budgets,
+      goals,
+      lentText,
+      borrowedText,
+      snapshotText,
+    };
+  }, [
+    accounts,
+    activeBookId,
+    cashBooks,
+    currency,
+    personalBudgets,
+    personalDebts,
+    personalGoals,
+    personalTransactions,
+    thisMonth,
+  ]);
+
+  const sendQuestion = async (promptText?: string) => {
+    const q = (promptText ?? chatInput).trim();
+    if (!q || chatLoading) return;
+    setChatNote(null);
+    setChatInput('');
+    const nextHistory: AiChatMessage[] = [...messages, { role: 'user', content: q }];
+    setMessages(nextHistory);
+    setChatLoading(true);
+    try {
+      const reply = await askFinancialAssistant(q, financialCtx, messages);
+      setMessages([
+        ...nextHistory,
+        { role: 'assistant', content: reply.content, source: reply.source },
+      ]);
+      if (reply.note) setChatNote(reply.note);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const handleParseQuickAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = quickInput.trim();
+    if (!text || quickLoading) return;
+    setQuickError(null);
+    setSavedNotice(null);
+    setDrafts([]);
+    setQuickLoading(true);
+    try {
+      const parsed = await parseNaturalTransactions(text, {
+        currency,
+        wallets: accounts.map((a) => a.name),
+        incomeCategories: PERSONAL_INCOME_CATEGORIES,
+        expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+        today,
+      });
+      setDrafts(parsed);
+    } catch (err) {
+      setQuickError(err instanceof Error ? err.message : 'Could not understand that entry.');
+    } finally {
+      setQuickLoading(false);
+    }
+  };
+
+  const updateDraft = (index: number, patch: Partial<ParsedTransactionDraft>) => {
+    setDrafts((prev) => prev.map((d, i) => (i === index ? { ...d, ...patch } : d)));
+  };
+
+  const removeDraft = (index: number) => {
+    setDrafts((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSaveAllDrafts = async () => {
+    if (drafts.length === 0) return;
+    const now = new Date().toISOString();
+    const targetBookId = activeBookId === 'all' ? DEFAULT_BOOK_ID : activeBookId;
+    const records = drafts
+      .map((d) => {
+        const amountMinor = toMinorUnits(d.amount, currency);
+        if (amountMinor <= 0) return null;
+        const matchedAcc =
+          accounts.find((a) => a.name.toLowerCase() === (d.accountName || '').toLowerCase()) ||
+          accounts[0];
+        return {
+          id: uid('ptx'),
+          bookId: targetBookId,
+          kind: d.kind,
+          title: d.title.trim() || d.category,
+          category: d.category,
+          amount: amountMinor,
+          accountId: matchedAcc?.id || 'acc_cash',
+          accountName: matchedAcc?.name || d.accountName || 'Cash',
+          date: d.date || today,
+          recurring: 'none' as const,
+          notes: d.notes,
+          createdAt: now,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => Boolean(r));
+
+    if (records.length === 0) return;
+    await db.personalTransactions.bulkAdd(records);
+    await refresh();
+    setSavedNotice(
+      records.length === 1
+        ? `Saved "${records[0].title}" (${formatMoney(records[0].amount, currency)})`
+        : `Saved ${records.length} entries to Cashbook`
+    );
+    setDrafts([]);
+    setQuickInput('');
+  };
+
+  const handleSaveConfig = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveAiConfig({ baseUrl: cfgBase, apiKey: cfgKey, model: cfgModel });
+    setCfgStatus({ ok: true, text: 'AI settings saved.' });
+  };
+
+  const handleTestConnection = async () => {
+    saveAiConfig({ baseUrl: cfgBase, apiKey: cfgKey, model: cfgModel });
+    setTestingConn(true);
+    setCfgStatus(null);
+    try {
+      const res = await testAiConnection();
+      setCfgStatus({ ok: res.ok, text: res.message });
+    } finally {
+      setTestingConn(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      <PageHeader
+        title="Hisaably AI Workspace"
+        subtitle={`Live financial coaching & multi-entry AI quick add for ${financialCtx.bookName}`}
+        actions={
+          <div className="flex items-center gap-2">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMessages([]);
+                  setChatNote(null);
+                }}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text)]"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                New Chat
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setConfigOpen((v) => !v)}
+              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold transition-colors ${
+                configOpen
+                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+              }`}
+            >
+              <Settings2 className="w-3.5 h-3.5" />
+              AI Settings
+            </button>
+          </div>
+        }
+      />
+
+      {/* Collapsible AI Provider Config Bar */}
+      {configOpen && (
+        <form
+          onSubmit={handleSaveConfig}
+          className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3 shadow-xs animate-fade-slide"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
+                OpenAI-Compatible Base URL
+              </label>
+              <input
+                type="url"
+                value={cfgBase}
+                onChange={(e) => setCfgBase(e.target.value)}
+                placeholder="https://api.laalaa.me"
+                className="w-full h-9 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
+                Model
+              </label>
+              <select
+                value={cfgModel}
+                onChange={(e) => setCfgModel(e.target.value)}
+                className="w-full h-9 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium"
+              >
+                {AI_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
+                API Key
+              </label>
+              <input
+                type="password"
+                value={cfgKey}
+                onChange={(e) => setCfgKey(e.target.value)}
+                placeholder="sk-..."
+                className="w-full h-9 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-mono-num"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {cfgStatus ? (
+              <div
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
+                  cfgStatus.ok
+                    ? 'bg-emerald-500/12 text-[var(--success)]'
+                    : 'bg-amber-500/12 text-[var(--warning)]'
+                }`}
+              >
+                {cfgStatus.text}
+              </div>
+            ) : (
+              <span className="text-[11px] text-[var(--text-muted)]">
+                Automatic Smart Local AI fallback is always active if Cloud AI is busy or offline.
+              </span>
+            )}
+            <div className="flex items-center gap-2 ms-auto">
+              <button
+                type="button"
+                disabled={testingConn}
+                onClick={() => void handleTestConnection()}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-semibold text-[var(--text)] disabled:opacity-50"
+              >
+                {testingConn ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Wifi className="w-3.5 h-3.5 text-[var(--primary)]" />
+                )}
+                Test API
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold"
+              >
+                <Check className="w-3.5 h-3.5" />
+                Save Config
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* Live Cashbook Context Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xs">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            Net Balance
+          </div>
+          <div className="text-lg font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
+            {financialCtx.netCashText}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xs">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            Month Cash In
+          </div>
+          <div className="text-lg font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
+            +{financialCtx.monthInText}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xs">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            Month Cash Out
+          </div>
+          <div className="text-lg font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
+            -{financialCtx.monthOutText}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xs">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            Savings Rate
+          </div>
+          <div className="text-lg font-bold font-mono-num text-[var(--primary)] mt-0.5 truncate">
+            {financialCtx.savingsRate}% · {financialCtx.dailyAvgSpendText}/d
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop 2-Column Split Workspace */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        {/* Left (7 cols): Ask Finance AI Chat */}
+        <div className="xl:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex flex-col min-h-[480px] max-h-[680px] overflow-hidden">
+          <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+                <Sparkles className="w-4 h-4" />
+              </span>
+              <div>
+                <h2 className="font-display font-bold text-sm text-[var(--text)]">Ask Finance AI</h2>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  English, Somali, or Arabic · Grounded in live cashbook data
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {messages.length === 0 ? (
+              <div className="space-y-3 py-4">
+                <div className="p-4 rounded-2xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] text-xs text-[var(--text-secondary)] leading-relaxed">
+                  Ask me to analyze your spending in <strong>{financialCtx.bookName}</strong>, build a 20% savings plan, check your budgets, or summarize wallets &amp; IOUs.
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {QUICK_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => void sendQuestion(prompt)}
+                      className="text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]/30 text-xs font-semibold text-[var(--text)] transition-all"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              messages.map((m, idx) => (
+                <div
+                  key={idx}
+                  className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
+                >
+                  <div
+                    className={`max-w-[85%] px-4 py-3 rounded-2xl text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap ${
+                      m.role === 'user'
+                        ? 'bg-[var(--primary)] text-white rounded-br-md'
+                        : 'bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--text)] rounded-bl-md'
+                    }`}
+                  >
+                    {m.content}
+                  </div>
+                  {m.role === 'assistant' && m.source && (
+                    <span className="text-[10px] text-[var(--text-muted)] mt-1 px-1">
+                      {m.source === 'cloud' ? 'Cloud AI' : 'Smart Local AI'}
+                    </span>
+                  )}
+                </div>
+              ))
+            )}
+
+            {chatLoading && (
+              <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] py-1">
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--primary)]" />
+                <span>Analyzing your cashbook...</span>
+              </div>
+            )}
+
+            {chatNote && (
+              <div className="text-[11px] text-[var(--text-muted)] px-1">{chatNote}</div>
+            )}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendQuestion();
+            }}
+            className="p-3 border-t border-[var(--border)] flex items-center gap-2 bg-[var(--surface)]"
+          >
+            <input
+              type="text"
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              placeholder="Ask about your cashflow, top expenses, savings, or budgets..."
+              className="flex-1 h-10 px-4 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] text-xs sm:text-sm focus:outline-none focus:border-[var(--primary)]"
+            />
+            <button
+              type="submit"
+              disabled={chatLoading || !chatInput.trim()}
+              aria-label="Send message"
+              className="h-10 px-4 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Send</span>
+            </button>
+          </form>
+        </div>
+
+        {/* Right (5 cols): AI Quick Entry Panel */}
+        <div className="xl:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs space-y-3.5">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+              <Wand2 className="w-4 h-4" />
+            </span>
+            <div>
+              <h2 className="font-display font-bold text-sm text-[var(--text)]">AI Quick Entry</h2>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Type 1 or multiple lines — edit &amp; save in 1 click
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_ADD_EXAMPLES.map((ex) => (
+              <button
+                key={ex}
+                type="button"
+                onClick={() => setQuickInput(ex)}
+                className="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/70 hover:border-[var(--primary)] text-[11px] font-medium text-[var(--text-secondary)]"
+              >
+                {ex.replace('\n', ' + ')}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={handleParseQuickAdd} className="space-y-2.5">
+            <textarea
+              rows={4}
+              value={quickInput}
+              onChange={(e) => setQuickInput(e.target.value)}
+              placeholder={'e.g.\nSpent 18.50 on lunch with EVC Plus\nReceived 450 salary into Bank'}
+              className="w-full p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs sm:text-sm focus:outline-none focus:border-[var(--primary)] resize-none"
+            />
+            <button
+              type="submit"
+              disabled={quickLoading || !quickInput.trim()}
+              className="w-full h-10 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {quickLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Parsing...
+                </>
+              ) : (
+                <>
+                  <Wand2 className="w-4 h-4" />
+                  Parse Entries
+                </>
+              )}
+            </button>
+          </form>
+
+          {quickError && (
+            <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-[var(--danger)]">
+              {quickError}
+            </div>
+          )}
+
+          {savedNotice && (
+            <div className="p-2.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-xs font-semibold text-[var(--success)] flex items-center gap-1.5">
+              <Check className="w-4 h-4 shrink-0" />
+              {savedNotice}
+            </div>
+          )}
+
+          {drafts.length > 0 && (
+            <div className="space-y-2.5 animate-fade-slide">
+              {drafts.map((d, idx) => {
+                const catPool =
+                  d.kind === 'income' ? PERSONAL_INCOME_CATEGORIES : PERSONAL_EXPENSE_CATEGORIES;
+                return (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-2xl border border-[var(--primary)]/35 bg-[var(--surface-elevated)]/70 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={d.kind}
+                          onChange={(e) =>
+                            updateDraft(idx, {
+                              kind: e.target.value as ParsedTransactionDraft['kind'],
+                            })
+                          }
+                          className="h-7 px-2 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[11px] font-bold"
+                        >
+                          <option value="expense">Cash Out (−)</option>
+                          <option value="income">Cash In (+)</option>
+                          <option value="transfer">Transfer</option>
+                        </select>
+                        <span className="text-[10px] font-semibold text-[var(--text-muted)]">
+                          {d.source === 'ai' ? 'Cloud AI' : 'Smart Local'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeDraft(idx)}
+                        aria-label="Remove parsed entry"
+                        className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        value={d.title}
+                        onChange={(e) => updateDraft(idx, { title: e.target.value })}
+                        placeholder="Title"
+                        className="col-span-2 h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold"
+                      />
+                      <input
+                        type="number"
+                        step="any"
+                        value={d.amount}
+                        onChange={(e) => updateDraft(idx, { amount: Number(e.target.value) })}
+                        className="h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-bold font-mono-num text-right"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        value={d.category}
+                        onChange={(e) => updateDraft(idx, { category: e.target.value })}
+                        className="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium"
+                      >
+                        {!catPool.includes(d.category) && <option value={d.category}>{d.category}</option>}
+                        {catPool.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={d.accountName || accounts[0]?.name || 'Cash'}
+                        onChange={(e) => updateDraft(idx, { accountName: e.target.value })}
+                        className="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[11px] font-medium"
+                      >
+                        {accounts.map((a) => (
+                          <option key={a.id} value={a.name}>
+                            {a.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => void handleSaveAllDrafts()}
+                className="w-full h-10 rounded-xl bg-[var(--success)] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                Confirm &amp; Save {drafts.length === 1 ? 'Entry' : `${drafts.length} Entries`}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -98,9 +98,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ? 'Goals & IOUs'
             : location.pathname.startsWith('/analytics')
               ? 'Reports'
-              : location.pathname.startsWith('/settings')
-                ? 'Settings'
-                : 'Dashboard';
+              : location.pathname.startsWith('/ai')
+                ? 'Hisaably AI'
+                : location.pathname.startsWith('/settings')
+                  ? 'Settings'
+                  : 'Dashboard';
 
   const currency = activeBusiness?.currency || 'USD';
 
@@ -154,8 +156,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
 
           <div className="pt-4 pb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            More
+            Assistant &amp; Settings
           </div>
+          <NavLink to="/ai" className={navLinkClass(location.pathname.startsWith('/ai'))}>
+            <Sparkles
+              className={`w-4 h-4 shrink-0 ${location.pathname.startsWith('/ai') ? 'text-[var(--primary)]' : 'text-[var(--primary)]/80'
+                }`}
+            />
+            <span className="flex-1">Hisaably AI</span>
+            <span className="px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-[10px] font-bold">
+              AI
+            </span>
+          </NavLink>
           <NavLink to="/settings" className={navLinkClass(location.pathname.startsWith('/settings'))}>
             <Settings
               className={`w-4 h-4 shrink-0 ${location.pathname.startsWith('/settings') ? 'text-[var(--primary)]' : ''
