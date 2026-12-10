@@ -1114,19 +1114,37 @@ export function PersonalFinancePage({
     await refresh();
   };
 
+  const openNewBudgetModal = (category?: string, currentLimit?: number) => {
+    const firstUnbudgeted =
+      PERSONAL_EXPENSE_CATEGORIES.find(
+        (c) => !personalBudgets.some((b) => b.category === c)
+      ) || PERSONAL_EXPENSE_CATEGORIES[0];
+    setBCategory(category || firstUnbudgeted);
+    setBLimit(
+      currentLimit && currentLimit > 0 ? String(fromMinorUnits(currentLimit, currency)) : ''
+    );
+    setBudgetOpen(true);
+  };
+
   const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
-    const existing = personalBudgets.find((b) => b.category === bCategory && b.month === thisMonth);
+    const limitMinor = toMinorUnits(bLimit, currency);
+    if (limitMinor <= 0) {
+      showToast('Please enter a monthly limit greater than 0.');
+      return;
+    }
+    const existing = personalBudgets.find((b) => b.category === bCategory);
     const record: PersonalBudget = {
       id: existing?.id || uid('pbd'),
       category: bCategory,
-      monthlyLimit: toMinorUnits(bLimit, currency),
+      monthlyLimit: limitMinor,
       month: thisMonth,
     };
     await db.personalBudgets.put(record);
     setBudgetOpen(false);
     setBLimit('');
     await refresh();
+    showToast(`Saved ${bCategory} budget (${formatMoney(limitMinor, currency)})`);
   };
 
   const handleSaveGoal = async (e: React.FormEvent) => {
@@ -1524,6 +1542,14 @@ export function PersonalFinancePage({
               options={PERSONAL_EXPENSE_CATEGORIES}
               onChange={setBCategory}
             />
+            {(summary.expenseByCat.get(bCategory) || 0) > 0 && (
+              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                Spent this month in {bCategory}:{' '}
+                <strong className="text-[var(--text)]">
+                  {formatMoney(summary.expenseByCat.get(bCategory) || 0, currency)}
+                </strong>
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
@@ -1534,10 +1560,25 @@ export function PersonalFinancePage({
               required
               min="1"
               step="any"
+              placeholder="e.g. 200"
               value={bLimit}
               onChange={(e) => setBLimit(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm font-mono-num"
             />
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {(currency === 'SOS' ? [50000, 100000, 250000, 500000] : [50, 100, 250, 500, 1000]).map(
+                (amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setBLimit(String(amt))}
+                    className="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] text-[11px] font-mono-num font-semibold text-[var(--text-secondary)] hover:border-[var(--primary)] hover:text-[var(--text)]"
+                  >
+                    {amt}
+                  </button>
+                )
+              )}
+            </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setBudgetOpen(false)}>
@@ -2767,8 +2808,18 @@ export function PersonalFinancePage({
   }
 
   if (section === 'budgets') {
-    const totalBudgeted = personalBudgets.reduce((s, b) => s + b.monthlyLimit, 0);
-    const totalBudgetSpent = personalBudgets.reduce(
+    // Deduplicate by category (preferring current month if multiple exist)
+    const uniqueBudgetsMap = new Map<string, PersonalBudget>();
+    for (const b of personalBudgets) {
+      const prev = uniqueBudgetsMap.get(b.category);
+      if (!prev || b.month === thisMonth) {
+        uniqueBudgetsMap.set(b.category, b);
+      }
+    }
+    const activeBudgets = Array.from(uniqueBudgetsMap.values());
+
+    const totalBudgeted = activeBudgets.reduce((s, b) => s + b.monthlyLimit, 0);
+    const totalBudgetSpent = activeBudgets.reduce(
       (s, b) => s + (summary.expenseByCat.get(b.category) || 0),
       0
     );
@@ -2781,20 +2832,18 @@ export function PersonalFinancePage({
     const dailyAllowance = totalRemaining > 0 ? Math.round(totalRemaining / daysLeft) : 0;
 
     const unbudgetedTopCats = [...summary.expenseByCat.entries()]
-      .filter(([cat]) => !personalBudgets.some((b) => b.category === cat))
+      .filter(([cat]) => !activeBudgets.some((b) => b.category === cat))
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3);
 
     const handleAutoSuggestBudgets = async () => {
       if (unbudgetedTopCats.length === 0) return;
-      const nowIso = new Date().toISOString();
       await db.personalBudgets.bulkAdd(
         unbudgetedTopCats.map(([cat, spent]) => ({
-          id: uid('pbud'),
+          id: uid('pbd'),
           category: cat,
           monthlyLimit: Math.max(spent, Math.round(spent * 1.15)),
           month: thisMonth,
-          createdAt: nowIso,
         }))
       );
       await refresh();
@@ -2807,14 +2856,14 @@ export function PersonalFinancePage({
           title="Monthly Budgets"
           subtitle={`Spending limits for ${thisMonth} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {unbudgetedTopCats.length > 0 && (
                 <Button size="sm" variant="secondary" onClick={() => void handleAutoSuggestBudgets()}>
                   <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
                   Auto-Suggest ({unbudgetedTopCats.length})
                 </Button>
               )}
-              <Button size="sm" onClick={() => setBudgetOpen(true)}>
+              <Button size="sm" onClick={() => openNewBudgetModal()}>
                 <Plus className="w-4 h-4" />
                 Set Budget
               </Button>
@@ -2822,7 +2871,7 @@ export function PersonalFinancePage({
           }
         />
 
-        {personalBudgets.length > 0 && (
+        {activeBudgets.length > 0 && (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs space-y-3">
             <div className="grid grid-cols-3 divide-x divide-[var(--border)]">
               <div className="pe-2 sm:pe-4">
@@ -2875,7 +2924,7 @@ export function PersonalFinancePage({
           </div>
         )}
 
-        {personalBudgets.length === 0 ? (
+        {activeBudgets.length === 0 ? (
           <FinancialCard>
             <div className="py-8 text-center space-y-3">
               <p className="text-sm text-[var(--text-muted)]">
@@ -2888,7 +2937,7 @@ export function PersonalFinancePage({
                     Auto-Suggest from Spending
                   </Button>
                 )}
-                <Button size="sm" onClick={() => setBudgetOpen(true)}>
+                <Button size="sm" onClick={() => openNewBudgetModal()}>
                   <Plus className="w-3.5 h-3.5" />
                   Set First Budget
                 </Button>
@@ -2896,14 +2945,15 @@ export function PersonalFinancePage({
             </div>
           </FinancialCard>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {personalBudgets.map((b) => {
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+            {activeBudgets.map((b) => {
               const spent = summary.expenseByCat.get(b.category) || 0;
-              const pct = b.monthlyLimit > 0 ? Math.min(100, Math.round((spent / b.monthlyLimit) * 100)) : 0;
+              const rawPct = b.monthlyLimit > 0 ? Math.round((spent / b.monthlyLimit) * 100) : 0;
+              const pct = Math.min(100, rawPct);
               const over = spent > b.monthlyLimit;
               return (
                 <FinancialCard key={b.id}>
-                  <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-start justify-between gap-2 mb-2.5">
                     <button
                       type="button"
                       onClick={() => {
@@ -2912,27 +2962,40 @@ export function PersonalFinancePage({
                         navigate('/transactions');
                       }}
                       title={`View ${b.category} transactions`}
-                      className="font-semibold text-sm flex items-center gap-2 hover:text-[var(--primary)] transition-colors text-left"
+                      className="flex items-center gap-2.5 min-w-0 text-left hover:text-[var(--primary)] transition-colors"
                     >
-                      <CategoryIcon category={b.category} className="w-4 h-4 text-[var(--primary)]" />
-                      <span>{b.category}</span>
-                    </button>
-                    <div className="flex items-center gap-2">
                       <span
-                        className={`text-xs font-bold tabular-nums ${over ? 'text-[var(--danger)]' : 'text-[var(--text-secondary)]'
-                          }`}
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          over
+                            ? 'bg-red-500/12 text-[var(--danger)]'
+                            : rawPct >= 80
+                              ? 'bg-amber-500/12 text-[var(--warning)]'
+                              : 'bg-[var(--primary-soft)] text-[var(--primary)]'
+                        }`}
                       >
-                        {formatMoney(spent, currency)} / {formatMoney(b.monthlyLimit, currency)} ({pct}%)
+                        <CategoryIcon category={b.category} className="w-4 h-4" />
                       </span>
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-[var(--text)] truncate">
+                          {b.category}
+                        </div>
+                        <div
+                          className={`text-xs font-bold font-mono-num mt-0.5 ${
+                            over ? 'text-[var(--danger)]' : 'text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {formatMoney(spent, currency)} / {formatMoney(b.monthlyLimit, currency)}{' '}
+                          <span className="opacity-80">({rawPct}%)</span>
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         title="Edit Budget"
-                        onClick={() => {
-                          setBCategory(b.category);
-                          setBLimit(String(fromMinorUnits(b.monthlyLimit, currency)));
-                          setBudgetOpen(true);
-                        }}
-                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text)]"
+                        onClick={() => openNewBudgetModal(b.category, b.monthlyLimit)}
+                        className="p-1.5 rounded-lg hover:bg-[var(--surface-elevated)] text-[var(--text-muted)] hover:text-[var(--text)]"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -2942,8 +3005,9 @@ export function PersonalFinancePage({
                         onClick={async () => {
                           await db.personalBudgets.delete(b.id);
                           await refresh();
+                          showToast(`Deleted ${b.category} budget`);
                         }}
-                        className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                        className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-[var(--danger)]"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -2951,12 +3015,12 @@ export function PersonalFinancePage({
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${over ? 'bg-[var(--danger)]' : pct >= 80 ? 'bg-[var(--warning)]' : 'bg-[var(--primary)]'
+                      className={`h-full rounded-full transition-all duration-500 ${over ? 'bg-[var(--danger)]' : rawPct >= 80 ? 'bg-[var(--warning)]' : 'bg-[var(--primary)]'
                         }`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mt-2">
+                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mt-2.5">
                     <span>
                       {over
                         ? `Over budget by ${formatMoney(spent - b.monthlyLimit, currency)}`
