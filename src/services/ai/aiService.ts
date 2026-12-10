@@ -47,10 +47,9 @@ export interface FinancialAiContext {
 }
 
 export const AI_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Fast & Default)' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Deep Analysis)' },
-  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite (Ultra Fast)' },
-  { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview' },
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Verified Default)' },
+  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' },
+  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
 ];
 
 const LS_BASE = 'hisaably_ai_base_url';
@@ -163,8 +162,6 @@ async function callGeminiDirect(
   const models = [
     cfg.model.startsWith('gemini-') ? cfg.model : 'gemini-2.5-flash',
     'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-    'gemini-2.5-pro',
   ].filter((v, i, arr) => arr.indexOf(v) === i);
 
   let lastErr = 'Gemini service is temporarily unavailable.';
@@ -187,7 +184,7 @@ async function callGeminiDirect(
         if (text) return text;
       }
       lastErr = data?.error?.message || `Gemini HTTP ${res.status}`;
-      if (res.status !== 503 && res.status !== 429 && res.status !== 404) break;
+      if (res.status !== 403 && res.status !== 404 && res.status !== 429 && res.status !== 503) break;
     } else {
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 16000);
@@ -207,7 +204,7 @@ async function callGeminiDirect(
           if (text) return text;
         }
         lastErr = data.error?.message || `Gemini HTTP ${res.status}`;
-        if (res.status !== 503 && res.status !== 429 && res.status !== 404) break;
+        if (res.status !== 403 && res.status !== 404 && res.status !== 429 && res.status !== 503) break;
       } finally {
         window.clearTimeout(timer);
       }

@@ -10,7 +10,7 @@ interface IncomingBody {
   temperature?: number;
 }
 
-const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'];
+const GEMINI_FALLBACK_MODELS = ['gemini-2.5-flash'];
 
 export default async function handler(
   req: {
@@ -116,7 +116,7 @@ export default async function handler(
 
       lastStatus = upstream.status;
       lastError = data.error?.message || `Gemini HTTP ${upstream.status}`;
-      if (upstream.status !== 503 && upstream.status !== 429 && upstream.status !== 404) {
+      if (upstream.status !== 403 && upstream.status !== 404 && upstream.status !== 429 && upstream.status !== 503) {
         break;
       }
     } catch (err) {
