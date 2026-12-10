@@ -51,22 +51,11 @@ export const AI_MODELS = [
   { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Deep Analysis)' },
   { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite (Ultra Fast)' },
   { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview' },
-  { id: 'claude-haiku-5.5', label: 'Claude Haiku 5.5 (Custom Proxy)' },
-  { id: 'claude-sonnet-5.5', label: 'Claude Sonnet 5.5 (Custom Proxy)' },
 ];
 
 const LS_BASE = 'hisaably_ai_base_url';
 const LS_KEY = 'hisaably_ai_api_key';
 const LS_MODEL = 'hisaably_ai_model';
-
-function isGeminiConfig(cfg: AiConfig): boolean {
-  return (
-    cfg.baseUrl.includes('generativelanguage.googleapis.com') ||
-    cfg.model.startsWith('gemini-') ||
-    cfg.apiKey.startsWith('AQ.') ||
-    cfg.apiKey.startsWith('AIza')
-  );
-}
 
 export function getAiConfig(): AiConfig {
   let lsBase = '';
@@ -76,6 +65,20 @@ export function getAiConfig(): AiConfig {
     lsBase = localStorage.getItem(LS_BASE) || '';
     lsKey = localStorage.getItem(LS_KEY) || '';
     lsModel = localStorage.getItem(LS_MODEL) || '';
+
+    // Purge legacy non-Gemini keys/URLs/models if previously saved
+    if (lsBase.includes('laalaa.me')) {
+      localStorage.removeItem(LS_BASE);
+      lsBase = '';
+    }
+    if (lsKey.startsWith('sk-')) {
+      localStorage.removeItem(LS_KEY);
+      lsKey = '';
+    }
+    if (lsModel.startsWith('claude-')) {
+      localStorage.removeItem(LS_MODEL);
+      lsModel = '';
+    }
   } catch {
     // ignore storage errors
   }
@@ -220,64 +223,24 @@ async function callChatCompletion(
   const cfg = getAiConfig();
 
   // Direct Gemini REST call on Native Android, Local Dev, or whenever client key is present
-  if (isGeminiConfig(cfg) && (Capacitor.isNativePlatform() || import.meta.env.DEV || Boolean(cfg.apiKey))) {
+  if (Capacitor.isNativePlatform() || import.meta.env.DEV || Boolean(cfg.apiKey)) {
     return callGeminiDirect(cfg, messages, options);
   }
 
-  const payload = {
-    model: cfg.model || 'gemini-2.5-flash',
-    messages,
-    max_tokens: options.maxTokens ?? 650,
-    temperature: options.temperature ?? 0.3,
-  };
-
-  // Native Android / iOS for OpenAI-compatible custom providers
-  if (Capacitor.isNativePlatform()) {
-    if (!cfg.apiKey) {
-      throw new Error('Add your AI API key in AI Settings (gear icon).');
-    }
-    const fallbacks = [cfg.model, 'claude-haiku-5.5', 'claude-sonnet-5.5', 'claude-sonnet-5'].filter(
-      (v, i, arr) => v && arr.indexOf(v) === i
-    );
-    let lastErr = 'Cloud AI provider is temporarily busy (503).';
-    for (const model of fallbacks) {
-      const res = await CapacitorHttp.post({
-        url: `${cfg.baseUrl}/v1/chat/completions`,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${cfg.apiKey}`,
-        },
-        data: { ...payload, model },
-        connectTimeout: 12000,
-        readTimeout: 16000,
-      });
-
-      const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
-      if (res.status >= 200 && res.status < 300) {
-        const text = data?.choices?.[0]?.message?.content;
-        if (typeof text === 'string' && text.trim()) return text.trim();
-      }
-      lastErr = data?.error?.message || `AI returned HTTP ${res.status}`;
-      if (res.status !== 503 && res.status !== 429 && res.status !== 404) break;
-    }
-    throw new Error(lastErr);
-  }
-
-  // Web / Vercel / Local Dev: call /api/ai proxy
+  // Vercel production fallback via /api/ai serverless proxy (uses server env GEMINI_API_KEY)
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 16000);
   try {
     const res = await fetch('/api/ai', {
       method: 'POST',
       signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(cfg.apiKey
-          ? { Authorization: `Bearer ${cfg.apiKey}`, 'x-ai-api-key': cfg.apiKey }
-          : {}),
-        ...(cfg.baseUrl ? { 'x-ai-base-url': cfg.baseUrl } : {}),
-      },
-      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: cfg.model || 'gemini-2.5-flash',
+        messages,
+        max_tokens: options.maxTokens ?? 650,
+        temperature: options.temperature ?? 0.3,
+      }),
     });
 
     const data = await res.json().catch(() => ({}));
@@ -286,19 +249,19 @@ async function callChatCompletion(
       const msg =
         typeof errField === 'string'
           ? errField
-          : (errField as { message?: string } | undefined)?.message || `AI HTTP ${res.status}`;
+          : (errField as { message?: string } | undefined)?.message || `Gemini HTTP ${res.status}`;
       throw new Error(msg);
     }
 
     const content = (data as { choices?: Array<{ message?: { content?: string } }> })?.choices?.[0]
       ?.message?.content;
     if (!content) {
-      throw new Error('AI returned an empty response.');
+      throw new Error('Gemini returned an empty response.');
     }
     return content.trim();
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('Cloud AI timed out.');
+      throw new Error('Gemini request timed out.');
     }
     throw err;
   } finally {

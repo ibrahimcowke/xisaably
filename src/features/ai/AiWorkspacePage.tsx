@@ -378,7 +378,7 @@ export function AiWorkspacePage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
-                OpenAI-Compatible Base URL
+                Gemini API Base URL
               </label>
               <input
                 type="url"
@@ -412,7 +412,7 @@ export function AiWorkspacePage() {
                 type="password"
                 value={cfgKey}
                 onChange={(e) => setCfgKey(e.target.value)}
-                placeholder="AQ.Ab... or sk-..."
+                placeholder="AQ.Ab... or AIza..."
                 className="w-full h-9 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-mono-num"
               />
             </div>

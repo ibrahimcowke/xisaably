@@ -4,15 +4,6 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: {
-    proxy: {
-      '/api/ai': {
-        target: 'https://api.laalaa.me',
-        changeOrigin: true,
-        rewrite: () => '/v1/chat/completions',
-      },
-    },
-  },
   build: {
     rolldownOptions: {
       output: {

@@ -409,13 +409,13 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-                  OpenAI-Compatible Base URL
+                  Gemini API Base URL
                 </label>
                 <input
                   type="url"
                   value={cfgBase}
                   onChange={(e) => setCfgBase(e.target.value)}
-                  placeholder="https://api.laalaa.me"
+                  placeholder="https://generativelanguage.googleapis.com"
                   className="w-full h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs"
                 />
               </div>
@@ -444,7 +444,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 type="password"
                 value={cfgKey}
                 onChange={(e) => setCfgKey(e.target.value)}
-                placeholder="sk-..."
+                placeholder="AQ.Ab... or AIza..."
                 className="w-full h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-mono-num"
               />
             </div>
