@@ -47,16 +47,26 @@ export interface FinancialAiContext {
 }
 
 export const AI_MODELS = [
-  { id: 'claude-haiku-5.5', label: 'Claude Haiku 5.5 (Fast)' },
-  { id: 'claude-sonnet-5.5', label: 'Claude Sonnet 5.5 (Balanced)' },
-  { id: 'claude-sonnet-5', label: 'Claude Sonnet 5' },
-  { id: 'claude-opus-5.5', label: 'Claude Opus 5.5 (Deep)' },
-  { id: 'claude-fable-5.2', label: 'Claude Fable 5.2' },
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Fast & Default)' },
+  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Deep Analysis)' },
+  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite (Ultra Fast)' },
+  { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview' },
+  { id: 'claude-haiku-5.5', label: 'Claude Haiku 5.5 (Custom Proxy)' },
+  { id: 'claude-sonnet-5.5', label: 'Claude Sonnet 5.5 (Custom Proxy)' },
 ];
 
 const LS_BASE = 'hisaably_ai_base_url';
 const LS_KEY = 'hisaably_ai_api_key';
 const LS_MODEL = 'hisaably_ai_model';
+
+function isGeminiConfig(cfg: AiConfig): boolean {
+  return (
+    cfg.baseUrl.includes('generativelanguage.googleapis.com') ||
+    cfg.model.startsWith('gemini-') ||
+    cfg.apiKey.startsWith('AQ.') ||
+    cfg.apiKey.startsWith('AIza')
+  );
+}
 
 export function getAiConfig(): AiConfig {
   let lsBase = '';
@@ -71,11 +81,11 @@ export function getAiConfig(): AiConfig {
   }
 
   return {
-    baseUrl: (lsBase || import.meta.env.VITE_AI_BASE_URL || 'https://api.laalaa.me')
+    baseUrl: (lsBase || import.meta.env.VITE_AI_BASE_URL || 'https://generativelanguage.googleapis.com')
       .trim()
       .replace(/\/+$/, ''),
     apiKey: (lsKey || import.meta.env.VITE_AI_API_KEY || '').trim(),
-    model: (lsModel || import.meta.env.VITE_AI_MODEL || 'claude-haiku-5.5').trim(),
+    model: (lsModel || import.meta.env.VITE_AI_MODEL || 'gemini-2.5-flash').trim(),
   };
 }
 
@@ -116,19 +126,112 @@ export async function testAiConnection(): Promise<{ ok: boolean; message: string
   }
 }
 
+async function callGeminiDirect(
+  cfg: AiConfig,
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+  options: { maxTokens?: number; temperature?: number }
+): Promise<string> {
+  if (!cfg.apiKey) {
+    throw new Error('Add your Gemini API key in AI Settings (gear icon).');
+  }
+
+  const systemText = messages
+    .filter((m) => m.role === 'system')
+    .map((m) => m.content)
+    .join('\n\n')
+    .trim();
+
+  const contents = messages
+    .filter((m) => m.role !== 'system')
+    .map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
+
+  const body = {
+    ...(systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}),
+    contents,
+    generationConfig: {
+      temperature: options.temperature ?? 0.3,
+      maxOutputTokens: options.maxTokens ?? 700,
+    },
+  };
+
+  const models = [
+    cfg.model.startsWith('gemini-') ? cfg.model : 'gemini-2.5-flash',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.5-pro',
+  ].filter((v, i, arr) => arr.indexOf(v) === i);
+
+  let lastErr = 'Gemini service is temporarily unavailable.';
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+
+    if (Capacitor.isNativePlatform()) {
+      const res = await CapacitorHttp.post({
+        url,
+        headers: { 'Content-Type': 'application/json' },
+        data: body,
+        connectTimeout: 12000,
+        readTimeout: 18000,
+      });
+      const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+      if (res.status >= 200 && res.status < 300) {
+        const text = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('').trim();
+        if (text) return text;
+      }
+      lastErr = data?.error?.message || `Gemini HTTP ${res.status}`;
+      if (res.status !== 503 && res.status !== 429 && res.status !== 404) break;
+    } else {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 16000);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          error?: { message?: string };
+        };
+        if (res.ok) {
+          const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+          if (text) return text;
+        }
+        lastErr = data.error?.message || `Gemini HTTP ${res.status}`;
+        if (res.status !== 503 && res.status !== 429 && res.status !== 404) break;
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+  }
+  throw new Error(lastErr);
+}
+
 async function callChatCompletion(
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   options: { maxTokens?: number; temperature?: number } = {}
 ): Promise<string> {
   const cfg = getAiConfig();
+
+  // Direct Gemini REST call on Native Android, Local Dev, or whenever client key is present
+  if (isGeminiConfig(cfg) && (Capacitor.isNativePlatform() || import.meta.env.DEV || Boolean(cfg.apiKey))) {
+    return callGeminiDirect(cfg, messages, options);
+  }
+
   const payload = {
-    model: cfg.model || 'claude-haiku-5.5',
+    model: cfg.model || 'gemini-2.5-flash',
     messages,
     max_tokens: options.maxTokens ?? 650,
     temperature: options.temperature ?? 0.3,
   };
 
-  // Native Android / iOS: use CapacitorHttp to bypass WebView CORS directly
+  // Native Android / iOS for OpenAI-compatible custom providers
   if (Capacitor.isNativePlatform()) {
     if (!cfg.apiKey) {
       throw new Error('Add your AI API key in AI Settings (gear icon).');

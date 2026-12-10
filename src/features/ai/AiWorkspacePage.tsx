@@ -384,7 +384,7 @@ export function AiWorkspacePage() {
                 type="url"
                 value={cfgBase}
                 onChange={(e) => setCfgBase(e.target.value)}
-                placeholder="https://api.laalaa.me"
+                placeholder="https://generativelanguage.googleapis.com"
                 className="w-full h-9 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs"
               />
             </div>
@@ -412,7 +412,7 @@ export function AiWorkspacePage() {
                 type="password"
                 value={cfgKey}
                 onChange={(e) => setCfgKey(e.target.value)}
-                placeholder="sk-..."
+                placeholder="AQ.Ab... or sk-..."
                 className="w-full h-9 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-mono-num"
               />
             </div>
