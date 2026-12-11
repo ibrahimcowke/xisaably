@@ -28,8 +28,10 @@ import { formatMoney } from '../../lib/formatting/money';
 import { usePwaUpdate } from '../../services/pwa/pwa';
 import type { CurrencyCode, LanguageCode, ThemeMode } from '../../types/domain';
 import { AiAssistantDrawer } from '../ai/AiAssistantDrawer';
+import { SignOutWarningDialog } from '../security/SignOutWarningDialog';
 import { BrandLogo } from '../ui/BrandLogo';
 import { Dialog, SearchBar } from '../ui/Primitives';
+import { ProfileAvatar } from '../ui/ProfileAvatar';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, activeBusiness, updatePreferences, firebaseUser, authError, signInWithGoogle, signOutGoogle } = useAuth();
@@ -43,6 +45,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     activeBookId,
     setActiveBookId,
     isOnline,
+    syncCloudNow,
+    lastCloudSyncAt,
   } = useWorkspace();
   const navigate = useNavigate();
   const location = useLocation();
@@ -52,6 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [bookMenuOpen, setBookMenuOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [logoutWarningOpen, setLogoutWarningOpen] = useState(false);
   const { updateAvailable, applyUpdate } = usePwaUpdate();
   const [privacyMode, setPrivacyMode] = useState(() => {
     try {
@@ -183,17 +188,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {firebaseUser ? (
             <div className="flex items-center justify-between gap-2 p-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface)]">
               <div className="flex items-center gap-2 min-w-0">
-                {firebaseUser.photoURL ? (
-                  <img
-                    src={firebaseUser.photoURL}
-                    alt={firebaseUser.displayName || 'User'}
-                    className="w-6 h-6 rounded-full shrink-0"
-                  />
-                ) : (
-                  <div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center text-xs font-bold shrink-0">
-                    {(firebaseUser.displayName || 'U').slice(0, 1)}
-                  </div>
-                )}
+                <ProfileAvatar
+                  firebaseUser={firebaseUser}
+                  name={firebaseUser.displayName || 'User'}
+                  className="w-6 h-6 rounded-full shrink-0"
+                />
                 <div className="min-w-0">
                   <div className="text-xs font-semibold truncate">{firebaseUser.displayName}</div>
                   <div className="text-[10px] text-[var(--text-muted)] truncate">{firebaseUser.email}</div>
@@ -201,7 +200,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <button
                 type="button"
-                onClick={() => void signOutGoogle()}
+                onClick={() => setLogoutWarningOpen(true)}
                 title="Sign out"
                 className="p-1 text-[var(--text-muted)] hover:text-[var(--danger)]"
               >
@@ -490,17 +489,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }
               >
                 <span className="w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-[var(--primary-soft)]">
-                  {firebaseUser?.photoURL ? (
-                    <img
-                      src={firebaseUser.photoURL}
-                      alt={firebaseUser.displayName || 'Profile'}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-[var(--primary)] text-xs font-bold">
-                      {(firebaseUser?.displayName || user?.name || 'P').slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
+                  <ProfileAvatar
+                    firebaseUser={firebaseUser}
+                    name={firebaseUser?.displayName || user?.name || 'P'}
+                    className="w-full h-full rounded-full"
+                    initialClassName="text-[var(--primary)] text-xs font-bold"
+                  />
                 </span>
                 <span
                   className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--surface)] ${
@@ -678,6 +672,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </div>
       </Dialog>
+
+      <SignOutWarningDialog
+        open={logoutWarningOpen}
+        mode="signout"
+        email={firebaseUser?.email}
+        lastSyncedAt={lastCloudSyncAt}
+        onClose={() => setLogoutWarningOpen(false)}
+        onSyncAndProceed={async () => {
+          await syncCloudNow();
+          await signOutGoogle();
+        }}
+        onProceedWithoutSync={async () => {
+          await signOutGoogle();
+        }}
+      />
     </div>
   );
 }

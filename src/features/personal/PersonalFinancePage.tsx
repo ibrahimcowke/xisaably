@@ -27,6 +27,8 @@ import {
   Landmark,
   Laptop,
   Lock,
+  LogIn,
+  LogOut,
   PartyPopper,
   Pencil,
   Phone,
@@ -68,7 +70,8 @@ import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { DonutChart } from '../../components/charts/DonutChart';
 import { TrendChart } from '../../components/charts/TrendChart';
 import { clearAppPin, hasAppPin, lockAppNow, setAppPin } from '../../components/security/AppLockGate';
-import { BrandLogo } from '../../components/ui/BrandLogo';
+import { SignOutWarningDialog } from '../../components/security/SignOutWarningDialog';
+import { ProfileAvatar } from '../../components/ui/ProfileAvatar';
 import {
   Button,
   Dialog,
@@ -443,6 +446,7 @@ export function PersonalFinancePage({
   const [pinInput, setPinInput] = useState('');
   const [pinMsg, setPinMsg] = useState<string | null>(null);
   const [privacyPolicyOpen, setPrivacyPolicyOpen] = useState(false);
+  const [logoutWarningMode, setLogoutWarningMode] = useState<'signout' | 'switch' | null>(null);
 
   const showToast = (msg: string, deletedTx: PersonalTransaction | null = null) => {
     setLastDeletedTx(deletedTx);
@@ -2107,6 +2111,29 @@ export function PersonalFinancePage({
           </div>
         </div>
       </Dialog>
+
+      <SignOutWarningDialog
+        open={logoutWarningMode !== null}
+        mode={logoutWarningMode || 'signout'}
+        email={firebaseUser?.email}
+        lastSyncedAt={lastCloudSyncAt}
+        onClose={() => setLogoutWarningMode(null)}
+        onSyncAndProceed={async () => {
+          await syncCloudNow();
+          if (logoutWarningMode === 'switch') {
+            await switchGoogleAccount();
+          } else {
+            await signOutGoogle();
+          }
+        }}
+        onProceedWithoutSync={async () => {
+          if (logoutWarningMode === 'switch') {
+            await switchGoogleAccount();
+          } else {
+            await signOutGoogle();
+          }
+        }}
+      />
 
       <Dialog
         open={!!payingDebt}
@@ -3892,29 +3919,48 @@ export function PersonalFinancePage({
           </div>
 
           <div className="relative z-10 px-4 sm:px-6 pb-4 sm:pb-5">
-            {/* Row 1: Overlapping Personal Cashbook Icon / Avatar + Edit Profile button */}
-            <div className="flex items-end justify-between gap-3 -mt-8 sm:-mt-10">
-              {firebaseUser?.photoURL ? (
-                <img
-                  src={firebaseUser.photoURL}
-                  alt={displayName}
-                  className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl object-cover border-4 border-[var(--surface)] shadow-md shrink-0 bg-[var(--surface)]"
-                />
-              ) : (
-                <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-[var(--surface)] border-4 border-[var(--surface)] shadow-md flex items-center justify-center shrink-0 overflow-hidden">
-                  <BrandLogo className="w-full h-full" />
-                </div>
-              )}
+            {/* Row 1: Overlapping Personal Cashbook Icon / Avatar + Edit Profile & Gmail Auth button */}
+            <div className="flex items-end justify-between gap-2 -mt-8 sm:-mt-10">
+              <ProfileAvatar
+                firebaseUser={firebaseUser}
+                name={displayName}
+                fallbackMode="logo"
+                className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl border-4 border-[var(--surface)] shadow-md shrink-0 bg-[var(--surface)]"
+              />
 
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => setEditingProfile((v) => !v)}
-                className="shrink-0"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                {editingProfile ? 'Close' : 'Edit Profile'}
-              </Button>
+              <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setEditingProfile((v) => !v)}
+                  className="shrink-0"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  {editingProfile ? 'Close' : 'Edit Profile'}
+                </Button>
+                {firebaseUser ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setLogoutWarningMode('signout')}
+                    disabled={authLoading}
+                    className="shrink-0 text-[var(--danger)] hover:bg-red-500/10"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Sign Out
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => void signInWithGoogle()}
+                    disabled={authLoading}
+                    className="shrink-0"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    Login Gmail
+                  </Button>
+                )}
+              </div>
             </div>
 
             {/* Row 2: Name, Workspace & Email cleanly on solid card surface */}
@@ -4189,7 +4235,7 @@ export function PersonalFinancePage({
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => void switchGoogleAccount()}
+                        onClick={() => setLogoutWarningMode('switch')}
                         disabled={authLoading || cloudSyncStatus === 'syncing'}
                       >
                         <Users className="w-3.5 h-3.5" />
@@ -4198,10 +4244,11 @@ export function PersonalFinancePage({
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => void signOutGoogle()}
+                        onClick={() => setLogoutWarningMode('signout')}
                         disabled={authLoading}
                         className="text-[var(--danger)] hover:bg-red-500/10"
                       >
+                        <LogOut className="w-3.5 h-3.5" />
                         Sign Out
                       </Button>
                     </div>

@@ -115,6 +115,9 @@ export async function signInWithGooglePopup(): Promise<FirebaseUser | null> {
     }
     const credential = GoogleAuthProvider.credential(idToken);
     const jsResult = await signInWithCredential(auth, credential);
+    if (!jsResult.user.photoURL && nativeResult.user?.photoUrl) {
+      await updateProfile(jsResult.user, { photoURL: nativeResult.user.photoUrl }).catch(() => {});
+    }
     return jsResult.user;
   }
 
