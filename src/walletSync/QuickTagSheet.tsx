@@ -16,6 +16,7 @@ import {
   PERSONAL_INCOME_CATEGORIES,
 } from '../services/database/seedPersonal';
 import type { Account } from '../types/domain';
+import { isMobileWalletType } from '../lib/accounting/walletTypes';
 import type { UntaggedAlertItem, WalletProvider } from './types';
 
 interface QuickTagSheetProps {
@@ -58,6 +59,11 @@ const PROVIDER_META: Record<WalletProvider, { label: string; badgeClass: string 
 
 function matchDefaultAccount(provider: WalletProvider, accounts: Account[]): string {
   if (accounts.length === 0) return '';
+  const providerType = provider === 'EVC_PLUS' ? 'evc_plus' : provider === 'JEEB' ? 'jeeb' : provider === 'EDAHAB' ? 'edahab' : '';
+  if (providerType) {
+    const byType = accounts.find((a) => a.type === providerType);
+    if (byType) return byType.id;
+  }
   const needle =
     provider === 'EVC_PLUS'
       ? 'evc'
@@ -70,9 +76,7 @@ function matchDefaultAccount(provider: WalletProvider, accounts: Account[]): str
     const found = accounts.find((a) => a.name.toLowerCase().includes(needle));
     if (found) return found.id;
   }
-  const mobileAcc = accounts.find(
-    (a) => a.type === 'evc_plus' || a.type === 'mobile_money'
-  );
+  const mobileAcc = accounts.find((a) => isMobileWalletType(a.type));
   return mobileAcc?.id || accounts[0].id;
 }
 

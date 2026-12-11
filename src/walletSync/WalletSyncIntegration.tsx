@@ -3,6 +3,7 @@ import { BellRing } from 'lucide-react';
 import { useAuth } from '../app/providers/AuthProvider';
 import { useWorkspace } from '../app/providers/WorkspaceDataProvider';
 import { toISODate } from '../lib/formatting/date';
+import { isMobileWalletType } from '../lib/accounting/walletTypes';
 import { formatMoney, toMinorUnits } from '../lib/formatting/money';
 import { db } from '../services/database/db';
 import { uid } from '../services/database/engine';
@@ -19,6 +20,11 @@ function pickAccountForProvider(
   provider: WalletProvider,
   accounts: ReturnType<typeof useWorkspace>['accounts']
 ) {
+  const providerType = provider === 'EVC_PLUS' ? 'evc_plus' : provider === 'JEEB' ? 'jeeb' : provider === 'EDAHAB' ? 'edahab' : '';
+  if (providerType) {
+    const byType = accounts.find((a) => a.type === providerType);
+    if (byType) return byType;
+  }
   const needle =
     provider === 'EVC_PLUS'
       ? 'evc'
@@ -32,7 +38,7 @@ function pickAccountForProvider(
     if (exact) return exact;
   }
   return (
-    accounts.find((a) => a.type === 'evc_plus' || a.type === 'mobile_money') || accounts[0]
+    accounts.find((a) => isMobileWalletType(a.type)) || accounts[0]
   );
 }
 

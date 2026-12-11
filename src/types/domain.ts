@@ -22,7 +22,18 @@ export type UserRole = 'owner' | 'staff' | 'customer' | 'personal';
 
 export type SyncStatus = 'synced' | 'syncing' | 'pending' | 'failed';
 
-export type AccountType = 'cash' | 'bank' | 'evc_plus' | 'mobile_money' | 'other';
+export type AccountType =
+  | 'cash'
+  | 'bank'
+  | 'evc_plus'
+  | 'jeeb'
+  | 'edahab'
+  | 'zaad'
+  | 'sahal'
+  | 'mobile_money'
+  | 'savings'
+  | 'credit_card'
+  | 'other';
 
 export type ChartAccountType =
   | 'Bank'
@@ -141,6 +152,8 @@ export interface Account {
   accountNumber?: string;
   name: string;
   type: AccountType;
+  /** User-defined wallet type label (used when type === 'other'), e.g. "Hawala", "Crypto" */
+  customType?: string;
   coaType?: ChartAccountType;
   parentAccountId?: string;
   openingBalance: number; // integer minor units

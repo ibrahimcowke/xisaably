@@ -55,6 +55,7 @@ import {
   Users,
   Utensils,
   Wallet,
+  X,
   Wifi,
   Wrench,
   Zap,
@@ -88,6 +89,13 @@ import {
 } from '../../services/database/seedPersonal';
 import { exportToCSV, exportToExcel, downloadFile, shareDocument, triggerPrintPDF } from '../../services/exports/exportService';
 import { usePwaInstall } from '../../services/pwa/pwa';
+import {
+  BUILT_IN_WALLET_TYPES,
+  listCustomWalletTypes,
+  removeCustomWalletType,
+  saveCustomWalletType,
+  walletTypeLabel,
+} from '../../lib/accounting/walletTypes';
 import { WalletSyncSettingsCard } from '../../walletSync/WalletSyncSettingsCard';
 import type {
   Account,
@@ -479,7 +487,11 @@ export function PersonalFinancePage({
   // Wallet Form
   const [wName, setWName] = useState('');
   const [wType, setWType] = useState<AccountType>('cash');
+  const [wCustomType, setWCustomType] = useState('');
+  const [wNewTypeInput, setWNewTypeInput] = useState('');
   const [wOpening, setWOpening] = useState('0');
+  const [editingWallet, setEditingWallet] = useState<Account | null>(null);
+  const [customWalletTypes, setCustomWalletTypes] = useState<string[]>([]);
 
   // Transaction Form
   const [txTitle, setTxTitle] = useState('');
@@ -1098,21 +1110,88 @@ export function PersonalFinancePage({
     showToast(`Imported ${toAdd.length} entries from CSV`);
   };
 
+  const openWalletModal = (acc?: Account) => {
+    setCustomWalletTypes(listCustomWalletTypes(accounts));
+    setWNewTypeInput('');
+    if (acc) {
+      setEditingWallet(acc);
+      setWName(acc.name);
+      setWType(acc.type);
+      setWCustomType(acc.customType || '');
+      setWOpening(String(fromMinorUnits(acc.openingBalance || 0, currency)));
+    } else {
+      setEditingWallet(null);
+      setWName('');
+      setWType('cash');
+      setWCustomType('');
+      setWOpening('0');
+    }
+    setWalletOpen(true);
+  };
+
+  const closeWalletModal = () => {
+    setWalletOpen(false);
+    setEditingWallet(null);
+  };
+
+  const handleAddCustomWalletType = () => {
+    const label = wNewTypeInput.trim();
+    if (!label) return;
+    const builtIn = BUILT_IN_WALLET_TYPES.find((t) => t.label.toLowerCase() === label.toLowerCase());
+    if (builtIn) {
+      setWType(builtIn.value);
+      setWCustomType('');
+    } else {
+      saveCustomWalletType(label);
+      setCustomWalletTypes(listCustomWalletTypes(accounts));
+      setWType('other');
+      setWCustomType(label);
+    }
+    setWNewTypeInput('');
+  };
+
   const handleSaveWallet = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeBusiness) return;
-    const acc: Account = {
-      id: uid('acc'),
-      businessId: activeBusiness.id,
-      name: wName.trim(),
-      type: wType,
-      openingBalance: toMinorUnits(wOpening || 0, currency),
-      createdAt: new Date().toISOString(),
-    };
-    await db.accounts.add(acc);
-    setWalletOpen(false);
+    const name = wName.trim();
+    if (!name) return;
+    const customType = wType === 'other' && wCustomType.trim() ? wCustomType.trim() : undefined;
+    const openingBalance = toMinorUnits(wOpening || 0, currency);
+
+    if (editingWallet) {
+      const updated: Account = {
+        ...editingWallet,
+        name,
+        type: wType,
+        customType,
+        openingBalance,
+      };
+      await db.accounts.put(updated);
+      if (editingWallet.name !== name) {
+        // Keep existing ledger entries showing the new wallet name
+        await db.personalTransactions.where('accountId').equals(editingWallet.id).modify({ accountName: name });
+        await db.personalTransactions
+          .filter((t) => t.toAccountId === editingWallet.id)
+          .modify({ toAccountName: name });
+      }
+      showToast(`Updated wallet "${name}"`);
+    } else {
+      const acc: Account = {
+        id: uid('acc'),
+        businessId: activeBusiness.id,
+        name,
+        type: wType,
+        customType,
+        openingBalance,
+        createdAt: new Date().toISOString(),
+      };
+      await db.accounts.add(acc);
+      showToast(`Added wallet "${name}"`);
+    }
+    closeWalletModal();
     setWName('');
     setWOpening('0');
+    setWCustomType('');
     await refresh();
   };
 
@@ -1726,7 +1805,11 @@ export function PersonalFinancePage({
         </form>
       </Dialog>
 
-      <Dialog open={walletOpen} onClose={() => setWalletOpen(false)} title="Add Wallet / Account">
+      <Dialog
+        open={walletOpen}
+        onClose={closeWalletModal}
+        title={editingWallet ? 'Edit Wallet / Account' : 'Add Wallet / Account'}
+      >
         <form onSubmit={handleSaveWallet} className="space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
@@ -1740,40 +1823,122 @@ export function PersonalFinancePage({
               className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Type</label>
-              <select
-                value={wType}
-                onChange={(e) => setWType(e.target.value as AccountType)}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Wallet Type</label>
+            <div className="flex flex-wrap gap-1.5">
+              {BUILT_IN_WALLET_TYPES.map((t) => {
+                const active = wType === t.value && !wCustomType;
+                return (
+                  <button
+                    key={t.value}
+                    type="button"
+                    onClick={() => {
+                      setWType(t.value);
+                      setWCustomType('');
+                    }}
+                    className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition-colors ${
+                      active
+                        ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs'
+                        : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--primary)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+              {customWalletTypes.map((label) => {
+                const active = wType === 'other' && wCustomType.toLowerCase() === label.toLowerCase();
+                return (
+                  <span
+                    key={label}
+                    className={`inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1.5 rounded-full text-[11px] font-semibold border transition-colors ${
+                      active
+                        ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs'
+                        : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border-dashed border-[var(--border)] hover:border-[var(--primary)]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWType('other');
+                        setWCustomType(label);
+                      }}
+                    >
+                      {label}
+                    </button>
+                    <button
+                      type="button"
+                      title={`Remove "${label}" type`}
+                      onClick={() => {
+                        removeCustomWalletType(label);
+                        setCustomWalletTypes(listCustomWalletTypes(accounts));
+                        if (active) {
+                          setWType('other');
+                          setWCustomType('');
+                        }
+                      }}
+                      className={`w-4 h-4 rounded-full flex items-center justify-center ${active ? 'hover:bg-white/20' : 'hover:text-[var(--danger)]'}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setWType('other');
+                  setWCustomType('');
+                }}
+                className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition-colors ${
+                  wType === 'other' && !wCustomType
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs'
+                    : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--primary)]'
+                }`}
               >
-                <option value="cash">Cash</option>
-                <option value="evc_plus">EVC Plus</option>
-                <option value="mobile_money">Mobile Money</option>
-                <option value="bank">Bank</option>
-                <option value="other">Other</option>
-              </select>
+                Other
+              </button>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                Opening Balance
-              </label>
+
+            <div className="mt-2 flex items-center gap-2">
               <input
-                type="number"
-                min="0"
-                step="any"
-                value={wOpening}
-                onChange={(e) => setWOpening(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+                value={wNewTypeInput}
+                onChange={(e) => setWNewTypeInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddCustomWalletType();
+                  }
+                }}
+                placeholder="Create new type (e.g. Hawala, Crypto, Premier Wallet)"
+                className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs"
               />
+              <Button type="button" size="sm" variant="secondary" onClick={handleAddCustomWalletType} disabled={!wNewTypeInput.trim()}>
+                <Plus className="w-3.5 h-3.5" />
+                Add Type
+              </Button>
             </div>
           </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Opening Balance
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value={wOpening}
+              onChange={(e) => setWOpening(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-sm"
+            />
+          </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setWalletOpen(false)}>
+            <Button type="button" variant="secondary" onClick={closeWalletModal}>
               Cancel
             </Button>
-            <Button type="submit">Add Wallet</Button>
+            <Button type="submit">{editingWallet ? 'Save Changes' : 'Add Wallet'}</Button>
           </div>
         </form>
       </Dialog>
@@ -4240,7 +4405,7 @@ export function PersonalFinancePage({
               title="Wallets & Accounts"
               subtitle="Track Cash, Bank, EVC Plus, JEEB, eDahab, and mobile money balances"
               action={
-                <Button size="sm" onClick={() => setWalletOpen(true)}>
+                <Button size="sm" onClick={() => openWalletModal()}>
                   <Plus className="w-3.5 h-3.5" />
                   Add Wallet
                 </Button>
@@ -4258,13 +4423,21 @@ export function PersonalFinancePage({
                       </div>
                       <div className="min-w-0">
                         <div className="font-semibold text-sm text-[var(--text)] truncate">{account.name}</div>
-                        <div className="text-[11px] text-[var(--text-muted)] capitalize">
-                          {account.type.replace('_', ' ')}
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          {walletTypeLabel(account)}
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-bold font-mono-num text-sm">{formatMoney(balance, currency)}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-bold font-mono-num text-sm mr-1">{formatMoney(balance, currency)}</span>
+                      <button
+                        type="button"
+                        title="Edit Wallet"
+                        onClick={() => openWalletModal(account)}
+                        className="p-1.5 rounded-lg hover:bg-[var(--primary-soft)] text-[var(--text-muted)] hover:text-[var(--primary)]"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
                       {summary.walletBalances.length > 1 && (
                         <button
                           type="button"

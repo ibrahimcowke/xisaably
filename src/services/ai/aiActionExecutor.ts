@@ -3,6 +3,7 @@ import { db } from '../database/db';
 import { uid } from '../database/engine';
 import { DEFAULT_BOOK_ID } from '../database/seedPersonal';
 import { toMinorUnits } from '../../lib/formatting/money';
+import { isBuiltInWalletType } from '../../lib/accounting/walletTypes';
 import type { AiProposedAction } from './aiService';
 
 export async function executeAiAction(
@@ -135,13 +136,7 @@ export async function executeAiAction(
     case 'create_wallet': {
       const name = String(p.name || '').trim();
       if (!name) throw new Error('Wallet name is required.');
-      const wType =
-        p.type === 'cash' ||
-        p.type === 'bank' ||
-        p.type === 'evc_plus' ||
-        p.type === 'mobile_money'
-          ? p.type
-          : 'mobile_money';
+      const wType = isBuiltInWalletType(p.type) ? p.type : 'mobile_money';
       const biz = await db.businesses.toCollection().first();
       await db.accounts.add({
         id: uid('acc'),
