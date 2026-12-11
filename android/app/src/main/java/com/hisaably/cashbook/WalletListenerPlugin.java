@@ -1,5 +1,6 @@
 package com.hisaably.cashbook;
 
+import android.Manifest;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Build;
@@ -24,6 +25,20 @@ public class WalletListenerPlugin extends Plugin {
     @Override
     public void load() {
         WalletAlertBus.getInstance().setListener(busListener);
+        WalletPopupNotifier.ensureChannel(getContext());
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        WalletAlertBus.getInstance().setAppInForeground(true);
+        WalletPopupNotifier.resetPendingCount(getContext());
+    }
+
+    @Override
+    protected void handleOnPause() {
+        WalletAlertBus.getInstance().setAppInForeground(false);
+        super.handleOnPause();
     }
 
     @Override
@@ -37,6 +52,17 @@ public class WalletListenerPlugin extends Plugin {
         boolean granted = isNotificationServiceEnabled();
         JSObject ret = new JSObject();
         ret.put("granted", granted);
+        ret.put("popupsGranted", WalletPopupNotifier.canPost(getContext()));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestPopupPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && !WalletPopupNotifier.canPost(getContext()) && getActivity() != null) {
+            getActivity().requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 7310);
+        }
+        JSObject ret = new JSObject();
+        ret.put("popupsGranted", WalletPopupNotifier.canPost(getContext()));
         call.resolve(ret);
     }
 

@@ -4,7 +4,8 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import type { RawWalletAlert } from './types';
 
 interface WalletListenerPlugin {
-  isPermissionGranted(): Promise<{ granted: boolean }>;
+  isPermissionGranted(): Promise<{ granted: boolean; popupsGranted?: boolean }>;
+  requestPopupPermission(): Promise<{ popupsGranted: boolean }>;
   openNotificationSettings(): Promise<{ opened: boolean }>;
   consumeQueuedAlerts(): Promise<{ alerts: RawWalletAlert[] }>;
   addListener(
@@ -20,6 +21,26 @@ export async function checkWalletNotificationPermission(): Promise<boolean> {
   try {
     const res = await WalletListener.isPermissionGranted();
     return Boolean(res?.granted);
+  } catch {
+    return false;
+  }
+}
+
+export async function checkWalletPopupPermission(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await WalletListener.isPermissionGranted();
+    return Boolean(res?.popupsGranted);
+  } catch {
+    return false;
+  }
+}
+
+export async function requestWalletPopupPermission(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await WalletListener.requestPopupPermission();
+    return Boolean(res?.popupsGranted);
   } catch {
     return false;
   }
@@ -84,7 +105,17 @@ export function useWalletListener(onAlert: (alert: RawWalletAlert) => void) {
     let walletHandle: PluginListenerHandle | undefined;
     let appStateHandle: PluginListenerHandle | undefined;
 
-    void checkPermission();
+    void checkPermission().then((granted) => {
+      // Ask once for Android 13+ pop-up permission so every wallet alert can pop up.
+      try {
+        if (granted && localStorage.getItem('hisaably_wallet_popup_asked') !== '1') {
+          localStorage.setItem('hisaably_wallet_popup_asked', '1');
+          void WalletListener.requestPopupPermission();
+        }
+      } catch {
+        // ignore storage errors
+      }
+    });
     void flushQueuedAlerts();
 
     void WalletListener.addListener('walletAlert', (alert) => {

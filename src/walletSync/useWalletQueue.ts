@@ -15,8 +15,10 @@ export function buildAlertFingerprint(parsed: ParsedWalletTx): string {
   if (parsed.referenceId) {
     return `ref:${parsed.provider}:${parsed.referenceId.toUpperCase()}`;
   }
+  // Include the notification post time so repeated identical sends (same amount
+  // to the same number) are each captured as separate transactions.
   const snippet = parsed.rawText.replace(/\s+/g, ' ').trim().slice(0, 64).toLowerCase();
-  return `fp:${parsed.provider}:${parsed.direction}:${parsed.amount ?? 'na'}:${snippet}`;
+  return `fp:${parsed.provider}:${parsed.direction}:${parsed.amount ?? 'na'}:${parsed.timestamp}:${snippet}`;
 }
 
 function readSeen(): SeenEntry[] {

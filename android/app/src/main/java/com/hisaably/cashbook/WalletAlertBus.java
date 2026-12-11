@@ -27,8 +27,17 @@ public class WalletAlertBus {
     private static final WalletAlertBus INSTANCE = new WalletAlertBus();
 
     private Listener liveListener;
+    private volatile boolean appInForeground = false;
 
     private WalletAlertBus() {}
+
+    public void setAppInForeground(boolean foreground) {
+        this.appInForeground = foreground;
+    }
+
+    public boolean isAppInForeground() {
+        return appInForeground;
+    }
 
     public static WalletAlertBus getInstance() {
         return INSTANCE;
@@ -62,7 +71,9 @@ public class WalletAlertBus {
             currentListener = this.liveListener;
         }
 
-        if (currentListener != null) {
+        // Only deliver live when the WebView is visible; otherwise persist so the
+        // Quick Tag sheet opens for every queued alert when the user taps the pop-up.
+        if (currentListener != null && appInForeground) {
             try {
                 currentListener.onWalletAlert(payload);
                 return;

@@ -429,7 +429,7 @@ export function PersonalFinancePage({
   const [reportPreset, setReportPreset] = useState<'this_week' | 'this_month' | 'last_month' | 'all'>('this_month');
   const [txSort, setTxSort] = useState<'newest' | 'oldest' | 'highest'>('newest');
   const [txFiltersOpen, setTxFiltersOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<'account' | 'books' | 'appearance' | 'data'>('account');
+  const [settingsTab, setSettingsTab] = useState<'account' | 'books' | 'wallets' | 'appearance' | 'data'>('account');
   const [fabOpen, setFabOpen] = useState(false);
   const [pinEnabled, setPinEnabled] = useState(() => hasAppPin());
   const [pinInput, setPinInput] = useState('');
@@ -3897,16 +3897,17 @@ export function PersonalFinancePage({
           </div>
         </div>
 
-        {/* Clean Settings Category Tabs (All 4 visible on mobile with zero horizontal cutoff) */}
+        {/* Clean Settings Category Tabs (All 5 visible on mobile with zero horizontal cutoff) */}
         <div
           role="tablist"
           aria-label="Settings sections"
-          className="grid grid-cols-4 gap-1 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
+          className="grid grid-cols-5 gap-1 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
         >
           {(
             [
               { id: 'account', shortLabel: 'Account', label: 'Account & Security', icon: Cloud },
-              { id: 'books', shortLabel: 'Books', label: 'Books & Wallets', icon: BookOpen },
+              { id: 'books', shortLabel: 'Books', label: 'Cashbooks', icon: BookOpen },
+              { id: 'wallets', shortLabel: 'Wallets', label: 'Wallets & Sync', icon: Wallet },
               { id: 'appearance', shortLabel: 'Theme', label: 'Appearance', icon: Sparkles },
               { id: 'data', shortLabel: 'Backup', label: 'App & Backup', icon: ShieldCheck },
             ] as const
@@ -4148,9 +4149,9 @@ export function PersonalFinancePage({
           </div>
         )}
 
-        {/* Tab 2: Books & Wallets */}
+        {/* Tab 2: Cashbooks */}
         {settingsTab === 'books' && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 animate-fade-slide">
+          <div className="space-y-4 sm:space-y-5 animate-fade-slide">
             {/* Multi-Books Manager */}
             <FinancialCard
               title="Cashbooks (Multi-Books)"
@@ -4228,11 +4229,16 @@ export function PersonalFinancePage({
                 })}
               </div>
             </FinancialCard>
+          </div>
+        )}
 
+        {/* Tab 3: Wallets, Accounts & Auto-Sync */}
+        {settingsTab === 'wallets' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 animate-fade-slide">
             {/* Wallets Management */}
             <FinancialCard
               title="Wallets & Accounts"
-              subtitle="Track Cash, Bank, EVC Plus, Zaad, and mobile money balances"
+              subtitle="Track Cash, Bank, EVC Plus, JEEB, eDahab, and mobile money balances"
               action={
                 <Button size="sm" onClick={() => setWalletOpen(true)}>
                   <Plus className="w-3.5 h-3.5" />

@@ -5,12 +5,15 @@ import { deleteCounterpartyRule, listCounterpartyRules } from './counterpartyMap
 import type { CounterpartyRule } from './types';
 import {
   checkWalletNotificationPermission,
+  checkWalletPopupPermission,
   openWalletNotificationSettings,
+  requestWalletPopupPermission,
 } from './useWalletListener';
 
 export function WalletSyncSettingsCard() {
   const isNative = Capacitor.isNativePlatform();
   const [granted, setGranted] = useState(false);
+  const [popupsGranted, setPopupsGranted] = useState(false);
   const [checking, setChecking] = useState(false);
   const [rules, setRules] = useState<CounterpartyRule[]>(() => listCounterpartyRules());
 
@@ -19,6 +22,7 @@ export function WalletSyncSettingsCard() {
     try {
       const ok = await checkWalletNotificationPermission();
       setGranted(ok);
+      setPopupsGranted(await checkWalletPopupPermission());
       setRules(listCounterpartyRules());
     } finally {
       setChecking(false);
@@ -33,7 +37,7 @@ export function WalletSyncSettingsCard() {
   }, [refreshStatus]);
 
   return (
-    <div className="lg:col-span-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs space-y-3">
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
@@ -82,7 +86,10 @@ export function WalletSyncSettingsCard() {
               </button>
               <button
                 type="button"
-                onClick={() => void openWalletNotificationSettings()}
+                onClick={async () => {
+                  await requestWalletPopupPermission();
+                  await openWalletNotificationSettings();
+                }}
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold shadow-xs"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -92,6 +99,30 @@ export function WalletSyncSettingsCard() {
           )}
         </div>
       </div>
+
+      {isNative && granted && (
+        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60">
+          <div className="text-xs text-[var(--text-secondary)]">
+            <strong className="text-[var(--text)]">Pop-up tag prompts:</strong>{' '}
+            {popupsGranted
+              ? 'On — every send/receipt pops up instantly, even when Hisaably is closed.'
+              : 'Off — allow notifications so each transaction pops up for tagging.'}
+          </div>
+          {!popupsGranted && (
+            <button
+              type="button"
+              onClick={async () => {
+                setPopupsGranted(await requestWalletPopupPermission());
+                window.setTimeout(() => void refreshStatus(), 1500);
+              }}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold shadow-xs"
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              Allow Pop-ups
+            </button>
+          )}
+        </div>
+      )}
 
       {rules.length > 0 && (
         <div className="pt-2 border-t border-[var(--border)]/70">
