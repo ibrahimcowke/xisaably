@@ -88,6 +88,7 @@ import {
 } from '../../services/database/seedPersonal';
 import { exportToCSV, exportToExcel, downloadFile, shareDocument, triggerPrintPDF } from '../../services/exports/exportService';
 import { usePwaInstall } from '../../services/pwa/pwa';
+import { WalletSyncSettingsCard } from '../../walletSync/WalletSyncSettingsCard';
 import type {
   Account,
   AccountType,
@@ -4276,6 +4277,8 @@ export function PersonalFinancePage({
                 ))}
               </div>
             </FinancialCard>
+
+            <WalletSyncSettingsCard />
           </div>
         )}
 

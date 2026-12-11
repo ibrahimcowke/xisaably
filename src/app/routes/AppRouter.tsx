@@ -6,6 +6,7 @@ import { hasSeenWelcome, WelcomeScreen } from '../../components/onboarding/Welco
 import { LoadingState } from '../../components/ui/Primitives';
 import { AiWorkspacePage } from '../../features/ai/AiWorkspacePage';
 import { PersonalFinancePage } from '../../features/personal/PersonalFinancePage';
+import { WalletSyncIntegration } from '../../walletSync/WalletSyncIntegration';
 
 export function AppRouter() {
   const { user, loading } = useAuth();
@@ -28,6 +29,7 @@ export function AppRouter() {
   return (
     <>
       {showWelcome && <WelcomeScreen onComplete={() => setShowWelcome(false)} />}
+      <WalletSyncIntegration />
       <AppShell>
         <Routes>
           <Route path="/" element={<PersonalFinancePage section="home" />} />

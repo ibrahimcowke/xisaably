@@ -1,0 +1,98 @@
+package com.hisaably.cashbook;
+
+import android.content.ComponentName;
+import android.content.Intent;
+import android.os.Build;
+import android.provider.Settings;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.List;
+
+@CapacitorPlugin(name = "WalletListener")
+public class WalletListenerPlugin extends Plugin {
+
+    private final WalletAlertBus.Listener busListener = alert -> {
+        if (alert != null) {
+            notifyListeners("walletAlert", alert);
+        }
+    };
+
+    @Override
+    public void load() {
+        WalletAlertBus.getInstance().setListener(busListener);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        WalletAlertBus.getInstance().clearListener(busListener);
+        super.handleOnDestroy();
+    }
+
+    @PluginMethod
+    public void isPermissionGranted(PluginCall call) {
+        boolean granted = isNotificationServiceEnabled();
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        try {
+            Intent intent;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
+                intent.putExtra(
+                    Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                    new ComponentName(getContext(), WalletNotificationListener.class).flattenToString()
+                );
+            } else {
+                intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+        } catch (Exception e) {
+            Intent fallback = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(fallback);
+        }
+        JSObject ret = new JSObject();
+        ret.put("opened", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void consumeQueuedAlerts(PluginCall call) {
+        List<JSObject> queued = WalletAlertBus.getInstance().consumeQueuedAlerts(getContext());
+        JSArray arr = new JSArray();
+        for (JSObject item : queued) {
+            arr.put(item);
+        }
+        JSObject ret = new JSObject();
+        ret.put("alerts", arr);
+        call.resolve(ret);
+    }
+
+    private boolean isNotificationServiceEnabled() {
+        String pkgName = getContext().getPackageName();
+        String flat = Settings.Secure.getString(
+            getContext().getContentResolver(),
+            "enabled_notification_listeners"
+        );
+        if (flat == null || flat.isEmpty()) {
+            return false;
+        }
+        String[] names = flat.split(":");
+        for (String name : names) {
+            ComponentName cn = ComponentName.unflattenFromString(name);
+            if (cn != null && pkgName.equals(cn.getPackageName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
