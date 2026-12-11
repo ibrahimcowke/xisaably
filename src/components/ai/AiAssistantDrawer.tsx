@@ -21,6 +21,7 @@ import {
   askFinancialAssistant,
   getAiConfig,
   parseNaturalTransactions,
+  resetAiConfig,
   saveAiConfig,
   testAiConnection,
   type AiChatMessage,
@@ -462,19 +463,35 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
             )}
 
             <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                disabled={testingConn}
-                onClick={() => void handleTestConnection()}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--text)] disabled:opacity-50"
-              >
-                {testingConn ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Wifi className="w-3.5 h-3.5 text-[var(--primary)]" />
-                )}
-                Test API
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={testingConn}
+                  onClick={() => void handleTestConnection()}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--text)] disabled:opacity-50"
+                >
+                  {testingConn ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Wifi className="w-3.5 h-3.5 text-[var(--primary)]" />
+                  )}
+                  Test API
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fresh = resetAiConfig();
+                    setCfgBase(fresh.baseUrl);
+                    setCfgKey(fresh.apiKey);
+                    setCfgModel(fresh.model);
+                    setCfgStatus({ ok: true, text: 'Reset to default Gemini settings.' });
+                  }}
+                  className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)]"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset
+                </button>
+              </div>
               <button
                 type="submit"
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold"

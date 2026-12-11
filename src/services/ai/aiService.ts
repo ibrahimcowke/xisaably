@@ -113,6 +113,17 @@ export function saveAiConfig(patch: Partial<AiConfig>): void {
   }
 }
 
+export function resetAiConfig(): AiConfig {
+  try {
+    localStorage.removeItem(LS_BASE);
+    localStorage.removeItem(LS_KEY);
+    localStorage.removeItem(LS_MODEL);
+  } catch {
+    // ignore storage errors
+  }
+  return getAiConfig();
+}
+
 export async function testAiConnection(): Promise<{ ok: boolean; message: string }> {
   try {
     const reply = await callChatCompletion(
@@ -209,6 +220,12 @@ async function callGeminiDirect(
         window.clearTimeout(timer);
       }
     }
+  }
+  if (/permission denied/i.test(lastErr)) {
+    const keyHint = cfg.apiKey ? `${cfg.apiKey.slice(0, 6)}...` : 'empty';
+    throw new Error(
+      `Permission denied (key: ${keyHint}). Ensure this key has "Generative Language API" enabled in Google AI Studio, or click Reset.`
+    );
   }
   throw new Error(lastErr);
 }

@@ -21,6 +21,7 @@ import {
   askFinancialAssistant,
   getAiConfig,
   parseNaturalTransactions,
+  resetAiConfig,
   saveAiConfig,
   testAiConnection,
   type AiChatMessage,
@@ -435,6 +436,20 @@ export function AiWorkspacePage() {
               </span>
             )}
             <div className="flex items-center gap-2 ms-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  const fresh = resetAiConfig();
+                  setCfgBase(fresh.baseUrl);
+                  setCfgKey(fresh.apiKey);
+                  setCfgModel(fresh.model);
+                  setCfgStatus({ ok: true, text: 'Reset to default Gemini settings.' });
+                }}
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)]"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset
+              </button>
               <button
                 type="button"
                 disabled={testingConn}
