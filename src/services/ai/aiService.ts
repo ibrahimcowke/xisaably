@@ -1,4 +1,14 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { formatMoney } from '../../lib/formatting/money';
+import type {
+  Account,
+  CashBook,
+  CurrencyCode,
+  PersonalBudget,
+  PersonalDebt,
+  PersonalGoal,
+  PersonalTransaction,
+} from '../../types/domain';
 
 export interface AiConfig {
   baseUrl: string;
@@ -51,11 +61,26 @@ export interface FinancialAiContext {
   monthInText: string;
   monthOutText: string;
   monthNetText: string;
+  totalInText: string;
+  totalOutText: string;
+  totalNetText: string;
+  incomeCount: number;
+  expenseCount: number;
   savingsRate: number;
   dailyAvgSpendText: string;
   entryCount: number;
+  topIncomeCategories: Array<{ category: string; amount: number; amountText: string; pct: number }>;
   topCategories: Array<{ category: string; amount: number; amountText: string; pct: number }>;
+  largestIncome?: { title: string; category: string; amountText: string; date: string };
   largestExpense?: { title: string; category: string; amountText: string; date: string };
+  monthlyReports: Array<{
+    month: string;
+    incomeText: string;
+    expenseText: string;
+    netText: string;
+    savingsRate: number;
+    count: number;
+  }>;
   wallets: Array<{ name: string; balanceText: string }>;
   budgets: Array<{ category: string; spentText: string; limitText: string; pct: number }>;
   goals: Array<{ name: string; savedText: string; targetText: string; pct: number }>;
@@ -68,6 +93,232 @@ export interface FinancialAiContext {
   expenseCategories: string[];
   today: string;
   snapshotText: string;
+}
+
+export function buildFinancialAiContext(params: {
+  accounts: Account[];
+  personalTransactions: PersonalTransaction[];
+  personalBudgets: PersonalBudget[];
+  personalGoals: PersonalGoal[];
+  personalDebts: PersonalDebt[];
+  cashBooks: CashBook[];
+  activeBookId: string;
+  currency: CurrencyCode;
+  thisMonth: string;
+  today: string;
+  incomeCategories: string[];
+  expenseCategories: string[];
+}): FinancialAiContext {
+  const {
+    accounts,
+    personalTransactions,
+    personalBudgets,
+    personalGoals,
+    personalDebts,
+    cashBooks,
+    activeBookId,
+    currency,
+    thisMonth,
+    today,
+    incomeCategories,
+    expenseCategories,
+  } = params;
+
+  const bookTxs =
+    activeBookId === 'all'
+      ? personalTransactions
+      : personalTransactions.filter((t) => (t.bookId || 'book_default') === activeBookId);
+
+  const bookName =
+    activeBookId === 'all'
+      ? 'All Cashbooks'
+      : cashBooks.find((b) => b.id === activeBookId)?.name || 'Personal Book';
+
+  const monthTxs = bookTxs.filter((t) => t.date.startsWith(thisMonth));
+  const monthIncomeTxs = monthTxs.filter((t) => t.kind === 'income');
+  const monthExpenseTxs = monthTxs.filter((t) => t.kind === 'expense');
+
+  const monthIn = monthIncomeTxs.reduce((s, t) => s + t.amount, 0);
+  const monthOut = monthExpenseTxs.reduce((s, t) => s + t.amount, 0);
+  const totalIn = bookTxs.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
+  const totalOut = bookTxs.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
+  const netCash = totalIn - totalOut;
+  const savingsRate = monthIn > 0 ? Math.round(((monthIn - monthOut) / monthIn) * 100) : 0;
+  const dayOfMonth = Math.max(1, new Date().getDate());
+  const dailyAvg = Math.round(monthOut / dayOfMonth);
+
+  const incTotals = new Map<string, number>();
+  let largestIncTx: PersonalTransaction | undefined;
+  for (const tx of monthIncomeTxs) {
+    incTotals.set(tx.category, (incTotals.get(tx.category) || 0) + tx.amount);
+    if (!largestIncTx || tx.amount > largestIncTx.amount) largestIncTx = tx;
+  }
+
+  const topIncomeCategories = [...incTotals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([category, amount]) => ({
+      category,
+      amount,
+      amountText: formatMoney(amount, currency),
+      pct: monthIn > 0 ? Math.round((amount / monthIn) * 100) : 0,
+    }));
+
+  const catTotals = new Map<string, number>();
+  let largestExpTx: PersonalTransaction | undefined;
+  for (const tx of monthExpenseTxs) {
+    catTotals.set(tx.category, (catTotals.get(tx.category) || 0) + tx.amount);
+    if (!largestExpTx || tx.amount > largestExpTx.amount) largestExpTx = tx;
+  }
+
+  const topCategories = [...catTotals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([category, amount]) => ({
+      category,
+      amount,
+      amountText: formatMoney(amount, currency),
+      pct: monthOut > 0 ? Math.round((amount / monthOut) * 100) : 0,
+    }));
+
+  // Monthly Income vs Expense report (last 6 active months)
+  const monthMap = new Map<string, { income: number; expense: number; count: number }>();
+  for (const tx of bookTxs) {
+    const m = tx.date.slice(0, 7);
+    if (!m) continue;
+    const prev = monthMap.get(m) || { income: 0, expense: 0, count: 0 };
+    if (tx.kind === 'income') prev.income += tx.amount;
+    else if (tx.kind === 'expense') prev.expense += tx.amount;
+    prev.count += 1;
+    monthMap.set(m, prev);
+  }
+  const monthlyReports = [...monthMap.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 6)
+    .map(([month, m]) => ({
+      month,
+      incomeText: formatMoney(m.income, currency),
+      expenseText: formatMoney(m.expense, currency),
+      netText: formatMoney(m.income - m.expense, currency, { showSign: true }),
+      savingsRate: m.income > 0 ? Math.round(((m.income - m.expense) / m.income) * 100) : 0,
+      count: m.count,
+    }));
+
+  const wallets = accounts.map((acc) => {
+    let bal = acc.openingBalance || 0;
+    for (const tx of bookTxs) {
+      if (tx.kind === 'income' && tx.accountId === acc.id) bal += tx.amount;
+      else if (tx.kind === 'expense' && tx.accountId === acc.id) bal -= tx.amount;
+      else if (tx.kind === 'transfer') {
+        if (tx.accountId === acc.id) bal -= tx.amount;
+        if (tx.toAccountId === acc.id) bal += tx.amount;
+      }
+    }
+    return { name: acc.name, balanceText: formatMoney(bal, currency) };
+  });
+
+  const budgets = personalBudgets.map((b) => {
+    const spent = catTotals.get(b.category) || 0;
+    const pct = b.monthlyLimit > 0 ? Math.round((spent / b.monthlyLimit) * 100) : 0;
+    return {
+      category: b.category,
+      spentText: formatMoney(spent, currency),
+      limitText: formatMoney(b.monthlyLimit, currency),
+      pct,
+    };
+  });
+
+  const goals = personalGoals.map((g) => ({
+    name: g.name,
+    savedText: formatMoney(g.savedAmount, currency),
+    targetText: formatMoney(g.targetAmount, currency),
+    pct: g.targetAmount > 0 ? Math.round((g.savedAmount / g.targetAmount) * 100) : 0,
+  }));
+
+  const openDebts = personalDebts.filter((d) => d.status !== 'settled');
+  const lent = openDebts.filter((d) => d.direction === 'lent').reduce((s, d) => s + d.amount, 0);
+  const borrowed = openDebts.filter((d) => d.direction === 'borrowed').reduce((s, d) => s + d.amount, 0);
+
+  const netCashText = formatMoney(netCash, currency);
+  const monthInText = formatMoney(monthIn, currency);
+  const monthOutText = formatMoney(monthOut, currency);
+  const monthNetText = formatMoney(monthIn - monthOut, currency, { showSign: true });
+  const totalInText = formatMoney(totalIn, currency);
+  const totalOutText = formatMoney(totalOut, currency);
+  const totalNetText = formatMoney(totalIn - totalOut, currency, { showSign: true });
+  const dailyAvgSpendText = formatMoney(dailyAvg, currency);
+  const lentText = formatMoney(lent, currency);
+  const borrowedText = formatMoney(borrowed, currency);
+
+  const snapshotText = [
+    `Active Cashbook: ${bookName} | Currency: ${currency} | Month: ${thisMonth}`,
+    `All-Time Totals (${bookTxs.length} entries): Cash In ${totalInText} | Cash Out ${totalOutText} | Net ${totalNetText}`,
+    `This Month (${thisMonth}): Income ${monthInText} (${monthIncomeTxs.length} entries) | Expense ${monthOutText} (${monthExpenseTxs.length} entries) | Net ${monthNetText} | Savings Rate: ${savingsRate}% | Daily Avg Spend: ${dailyAvgSpendText}`,
+    `Top Income Sources (${thisMonth}): ${topIncomeCategories.map((c) => `${c.category} ${c.amountText} (${c.pct}%)`).join(', ') || 'None'}`,
+    `Top Expense Categories (${thisMonth}): ${topCategories.map((c) => `${c.category} ${c.amountText} (${c.pct}%)`).join(', ') || 'None'}`,
+    `Monthly Income vs Expense Report (Last 6 Months): ${monthlyReports.map((r) => `${r.month}: In ${r.incomeText} / Out ${r.expenseText} / Net ${r.netText} (${r.savingsRate}% saved)`).join(' ; ') || 'No history'}`,
+    `Monthly Budgets: ${budgets.map((b) => `${b.category} ${b.spentText}/${b.limitText} (${b.pct}%)`).join('; ') || 'None'}`,
+    `Wallets: ${wallets.map((w) => `${w.name} (${w.balanceText})`).join(', ') || 'None'}`,
+    `Savings Goals: ${goals.map((g) => `${g.name} ${g.savedText}/${g.targetText} (${g.pct}%)`).join('; ') || 'None'}`,
+    `Open IOUs: Lent ${lentText}, Borrowed ${borrowedText}`,
+  ].join('\n');
+
+  return {
+    bookName,
+    currency,
+    month: thisMonth,
+    netCashText,
+    monthIn,
+    monthOut,
+    monthInText,
+    monthOutText,
+    monthNetText,
+    totalInText,
+    totalOutText,
+    totalNetText,
+    incomeCount: monthIncomeTxs.length,
+    expenseCount: monthExpenseTxs.length,
+    savingsRate,
+    dailyAvgSpendText,
+    entryCount: bookTxs.length,
+    topIncomeCategories,
+    topCategories,
+    largestIncome: largestIncTx
+      ? {
+          title: largestIncTx.title,
+          category: largestIncTx.category,
+          amountText: formatMoney(largestIncTx.amount, currency),
+          date: largestIncTx.date,
+        }
+      : undefined,
+    largestExpense: largestExpTx
+      ? {
+          title: largestExpTx.title,
+          category: largestExpTx.category,
+          amountText: formatMoney(largestExpTx.amount, currency),
+          date: largestExpTx.date,
+        }
+      : undefined,
+    monthlyReports,
+    wallets,
+    budgets,
+    goals,
+    lentText,
+    borrowedText,
+    recentTxLines: [...bookTxs]
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 12)
+      .map(
+        (t) =>
+          `${t.date} | ${t.kind === 'income' ? '+' : t.kind === 'expense' ? '-' : '⇄'}${formatMoney(t.amount, currency)} | ${t.title} (${t.category}) · ${t.accountName}`
+      ),
+    availableBooks: cashBooks.map((b) => ({ id: b.id, name: b.name })),
+    availableWallets: accounts.map((a) => a.name),
+    incomeCategories,
+    expenseCategories,
+    today,
+    snapshotText,
+  };
 }
 
 export const AI_MODELS = [
@@ -575,24 +826,85 @@ Return ONLY a valid JSON array (no markdown) of objects:
 function buildLocalFinancialReply(question: string, ctx: FinancialAiContext): string {
   const q = question.toLowerCase();
 
-  if (/\b(spend|expense|outflow|kharash|مصروف)\b/i.test(q)) {
+  if (/\b(report|summary|statement|trend|compare|monthly|warbixin|تقرير|ملخص)\b/i.test(q)) {
+    const incLines =
+      ctx.topIncomeCategories.length > 0
+        ? ctx.topIncomeCategories.map((c, i) => `  ${i + 1}. ${c.category}: +${c.amountText} (${c.pct}%)`)
+        : ['  No income recorded this month yet.'];
+    const expLines =
+      ctx.topCategories.length > 0
+        ? ctx.topCategories.map((c, i) => `  ${i + 1}. ${c.category}: -${c.amountText} (${c.pct}%)`)
+        : ['  No expenses recorded this month yet.'];
+    const trendLines =
+      ctx.monthlyReports.length > 0
+        ? ctx.monthlyReports.map(
+            (r) => `• ${r.month}: In +${r.incomeText} | Out -${r.expenseText} | Net ${r.netText} (${r.savingsRate}% saved)`
+          )
+        : ['• No monthly history yet.'];
+
+    return [
+      `Income & Expense Report — ${ctx.bookName}`,
+      `This Month (${ctx.month}):`,
+      `• Total Income: +${ctx.monthInText} (${ctx.incomeCount} entries)`,
+      `• Total Expenses: -${ctx.monthOutText} (${ctx.expenseCount} entries · ${ctx.dailyAvgSpendText}/day)`,
+      `• Net Cash Flow: ${ctx.monthNetText} (${ctx.savingsRate}% savings rate)`,
+      '',
+      `All-Time Totals (${ctx.entryCount} entries):`,
+      `• Cash In: +${ctx.totalInText} | Cash Out: -${ctx.totalOutText} | Net: ${ctx.totalNetText}`,
+      '',
+      `Top Income Sources (${ctx.month}):`,
+      ...incLines,
+      '',
+      `Top Expense Categories (${ctx.month}):`,
+      ...expLines,
+      '',
+      `Monthly Trend:`,
+      ...trendLines,
+    ].join('\n');
+  }
+
+  if (/\b(income|earn|salary|revenue|cash in|dakhli|مبيعات|دخل|راتب)\b/i.test(q)) {
+    const incLines =
+      ctx.topIncomeCategories.length > 0
+        ? ctx.topIncomeCategories
+            .map((c, i) => `${i + 1}. ${c.category}: +${c.amountText} (${c.pct}%)`)
+            .join('\n')
+        : 'No income recorded this month yet.';
+    return [
+      `Income Analysis — ${ctx.bookName} (${ctx.month})`,
+      `• Month Cash In: +${ctx.monthInText} across ${ctx.incomeCount} entries`,
+      `• All-Time Cash In: +${ctx.totalInText}`,
+      `• Net After Expenses: ${ctx.monthNetText} (${ctx.savingsRate}% saved)`,
+      '',
+      `Top Income Sources:`,
+      incLines,
+      ...(ctx.largestIncome
+        ? [
+            '',
+            `Largest Income: ${ctx.largestIncome.title} (${ctx.largestIncome.category}) — +${ctx.largestIncome.amountText} on ${ctx.largestIncome.date}.`,
+          ]
+        : []),
+    ].join('\n');
+  }
+
+  if (/\b(spend|expense|outflow|cash out|cut|kharash|مصروف)\b/i.test(q)) {
     const topLines =
       ctx.topCategories.length > 0
         ? ctx.topCategories
-            .map((c, i) => `${i + 1}. ${c.category}: ${c.amountText} (${c.pct}%)`)
+            .map((c, i) => `${i + 1}. ${c.category}: -${c.amountText} (${c.pct}%)`)
             .join('\n')
         : 'No expenses recorded this month yet.';
     return [
-      `Spending Analysis — ${ctx.bookName} (${ctx.month})`,
-      `• Total Cash Out: ${ctx.monthOutText} (avg ${ctx.dailyAvgSpendText}/day)`,
-      `• Cash In: ${ctx.monthInText} | Net: ${ctx.monthNetText} (${ctx.savingsRate}% saved)`,
+      `Expense Analysis — ${ctx.bookName} (${ctx.month})`,
+      `• Month Cash Out: -${ctx.monthOutText} across ${ctx.expenseCount} entries (avg ${ctx.dailyAvgSpendText}/day)`,
+      `• Month Cash In: +${ctx.monthInText} | Net: ${ctx.monthNetText} (${ctx.savingsRate}% saved)`,
       '',
-      `Top Spending Categories:`,
+      `Top Expense Categories:`,
       topLines,
       ...(ctx.largestExpense
         ? [
             '',
-            `Largest Expense: ${ctx.largestExpense.title} (${ctx.largestExpense.category}) — ${ctx.largestExpense.amountText} on ${ctx.largestExpense.date}.`,
+            `Largest Expense: ${ctx.largestExpense.title} (${ctx.largestExpense.category}) — -${ctx.largestExpense.amountText} on ${ctx.largestExpense.date}.`,
           ]
         : []),
     ].join('\n');
@@ -661,14 +973,16 @@ function buildLocalFinancialReply(question: string, ctx: FinancialAiContext): st
   }
 
   return [
-    `Cashbook Overview — ${ctx.bookName} (${ctx.month})`,
-    `• Net Balance: ${ctx.netCashText} (${ctx.entryCount} entries)`,
-    `• This Month: In ${ctx.monthInText} | Out ${ctx.monthOutText} | Net ${ctx.monthNetText}`,
-    `• Savings Rate: ${ctx.savingsRate}% | Daily Avg Spend: ${ctx.dailyAvgSpendText}`,
-    ...(ctx.topCategories[0]
-      ? [`• Top Expense Category: ${ctx.topCategories[0].category} (${ctx.topCategories[0].amountText}, ${ctx.topCategories[0].pct}%)`]
+    `Income, Expense & Report Summary — ${ctx.bookName} (${ctx.month})`,
+    `• Month Income: +${ctx.monthInText} (${ctx.incomeCount}) | Month Expense: -${ctx.monthOutText} (${ctx.expenseCount})`,
+    `• Month Net: ${ctx.monthNetText} | Savings Rate: ${ctx.savingsRate}% | Daily Avg Spend: ${ctx.dailyAvgSpendText}`,
+    `• All-Time: In +${ctx.totalInText} | Out -${ctx.totalOutText} | Net ${ctx.totalNetText}`,
+    ...(ctx.topIncomeCategories[0]
+      ? [`• Top Income Source: ${ctx.topIncomeCategories[0].category} (+${ctx.topIncomeCategories[0].amountText}, ${ctx.topIncomeCategories[0].pct}%)`]
       : []),
-    `• Open IOUs: Lent ${ctx.lentText} | Borrowed ${ctx.borrowedText}`,
+    ...(ctx.topCategories[0]
+      ? [`• Top Expense Category: ${ctx.topCategories[0].category} (-${ctx.topCategories[0].amountText}, ${ctx.topCategories[0].pct}%)`]
+      : []),
   ].join('\n');
 }
 
@@ -730,11 +1044,11 @@ function detectLocalActions(question: string, ctx: FinancialAiContext): AiPropos
       label: 'Open Goals & IOUs',
       payload: { path: '/goals' },
     });
-  } else if (/\b(open|go to|show)\b.*\b(report|analytics|chart)\b/i.test(q)) {
+  } else if (/\b(open|go to|show|generate|view)\b.*\b(report|analytics|chart|trend)\b/i.test(q)) {
     actions.push({
       id: `act_nav_${Date.now()}`,
       type: 'navigate',
-      label: 'Open Reports',
+      label: 'Open Full Reports',
       payload: { path: '/analytics' },
     });
   } else if (/\b(open|go to|show)\b.*\b(setting|profile|theme)\b/i.test(q)) {
@@ -790,12 +1104,22 @@ export async function askFinancialAssistant(
   ctx: FinancialAiContext,
   history: AiChatMessage[]
 ): Promise<{ content: string; source: 'cloud' | 'local'; note?: string; actions?: AiProposedAction[] }> {
-  const systemPrompt = `You are Hisaably AI, a smart, action-capable personal finance assistant built into the Hisaably Cashbook app.
+  const systemPrompt = `You are Hisaably AI, a focused personal finance analyst specializing in INCOME, EXPENSES, and FINANCIAL REPORTS inside the Hisaably Cashbook app.
 You can reply in English, Somali, or Arabic — match the user's language.
-Keep answers concise, helpful, and directly grounded in the user's live cashbook data below. Never invent transactions.
+Keep answers concise, structured, and strictly grounded in the user's live cashbook data below. Never invent transactions or numbers.
+
+CORE FOCUS (INCOME, EXPENSES & REPORTS):
+1. Income Analysis: Highlight total Cash In, top income sources (category + % share), largest income entry, and income consistency.
+2. Expense Analysis: Highlight total Cash Out, top spending categories (category + % share), daily average burn, largest expense, and specific areas to trim.
+3. Financial Reports: When asked for a report, summary, or trend, present a clean structured report with:
+   - This Month: Income vs Expense vs Net Cash Flow & Savings Rate
+   - All-Time Totals: Cash In, Cash Out, Net Balance
+   - Top Income Sources & Top Expense Categories
+   - Month-over-Month Trend (from the 6-month report data)
+   - Clear 1–2 actionable next steps.
 
 APP INTERACTION CAPABILITY:
-When the user asks to perform an action (log a transaction, set a monthly budget, create a savings goal, record an IOU, switch theme, switch cashbook, or open a screen), include one or more [ACTION]{...}[/ACTION] JSON blocks at the end of your reply using ONLY these schemas:
+When the user asks to perform an action (log income/expense, open Reports/Transactions, set a budget, create a goal, record an IOU, switch theme, or switch cashbook), include one or more [ACTION]{...}[/ACTION] JSON blocks at the end of your reply using ONLY these schemas:
 - Log transaction: [ACTION]{"type":"add_transaction","label":"Save $15 Coffee (Cash Out)","payload":{"kind":"expense","title":"Coffee","amount":15,"category":"Coffee & Tea","accountName":"Cash","date":"${ctx.today}"}}[/ACTION]
 - Set budget: [ACTION]{"type":"set_budget","label":"Set Groceries budget to $250","payload":{"category":"Groceries","amount":250}}[/ACTION]
 - Create goal: [ACTION]{"type":"create_goal","label":"Create Emergency Fund ($1,000)","payload":{"name":"Emergency Fund","targetAmount":1000,"savedAmount":0}}[/ACTION]

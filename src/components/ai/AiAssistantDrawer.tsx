@@ -30,6 +30,7 @@ import {
 import {
   AI_MODELS,
   askFinancialAssistant,
+  buildFinancialAiContext,
   getAiConfig,
   parseNaturalTransactions,
   resetAiConfig,
@@ -55,10 +56,10 @@ interface AiAssistantDrawerProps {
 }
 
 const QUICK_PROMPTS = [
-  'Analyze my spending this month',
-  'Where can I save 20% next month?',
-  'Am I close to any budget limit?',
-  'Summarize my wallets & IOUs',
+  'Generate my Income & Expense report',
+  'Break down my income sources this month',
+  'Analyze my top expenses & where to cut',
+  'Compare my monthly income vs expense trend',
 ];
 
 const QUICK_ADD_EXAMPLES = [
@@ -110,157 +111,35 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
   const today = toISODate(new Date());
   const thisMonth = today.slice(0, 7);
 
-  const financialCtx = useMemo<FinancialAiContext>(() => {
-    const bookTxs =
-      activeBookId === 'all'
-        ? personalTransactions
-        : personalTransactions.filter((t) => (t.bookId || DEFAULT_BOOK_ID) === activeBookId);
-    const bookName =
-      activeBookId === 'all'
-        ? 'All Cashbooks'
-        : cashBooks.find((b) => b.id === activeBookId)?.name || 'Personal Book';
-
-    const monthTxs = bookTxs.filter((t) => t.date.startsWith(thisMonth));
-    const monthIn = monthTxs
-      .filter((t) => t.kind === 'income')
-      .reduce((s, t) => s + t.amount, 0);
-    const monthOut = monthTxs
-      .filter((t) => t.kind === 'expense')
-      .reduce((s, t) => s + t.amount, 0);
-    const totalIn = bookTxs.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
-    const totalOut = bookTxs.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
-    const netCash = totalIn - totalOut;
-    const savingsRate = monthIn > 0 ? Math.round(((monthIn - monthOut) / monthIn) * 100) : 0;
-    const dayOfMonth = Math.max(1, new Date().getDate());
-    const dailyAvg = Math.round(monthOut / dayOfMonth);
-
-    const catTotals = new Map<string, number>();
-    let largestExpTx: (typeof monthTxs)[number] | undefined;
-    for (const tx of monthTxs) {
-      if (tx.kind === 'expense') {
-        catTotals.set(tx.category, (catTotals.get(tx.category) || 0) + tx.amount);
-        if (!largestExpTx || tx.amount > largestExpTx.amount) largestExpTx = tx;
-      }
-    }
-
-    const topCategories = [...catTotals.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([category, amount]) => ({
-        category,
-        amount,
-        amountText: formatMoney(amount, currency),
-        pct: monthOut > 0 ? Math.round((amount / monthOut) * 100) : 0,
-      }));
-
-    // Wallet balances
-    const wallets = accounts.map((acc) => {
-      let bal = acc.openingBalance || 0;
-      for (const tx of bookTxs) {
-        if (tx.kind === 'income' && tx.accountId === acc.id) bal += tx.amount;
-        else if (tx.kind === 'expense' && tx.accountId === acc.id) bal -= tx.amount;
-        else if (tx.kind === 'transfer') {
-          if (tx.accountId === acc.id) bal -= tx.amount;
-          if (tx.toAccountId === acc.id) bal += tx.amount;
-        }
-      }
-      return { name: acc.name, balanceText: formatMoney(bal, currency) };
-    });
-
-    const budgets = personalBudgets.map((b) => {
-      const spent = catTotals.get(b.category) || 0;
-      const pct = b.monthlyLimit > 0 ? Math.round((spent / b.monthlyLimit) * 100) : 0;
-      return {
-        category: b.category,
-        spentText: formatMoney(spent, currency),
-        limitText: formatMoney(b.monthlyLimit, currency),
-        pct,
-      };
-    });
-
-    const goals = personalGoals.map((g) => ({
-      name: g.name,
-      savedText: formatMoney(g.savedAmount, currency),
-      targetText: formatMoney(g.targetAmount, currency),
-      pct: g.targetAmount > 0 ? Math.round((g.savedAmount / g.targetAmount) * 100) : 0,
-    }));
-
-    const openDebts = personalDebts.filter((d) => d.status !== 'settled');
-    const lent = openDebts.filter((d) => d.direction === 'lent').reduce((s, d) => s + d.amount, 0);
-    const borrowed = openDebts.filter((d) => d.direction === 'borrowed').reduce((s, d) => s + d.amount, 0);
-
-    const netCashText = formatMoney(netCash, currency);
-    const monthInText = formatMoney(monthIn, currency);
-    const monthOutText = formatMoney(monthOut, currency);
-    const monthNetText = formatMoney(monthIn - monthOut, currency, { showSign: true });
-    const dailyAvgSpendText = formatMoney(dailyAvg, currency);
-    const lentText = formatMoney(lent, currency);
-    const borrowedText = formatMoney(borrowed, currency);
-
-    const snapshotText = [
-      `Active Cashbook: ${bookName} | Currency: ${currency} | Month: ${thisMonth}`,
-      `Net Cash Balance: ${netCashText} (${bookTxs.length} total entries)`,
-      `This Month Cash In: ${monthInText} | Cash Out: ${monthOutText} | Net: ${monthNetText} | Savings Rate: ${savingsRate}% | Daily Avg Spend: ${dailyAvgSpendText}`,
-      `Wallets: ${wallets.map((w) => `${w.name} (${w.balanceText})`).join(', ') || 'None'}`,
-      `Top Expense Categories: ${topCategories.map((c) => `${c.category} ${c.amountText} (${c.pct}%)`).join(', ') || 'None'}`,
-      `Monthly Budgets: ${budgets.map((b) => `${b.category} ${b.spentText}/${b.limitText} (${b.pct}%)`).join('; ') || 'None'}`,
-      `Savings Goals: ${goals.map((g) => `${g.name} ${g.savedText}/${g.targetText} (${g.pct}%)`).join('; ') || 'None'}`,
-      `Open IOUs: Lent ${lentText}, Borrowed ${borrowedText}`,
-    ].join('\n');
-
-    return {
-      bookName,
+  const financialCtx = useMemo<FinancialAiContext>(
+    () =>
+      buildFinancialAiContext({
+        accounts,
+        personalTransactions,
+        personalBudgets,
+        personalGoals,
+        personalDebts,
+        cashBooks,
+        activeBookId,
+        currency,
+        thisMonth,
+        today,
+        incomeCategories: PERSONAL_INCOME_CATEGORIES,
+        expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+      }),
+    [
+      accounts,
+      activeBookId,
+      cashBooks,
       currency,
-      month: thisMonth,
-      netCashText,
-      monthIn,
-      monthOut,
-      monthInText,
-      monthOutText,
-      monthNetText,
-      savingsRate,
-      dailyAvgSpendText,
-      entryCount: bookTxs.length,
-      topCategories,
-      largestExpense: largestExpTx
-        ? {
-            title: largestExpTx.title,
-            category: largestExpTx.category,
-            amountText: formatMoney(largestExpTx.amount, currency),
-            date: largestExpTx.date,
-          }
-        : undefined,
-      wallets,
-      budgets,
-      goals,
-      lentText,
-      borrowedText,
-      recentTxLines: [...bookTxs]
-        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
-        .slice(0, 12)
-        .map(
-          (t) =>
-            `${t.date} | ${t.kind === 'income' ? '+' : t.kind === 'expense' ? '-' : '⇄'}${formatMoney(t.amount, currency)} | ${t.title} (${t.category}) · ${t.accountName}`
-        ),
-      availableBooks: cashBooks.map((b) => ({ id: b.id, name: b.name })),
-      availableWallets: accounts.map((a) => a.name),
-      incomeCategories: PERSONAL_INCOME_CATEGORIES,
-      expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+      personalBudgets,
+      personalDebts,
+      personalGoals,
+      personalTransactions,
+      thisMonth,
       today,
-      snapshotText,
-    };
-  }, [
-    accounts,
-    activeBookId,
-    cashBooks,
-    currency,
-    personalBudgets,
-    personalDebts,
-    personalGoals,
-    personalTransactions,
-    thisMonth,
-    today,
-  ]);
+    ]
+  );
 
   if (!open) return null;
 
@@ -626,8 +505,8 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
               {messages.length === 0 ? (
                 <div className="space-y-3 py-2">
                   <div className="p-3.5 rounded-2xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] text-xs text-[var(--text-secondary)] leading-relaxed">
-                    Ask anything about <strong>{financialCtx.bookName}</strong> in{' '}
-                    <strong>English, Somali, or Arabic</strong> — works with Cloud AI and automatic instant offline intelligence.
+                    Focused on <strong>Income, Expenses &amp; Reports</strong> for <strong>{financialCtx.bookName}</strong> in{' '}
+                    <strong>English, Somali, or Arabic</strong> — works with Cloud AI and instant offline intelligence.
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {QUICK_PROMPTS.map((prompt) => (
