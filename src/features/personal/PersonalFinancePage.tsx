@@ -85,6 +85,13 @@ import { formatMoney, fromMinorUnits, toMinorUnits } from '../../lib/formatting/
 import { db } from '../../services/database/db';
 import { uid } from '../../services/database/engine';
 import {
+  clearRecycleBin,
+  listRecycleBin,
+  moveToRecycleBin,
+  removeFromRecycleBin,
+  type RecycleBinItem,
+} from '../../services/database/recycleBin';
+import {
   DEFAULT_BOOK_ID,
   ensureDefaultCashBook,
   PERSONAL_EXPENSE_CATEGORIES,
@@ -436,7 +443,10 @@ export function PersonalFinancePage({
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [lastDeletedTx, setLastDeletedTx] = useState<PersonalTransaction | null>(null);
+  const [lastDeletedBinItem, setLastDeletedBinItem] = useState<RecycleBinItem | null>(null);
+  const [undoSecondsLeft, setUndoSecondsLeft] = useState<number>(0);
+  const [recycleBinOpen, setRecycleBinOpen] = useState(false);
+  const [recycleBinItems, setRecycleBinItems] = useState<RecycleBinItem[]>(() => listRecycleBin());
   const [reportPreset, setReportPreset] = useState<'this_week' | 'this_month' | 'last_month' | 'all'>('this_month');
   const [txSort, setTxSort] = useState<'newest' | 'oldest' | 'highest'>('newest');
   const [txFiltersOpen, setTxFiltersOpen] = useState(false);
@@ -448,22 +458,55 @@ export function PersonalFinancePage({
   const [privacyPolicyOpen, setPrivacyPolicyOpen] = useState(false);
   const [logoutWarningMode, setLogoutWarningMode] = useState<'signout' | 'switch' | null>(null);
 
-  const showToast = (msg: string, deletedTx: PersonalTransaction | null = null) => {
-    setLastDeletedTx(deletedTx);
+  const showToast = (msg: string, deletedBinItem: RecycleBinItem | null = null) => {
+    setLastDeletedBinItem(deletedBinItem);
     setToastMsg(msg);
-    window.setTimeout(() => {
-      setToastMsg((prev) => (prev === msg ? null : prev));
-    }, 3500);
+    if (deletedBinItem) {
+      setUndoSecondsLeft(3);
+      window.setTimeout(() => {
+        setToastMsg((prev) => (prev === msg ? null : prev));
+        setLastDeletedBinItem((prev) => (prev?.id === deletedBinItem.id ? null : prev));
+        setUndoSecondsLeft(0);
+      }, 3000);
+    } else {
+      setUndoSecondsLeft(0);
+      window.setTimeout(() => {
+        setToastMsg((prev) => (prev === msg ? null : prev));
+      }, 3000);
+    }
+  };
+
+  useEffect(() => {
+    if (undoSecondsLeft <= 0) return;
+    const timer = window.setTimeout(() => {
+      setUndoSecondsLeft((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [undoSecondsLeft]);
+
+  const restoreRecycleBinItem = async (item: RecycleBinItem) => {
+    if (item.kind === 'transaction') {
+      await db.personalTransactions.put(item.data as PersonalTransaction);
+    } else if (item.kind === 'budget') {
+      await db.personalBudgets.put(item.data as PersonalBudget);
+    } else if (item.kind === 'goal') {
+      await db.personalGoals.put(item.data as PersonalGoal);
+    } else if (item.kind === 'debt') {
+      await db.personalDebts.put(item.data as PersonalDebt);
+    }
+    removeFromRecycleBin(item.id);
+    setRecycleBinItems(listRecycleBin());
+    await refresh();
   };
 
   const handleUndoDelete = async () => {
-    if (!lastDeletedTx) return;
-    const txToRestore = lastDeletedTx;
-    setLastDeletedTx(null);
+    if (!lastDeletedBinItem) return;
+    const toRestore = lastDeletedBinItem;
+    setLastDeletedBinItem(null);
+    setUndoSecondsLeft(0);
     setToastMsg(null);
-    await db.personalTransactions.put(txToRestore);
-    await refresh();
-    showToast(`Restored "${txToRestore.title}"`);
+    await restoreRecycleBinItem(toRestore);
+    showToast(`Restored "${toRestore.label}"`);
   };
 
   // Profile Settings Form
@@ -2256,6 +2299,97 @@ export function PersonalFinancePage({
         </form>
       </Dialog>
 
+      <Dialog
+        open={recycleBinOpen}
+        onClose={() => setRecycleBinOpen(false)}
+        title={`Recycle Bin (${recycleBinItems.length})`}
+      >
+        <div className="space-y-3">
+          <p className="text-xs text-[var(--text-secondary)]">
+            Deleted items are kept here for 30 days so you can restore them anytime.
+          </p>
+
+          {recycleBinItems.length === 0 ? (
+            <div className="py-8 text-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-elevated)]/40">
+              <Trash2 className="w-7 h-7 mx-auto text-[var(--text-muted)] mb-2 opacity-60" />
+              <div className="text-sm font-semibold text-[var(--text)]">Recycle Bin is empty</div>
+              <div className="text-xs text-[var(--text-muted)] mt-0.5">
+                Deleted transactions, budgets, goals, and IOUs will appear here.
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+              {recycleBinItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/60 flex items-center justify-between gap-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--primary-soft)] text-[var(--primary)]">
+                        {item.kind}
+                      </span>
+                      <span className="font-semibold text-xs sm:text-sm text-[var(--text)] truncate">
+                        {item.label}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+                      {item.summary} · Deleted {new Date(item.deletedAt).toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={async () => {
+                        await restoreRecycleBinItem(item);
+                        showToast(`Restored "${item.label}"`);
+                      }}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Restore
+                    </Button>
+                    <button
+                      type="button"
+                      title="Delete permanently"
+                      onClick={() => {
+                        removeFromRecycleBin(item.id);
+                        setRecycleBinItems(listRecycleBin());
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+            {recycleBinItems.length > 0 ? (
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => {
+                  clearRecycleBin();
+                  setRecycleBinItems([]);
+                  showToast('Recycle Bin emptied');
+                }}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Empty Bin
+              </Button>
+            ) : (
+              <span />
+            )}
+            <Button size="sm" variant="secondary" onClick={() => setRecycleBinOpen(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
       {toastMsg && (
         <div
           role="status"
@@ -2263,13 +2397,13 @@ export function PersonalFinancePage({
         >
           <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />
           <span>{toastMsg}</span>
-          {lastDeletedTx && (
+          {lastDeletedBinItem && (
             <button
               type="button"
               onClick={() => void handleUndoDelete()}
-              className="text-[var(--primary)] font-bold underline hover:opacity-80"
+              className="px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] font-bold hover:opacity-85 shrink-0"
             >
-              Undo
+              Undo {undoSecondsLeft > 0 ? `(${undoSecondsLeft}s)` : ''}
             </button>
           )}
         </div>
@@ -2349,6 +2483,23 @@ export function PersonalFinancePage({
             >
               <Printer className="w-3.5 h-3.5" />
             </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setRecycleBinItems(listRecycleBin());
+                setRecycleBinOpen(true);
+              }}
+              aria-label="Recycle Bin"
+              title="Recycle Bin"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {recycleBinItems.length > 0 && (
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+                  {recycleBinItems.length}
+                </span>
+              )}
+            </Button>
           </div>
         </div>
 
@@ -2358,6 +2509,17 @@ export function PersonalFinancePage({
             subtitle="Cash In (+), Cash Out (−), and live running balance per entry"
             actions={
               <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setRecycleBinItems(listRecycleBin());
+                    setRecycleBinOpen(true);
+                  }}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Recycle Bin{recycleBinItems.length > 0 ? ` (${recycleBinItems.length})` : ''}
+                </Button>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -2899,9 +3061,16 @@ export function PersonalFinancePage({
                         title="Delete"
                         onClick={async () => {
                           const { runningBalance: _rb, ...rawTx } = tx;
+                          const binItem = moveToRecycleBin({
+                            kind: 'transaction',
+                            label: tx.title,
+                            summary: `${tx.kind === 'income' ? '+' : tx.kind === 'expense' ? '-' : '⇄'}${formatMoney(tx.amount, currency)} · ${tx.category} · ${tx.date}`,
+                            data: rawTx,
+                          });
+                          setRecycleBinItems(listRecycleBin());
                           await db.personalTransactions.delete(tx.id);
                           await refresh();
-                          showToast(`Deleted "${tx.title}"`, rawTx);
+                          showToast(`Moved "${tx.title}" to Recycle Bin`, binItem);
                         }}
                       >
                         <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
@@ -3236,9 +3405,16 @@ export function PersonalFinancePage({
                         type="button"
                         title="Delete Budget"
                         onClick={async () => {
+                          const binItem = moveToRecycleBin({
+                            kind: 'budget',
+                            label: `${b.category} Budget`,
+                            summary: `Limit ${formatMoney(b.monthlyLimit, currency)} · ${b.month}`,
+                            data: b,
+                          });
+                          setRecycleBinItems(listRecycleBin());
                           await db.personalBudgets.delete(b.id);
                           await refresh();
-                          showToast(`Deleted ${b.category} budget`);
+                          showToast(`Moved ${b.category} budget to Recycle Bin`, binItem);
                         }}
                         className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--text-muted)] hover:text-[var(--danger)]"
                       >
@@ -3395,8 +3571,16 @@ export function PersonalFinancePage({
                         size="sm"
                         variant="ghost"
                         onClick={async () => {
+                          const binItem = moveToRecycleBin({
+                            kind: 'goal',
+                            label: g.name,
+                            summary: `${formatMoney(g.savedAmount, currency)} / ${formatMoney(g.targetAmount, currency)}`,
+                            data: g,
+                          });
+                          setRecycleBinItems(listRecycleBin());
                           await db.personalGoals.delete(g.id);
                           await refresh();
+                          showToast(`Moved "${g.name}" to Recycle Bin`, binItem);
                         }}
                       >
                         <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
@@ -3505,8 +3689,16 @@ export function PersonalFinancePage({
                         size="sm"
                         variant="ghost"
                         onClick={async () => {
+                          const binItem = moveToRecycleBin({
+                            kind: 'debt',
+                            label: d.personName,
+                            summary: `${d.direction === 'lent' ? 'Lent' : 'Borrowed'} ${formatMoney(d.amount, currency)}`,
+                            data: d,
+                          });
+                          setRecycleBinItems(listRecycleBin());
                           await db.personalDebts.delete(d.id);
                           await refresh();
+                          showToast(`Moved "${d.personName}" IOU to Recycle Bin`, binItem);
                         }}
                       >
                         <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
@@ -4783,10 +4975,22 @@ export function PersonalFinancePage({
                     Export all personal cashbook entries, budgets, goals, and IOUs to JSON, restore from a backup file, or clear sample data.
                   </p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <Button size="sm" variant="secondary" onClick={() => setBackupOpen(true)} className="w-full">
                     <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
                     Backup &amp; Reset
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setRecycleBinItems(listRecycleBin());
+                      setRecycleBinOpen(true);
+                    }}
+                    className="w-full"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    Recycle Bin ({recycleBinItems.length})
                   </Button>
                   <label className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] hover:border-[var(--primary)] text-xs font-semibold text-[var(--text)] cursor-pointer transition-colors">
                     <Upload className="w-3.5 h-3.5 text-[var(--primary)]" />
