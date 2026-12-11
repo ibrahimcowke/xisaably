@@ -67,6 +67,28 @@ public class WalletListenerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void scheduleDailyReminder(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+        int hour = call.getInt("hour", 20);
+        int minute = call.getInt("minute", 0);
+        DailyReminderReceiver.schedule(getContext(), enabled, hour, minute);
+        JSObject ret = new JSObject();
+        ret.put("scheduled", enabled);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void sendTestReminder(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && !WalletPopupNotifier.canPost(getContext()) && getActivity() != null) {
+            getActivity().requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 7310);
+        }
+        DailyReminderReceiver.showReminderNow(getContext());
+        JSObject ret = new JSObject();
+        ret.put("sent", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void openNotificationSettings(PluginCall call) {
         try {
             Intent intent;

@@ -1,0 +1,161 @@
+package com.hisaably.cashbook;
+
+import android.Manifest;
+import android.app.AlarmManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
+import java.util.Calendar;
+
+/**
+ * Fires a friendly daily reminder notification ("Did you make any transaction today?")
+ * so users remember to log their daily cash in and expenses.
+ */
+public class DailyReminderReceiver extends BroadcastReceiver {
+
+    public static final String CHANNEL_ID = "hisaably_daily_reminders";
+    private static final int NOTIFICATION_ID = 42001;
+    private static final int ALARM_REQUEST_CODE = 42002;
+    private static final String PREFS_NAME = "hisaably_daily_reminder_prefs";
+    private static final String KEY_ENABLED = "enabled";
+    private static final String KEY_HOUR = "hour";
+    private static final String KEY_MINUTE = "minute";
+
+    private static final String[][] MESSAGES = new String[][] {
+        {
+            "Did you make any transaction today?",
+            "Take 10 seconds to log today's Cash In or Cash Out so your balance stays accurate."
+        },
+        {
+            "Quick evening check-in",
+            "Did you pay with EVC Plus, JEEB, eDahab, or Cash today? Tap to record it before you forget!"
+        },
+        {
+            "Keep your cashbook up to date",
+            "Any coffee, groceries, transport, or income from today? Log it now in Hisaably."
+        },
+        {
+            "Don't lose track of today's spending",
+            "A quick entry today makes your monthly Income & Expense report much smarter."
+        },
+    };
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (context == null) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (!prefs.getBoolean(KEY_ENABLED, true)) {
+            return;
+        }
+        showReminderNow(context);
+    }
+
+    public static void ensureChannel(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager nm = context.getSystemService(NotificationManager.class);
+        if (nm == null || nm.getNotificationChannel(CHANNEL_ID) != null) return;
+        NotificationChannel channel = new NotificationChannel(
+            CHANNEL_ID,
+            "Daily Transaction Reminders",
+            NotificationManager.IMPORTANCE_DEFAULT
+        );
+        channel.setDescription("Friendly daily reminders to log your income and expenses");
+        channel.enableVibration(true);
+        nm.createNotificationChannel(channel);
+    }
+
+    public static void showReminderNow(Context context) {
+        if (context == null) return;
+        if (Build.VERSION.SDK_INT >= 33
+            && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            return;
+        }
+
+        ensureChannel(context);
+
+        int idx = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % MESSAGES.length;
+        String title = MESSAGES[idx][0];
+        String body = MESSAGES[idx][1];
+
+        Intent openIntent = new Intent(context, MainActivity.class);
+        openIntent.setFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP
+        );
+        PendingIntent pi = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_wallet)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(pi);
+
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build());
+        } catch (SecurityException ignored) {
+            // ignore if permission revoked
+        }
+    }
+
+    public static void schedule(Context context, boolean enabled, int hour, int minute) {
+        if (context == null) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit()
+            .putBoolean(KEY_ENABLED, enabled)
+            .putInt(KEY_HOUR, hour)
+            .putInt(KEY_MINUTE, minute)
+            .apply();
+
+        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager == null) return;
+
+        Intent intent = new Intent(context, DailyReminderReceiver.class);
+        PendingIntent pi = PendingIntent.getBroadcast(
+            context,
+            ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        alarmManager.cancel(pi);
+        if (!enabled) return;
+
+        ensureChannel(context);
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.HOUR_OF_DAY, Math.max(0, Math.min(23, hour)));
+        cal.set(Calendar.MINUTE, Math.max(0, Math.min(59, minute)));
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        if (cal.getTimeInMillis() <= System.currentTimeMillis()) {
+            cal.add(Calendar.DAY_OF_YEAR, 1);
+        }
+
+        alarmManager.setInexactRepeating(
+            AlarmManager.RTC_WAKEUP,
+            cal.getTimeInMillis(),
+            AlarmManager.INTERVAL_DAY,
+            pi
+        );
+    }
+}

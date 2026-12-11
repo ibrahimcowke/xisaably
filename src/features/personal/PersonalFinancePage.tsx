@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Award,
   Baby,
+  BellRing,
   BookOpen,
   Briefcase,
   Building2,
@@ -69,6 +70,16 @@ import { FONT_OPTIONS, THEME_OPTIONS, useTheme } from '../../app/providers/Theme
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { DonutChart } from '../../components/charts/DonutChart';
 import { TrendChart } from '../../components/charts/TrendChart';
+import { DailyReminderCard } from '../../components/financial/DailyReminderCard';
+import {
+  dismissReminderForToday,
+  getDailyReminderSettings,
+  isReminderDismissedForToday,
+  saveDailyReminderSettings,
+  syncDailyReminderSchedule,
+  triggerTestReminderNotification,
+  type DailyReminderSettings,
+} from '../../services/reminders/dailyReminder';
 import { clearAppPin, hasAppPin, lockAppNow, setAppPin } from '../../components/security/AppLockGate';
 import { SignOutWarningDialog } from '../../components/security/SignOutWarningDialog';
 import { ProfileAvatar } from '../../components/ui/ProfileAvatar';
@@ -457,6 +468,17 @@ export function PersonalFinancePage({
   const [pinMsg, setPinMsg] = useState<string | null>(null);
   const [privacyPolicyOpen, setPrivacyPolicyOpen] = useState(false);
   const [logoutWarningMode, setLogoutWarningMode] = useState<'signout' | 'switch' | null>(null);
+  const [reminderSettings, setReminderSettings] = useState<DailyReminderSettings>(() =>
+    getDailyReminderSettings()
+  );
+  const [reminderDismissedToday, setReminderDismissedToday] = useState(() =>
+    isReminderDismissedForToday(toISODate(new Date()))
+  );
+  const [reminderTestMsg, setReminderTestMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    syncDailyReminderSchedule();
+  }, []);
 
   const showToast = (msg: string, deletedBinItem: RecycleBinItem | null = null) => {
     setLastDeletedBinItem(deletedBinItem);
@@ -4550,6 +4572,88 @@ export function PersonalFinancePage({
                 )}
               </div>
             </FinancialCard>
+
+            {/* Daily Transaction Reminders */}
+            <FinancialCard
+              title="Daily Transaction Reminders"
+              subtitle="Pretty daily check-in alerts so you never forget to log today's cash in or expenses"
+              action={
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={reminderSettings.enabled}
+                  onClick={() => {
+                    const next = saveDailyReminderSettings({ enabled: !reminderSettings.enabled });
+                    setReminderSettings(next);
+                  }}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    reminderSettings.enabled ? 'bg-[var(--primary)]' : 'bg-[var(--border)]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      reminderSettings.enabled ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              }
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/70">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                      <BellRing className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[var(--text)]">
+                        {reminderSettings.enabled ? 'Daily Reminder Active' : 'Reminders Paused'}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        Asks “Did you make any transaction today?” at your chosen time
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="time"
+                    aria-label="Daily reminder time"
+                    value={`${String(reminderSettings.hour).padStart(2, '0')}:${String(reminderSettings.minute).padStart(2, '0')}`}
+                    onChange={(e) => {
+                      const [hStr, mStr] = e.target.value.split(':');
+                      const hour = Number(hStr);
+                      const minute = Number(mStr);
+                      if (Number.isFinite(hour) && Number.isFinite(minute)) {
+                        const next = saveDailyReminderSettings({ hour, minute });
+                        setReminderSettings(next);
+                      }
+                    }}
+                    className="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-mono-num text-[var(--text)]"
+                  />
+                </div>
+
+                {reminderTestMsg && (
+                  <div className="p-2.5 rounded-xl bg-[var(--primary-soft)] text-xs font-medium text-[var(--primary)]">
+                    {reminderTestMsg}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    Also shows a smart check-in card when no entries exist today.
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={async () => {
+                      const msg = await triggerTestReminderNotification();
+                      setReminderTestMsg(msg);
+                    }}
+                  >
+                    <BellRing className="w-3.5 h-3.5" />
+                    Test Reminder
+                  </Button>
+                </div>
+              </div>
+            </FinancialCard>
           </div>
         )}
 
@@ -5090,8 +5194,22 @@ export function PersonalFinancePage({
         ? `Outflow exceeds inflow this month (avg ${formatMoney(dailyAvgSpend, currency)}/day) — review your budgets.`
         : `Positive cashflow (${summary.savingsRate}% saved) · Avg spend ${formatMoney(dailyAvgSpend, currency)}/day.`;
 
+  const todayTxCount = scopedTransactions.filter((t) => t.date === today).length;
+
   return (
     <div className="space-y-4 sm:space-y-5">
+      {reminderSettings.enabled && !reminderDismissedToday && todayTxCount === 0 && (
+        <DailyReminderCard
+          today={today}
+          onAddIncome={() => openTxModal('income')}
+          onAddExpense={() => openTxModal('expense')}
+          onOpenAi={() => navigate('/ai')}
+          onDismissToday={() => {
+            dismissReminderForToday(today);
+            setReminderDismissedToday(true);
+          }}
+        />
+      )}
       {/* Unified Desktop Welcome & Quick Action Panel */}
       <div className="hidden sm:block rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">

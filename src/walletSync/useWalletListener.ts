@@ -8,6 +8,8 @@ interface WalletListenerPlugin {
   requestPopupPermission(): Promise<{ popupsGranted: boolean }>;
   openNotificationSettings(): Promise<{ opened: boolean }>;
   consumeQueuedAlerts(): Promise<{ alerts: RawWalletAlert[] }>;
+  scheduleDailyReminder(opts: { enabled: boolean; hour: number; minute: number }): Promise<{ scheduled: boolean }>;
+  sendTestReminder(): Promise<{ sent: boolean }>;
   addListener(
     eventName: 'walletAlert',
     listenerFunc: (alert: RawWalletAlert) => void
@@ -52,6 +54,29 @@ export async function openWalletNotificationSettings(): Promise<void> {
     await WalletListener.openNotificationSettings();
   } catch {
     // ignore on unsupported platforms
+  }
+}
+
+export async function scheduleNativeDailyReminder(
+  enabled: boolean,
+  hour: number,
+  minute: number
+): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await WalletListener.scheduleDailyReminder({ enabled, hour, minute });
+  } catch {
+    // ignore on unsupported platforms
+  }
+}
+
+export async function sendNativeTestReminder(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    await WalletListener.sendTestReminder();
+    return true;
+  } catch {
+    return false;
   }
 }
 
