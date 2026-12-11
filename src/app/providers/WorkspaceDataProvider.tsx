@@ -561,6 +561,29 @@ export function WorkspaceDataProvider({ children }: { children: React.ReactNode 
     pushCloudNow,
   ]);
 
+  // Auto-pull newer cloud changes when returning to the app/tab (throttled to 30s)
+  const lastFocusPullRef = useRef<number>(0);
+  useEffect(() => {
+    if (!firebaseUser || !isOnline) return;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastFocusPullRef.current < 30_000) return;
+      if (isSyncingRef.current) return;
+      lastFocusPullRef.current = now;
+      void pullIfCloudNewer(firebaseUser.uid, lastCloudSyncRef.current).then(async (pulledTs) => {
+        if (pulledTs) {
+          skipAutoPushRef.current = true;
+          recordSyncSuccess(pulledTs);
+          await refreshAuth();
+          await refresh();
+        }
+      }).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [firebaseUser, isOnline, recordSyncSuccess, refresh, refreshAuth]);
+
   // Live cross-device sync: auto-pull when returning to app/tab, reconnecting, or every 15s while visible
   useEffect(() => {
     if (!firebaseUser || !isOnline) return;

@@ -571,6 +571,8 @@ export function PersonalFinancePage({
   const [txDate, setTxDate] = useState(today);
   const [txRecurring, setTxRecurring] = useState<'none' | 'weekly' | 'monthly'>('none');
   const [txNotes, setTxNotes] = useState('');
+  const [txCategoryTouched, setTxCategoryTouched] = useState(false);
+  const [txWalletTouched, setTxWalletTouched] = useState(false);
   const [txErrors, setTxErrors] = useState<
     Partial<Record<'title' | 'category' | 'amount' | 'accountId' | 'toAccountId' | 'date', string>>
   >({});
@@ -831,6 +833,8 @@ export function PersonalFinancePage({
     setTxAccountId(accounts[0]?.id || '');
     setTxToAccountId(accounts[1]?.id || accounts[0]?.id || '');
     setTxBookId(activeBookId === 'all' ? cashBooks[0]?.id || DEFAULT_BOOK_ID : activeBookId);
+    setTxCategoryTouched(false);
+    setTxWalletTouched(false);
   };
 
   const openEditTx = (tx: PersonalTransaction) => {
@@ -1416,12 +1420,30 @@ export function PersonalFinancePage({
                 setTxTitle(nextTitle);
                 if (txErrors.title) setTxErrors((prev) => ({ ...prev, title: undefined }));
                 if (!editingTx && txModalKind && txModalKind !== 'transfer') {
+                  const needle = nextTitle.trim().toLowerCase();
                   const opts =
                     txModalKind === 'income'
                       ? PERSONAL_INCOME_CATEGORIES
                       : PERSONAL_EXPENSE_CATEGORIES;
-                  const suggested = suggestCategoryFromTitle(nextTitle, opts);
-                  if (suggested) setTxCategory(suggested);
+                  const historyMatch =
+                    needle.length >= 2
+                      ? personalTransactions.find(
+                          (t) =>
+                            t.kind === txModalKind &&
+                            t.title.trim().toLowerCase().includes(needle)
+                        )
+                      : undefined;
+                  if (!txCategoryTouched) {
+                    if (historyMatch && opts.includes(historyMatch.category)) {
+                      setTxCategory(historyMatch.category);
+                    } else {
+                      const suggested = suggestCategoryFromTitle(nextTitle, opts);
+                      if (suggested) setTxCategory(suggested);
+                    }
+                  }
+                  if (!txWalletTouched && historyMatch && accounts.some((a) => a.id === historyMatch.accountId)) {
+                    setTxAccountId(historyMatch.accountId);
+                  }
                 }
               }}
               placeholder={txModalKind === 'income' ? 'Monthly Salary' : 'Groceries / Uber / Dinner'}
@@ -1449,6 +1471,7 @@ export function PersonalFinancePage({
                   }
                   onChange={(val) => {
                     setTxCategory(val);
+                    setTxCategoryTouched(true);
                     if (txErrors.category) setTxErrors((prev) => ({ ...prev, category: undefined }));
                   }}
                 />
@@ -1527,6 +1550,7 @@ export function PersonalFinancePage({
                 value={txAccountId}
                 onChange={(e) => {
                   setTxAccountId(e.target.value);
+                  setTxWalletTouched(true);
                   if (txErrors.accountId || txErrors.toAccountId) {
                     setTxErrors((prev) => ({ ...prev, accountId: undefined, toAccountId: undefined }));
                   }

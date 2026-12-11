@@ -80,6 +80,27 @@ function matchDefaultAccount(provider: WalletProvider, accounts: Account[]): str
   return mobileAcc?.id || accounts[0].id;
 }
 
+function guessCategoryFromAlert(text: string, kind: 'income' | 'expense'): string {
+  const lower = text.toLowerCase();
+  if (kind === 'income') {
+    if (/\b(salary|payroll|mushahar)\b/i.test(lower)) return 'Salary';
+    if (/\b(freelance|client|project)\b/i.test(lower)) return 'Freelance';
+    if (/\b(rent|kira)\b/i.test(lower)) return 'Rental';
+    if (/\b(refund|return)\b/i.test(lower)) return 'Refunds';
+    if (/\b(gift|hadiyad)\b/i.test(lower)) return 'Gift';
+    return PERSONAL_INCOME_CATEGORIES[0];
+  }
+  if (/\b(coffee|tea|shaah|qaxwo|cafe)\b/i.test(lower)) return 'Coffee & Tea';
+  if (/\b(lunch|dinner|breakfast|food|restaurant|qado|casho)\b/i.test(lower)) return 'Food & Dining';
+  if (/\b(grocery|groceries|supermarket|market|raashin)\b/i.test(lower)) return 'Groceries';
+  if (/\b(rent|house|kira)\b/i.test(lower)) return 'Housing & Rent';
+  if (/\b(airtime|topup|top-up|data|hormuud|somtel|wifi|internet)\b/i.test(lower)) return 'Internet & Phone';
+  if (/\b(fuel|taxi|bajaj|bus|transport|uber)\b/i.test(lower)) return 'Transport & Fuel';
+  if (/\b(pharmacy|medicine|clinic|hospital|doctor|dawo)\b/i.test(lower)) return 'Pharmacy';
+  if (/\b(electric|water|utility|koronto|biyo)\b/i.test(lower)) return 'Utilities';
+  return PERSONAL_EXPENSE_CATEGORIES[0];
+}
+
 export function QuickTagSheet({
   item,
   totalQueued,
@@ -101,8 +122,8 @@ export function QuickTagSheet({
       parsed.counterpartyPhone ||
       `${PROVIDER_META[parsed.provider].label} ${initialKind === 'income' ? 'Receipt' : 'Payment'}`
   );
-  const [category, setCategory] = useState<string>(
-    initialKind === 'income' ? PERSONAL_INCOME_CATEGORIES[0] : PERSONAL_EXPENSE_CATEGORIES[0]
+  const [category, setCategory] = useState<string>(() =>
+    guessCategoryFromAlert(`${parsed.title} ${parsed.rawText}`, initialKind)
   );
   const [accountId, setAccountId] = useState<string>(() =>
     matchDefaultAccount(parsed.provider, accounts)
@@ -126,7 +147,7 @@ export function QuickTagSheet({
         `${PROVIDER_META[parsed.provider].label} ${nextKind === 'income' ? 'Receipt' : 'Payment'}`
     );
     setCategory(
-      nextKind === 'income' ? PERSONAL_INCOME_CATEGORIES[0] : PERSONAL_EXPENSE_CATEGORIES[0]
+      guessCategoryFromAlert(`${parsed.title} ${parsed.rawText}`, nextKind)
     );
     setAccountId(matchDefaultAccount(parsed.provider, accounts));
     setNotes(parsed.referenceId ? `Ref: ${parsed.referenceId}` : '');
