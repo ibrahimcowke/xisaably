@@ -241,6 +241,17 @@ export function AiWorkspacePage() {
     setDrafts((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const hasQuickAddContent = Boolean(
+    quickInput.trim() || drafts.length > 0 || quickError || savedNotice
+  );
+
+  const handleResetQuickAdd = () => {
+    setQuickInput('');
+    setDrafts([]);
+    setQuickError(null);
+    setSavedNotice(null);
+  };
+
   const handleSaveAllDrafts = async () => {
     if (drafts.length === 0) return;
     const now = new Date().toISOString();
@@ -624,16 +635,29 @@ export function AiWorkspacePage() {
 
         {/* Right (5 cols): AI Quick Entry Panel */}
         <div className="xl:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs space-y-3.5">
-          <div className="flex items-center gap-2">
-            <span className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
-              <Wand2 className="w-4 h-4" />
-            </span>
-            <div>
-              <h2 className="font-display font-bold text-sm text-[var(--text)]">AI Quick Entry</h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Type, speak, or scan a receipt photo — edit &amp; save in 1 click
-              </p>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                <Wand2 className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-display font-bold text-sm text-[var(--text)]">AI Quick Entry</h2>
+                <p className="text-[11px] text-[var(--text-muted)] truncate">
+                  Type, speak, or scan a receipt photo — edit &amp; save in 1 click
+                </p>
+              </div>
             </div>
+            {hasQuickAddContent && (
+              <button
+                type="button"
+                onClick={handleResetQuickAdd}
+                title="Reset AI Quick Entry"
+                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text)] shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-1.5">

@@ -250,6 +250,17 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
     setDrafts((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const hasQuickAddContent = Boolean(
+    quickInput.trim() || drafts.length > 0 || quickError || savedNotice
+  );
+
+  const handleResetQuickAdd = () => {
+    setQuickInput('');
+    setDrafts([]);
+    setQuickError(null);
+    setSavedNotice(null);
+  };
+
   const handleSaveAllDrafts = async () => {
     if (drafts.length === 0) return;
     const now = new Date().toISOString();
@@ -337,6 +348,17 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 }}
                 aria-label="Clear chat"
                 title="New chat"
+                className="w-8 h-8 rounded-full flex items-center justify-center border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {tab === 'quickadd' && hasQuickAddContent && (
+              <button
+                type="button"
+                onClick={handleResetQuickAdd}
+                aria-label="Reset AI Quick Entry"
+                title="Reset Quick Entry"
                 className="w-8 h-8 rounded-full flex items-center justify-center border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -630,9 +652,21 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
           </>
         ) : (
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Type, speak, or scan a receipt photo in English, Somali, or Arabic. Edit any detail before saving.
-            </p>
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                Type, speak, or scan a receipt photo in English, Somali, or Arabic. Edit any detail before saving.
+              </p>
+              {hasQuickAddContent && (
+                <button
+                  type="button"
+                  onClick={handleResetQuickAdd}
+                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text)] shrink-0"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset
+                </button>
+              )}
+            </div>
 
             {/* Example chips */}
             <div className="flex flex-wrap gap-1.5">
