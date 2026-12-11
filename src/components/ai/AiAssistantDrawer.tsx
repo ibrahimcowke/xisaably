@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Camera,
   Check,
   Loader2,
+  Mic,
   Plus,
   RotateCcw,
   Send,
@@ -21,12 +23,18 @@ import { toISODate } from '../../lib/formatting/date';
 import { formatMoney, toMinorUnits } from '../../lib/formatting/money';
 import { executeAiAction } from '../../services/ai/aiActionExecutor';
 import {
+  isVoiceSupported,
+  readImageAsBase64,
+  startVoiceCapture,
+} from '../../services/ai/aiMediaHelpers';
+import {
   AI_MODELS,
   askFinancialAssistant,
   getAiConfig,
   parseNaturalTransactions,
   resetAiConfig,
   saveAiConfig,
+  scanReceiptImage,
   testAiConnection,
   type AiChatMessage,
   type AiProposedAction,
@@ -95,6 +103,8 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
   const [quickError, setQuickError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<ParsedTransactionDraft[]>([]);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [listeningChat, setListeningChat] = useState(false);
+  const [listeningQuick, setListeningQuick] = useState(false);
 
   const currency = activeBusiness?.currency || 'USD';
   const today = toISODate(new Date());
@@ -326,6 +336,28 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
       setDrafts(parsed);
     } catch (err) {
       setQuickError(err instanceof Error ? err.message : 'Could not understand that entry.');
+    } finally {
+      setQuickLoading(false);
+    }
+  };
+
+  const handleScanReceipt = async (file: File) => {
+    setQuickError(null);
+    setSavedNotice(null);
+    setDrafts([]);
+    setQuickLoading(true);
+    try {
+      const { base64, mimeType } = await readImageAsBase64(file);
+      const parsed = await scanReceiptImage(base64, mimeType, {
+        currency,
+        wallets: accounts.map((a) => a.name),
+        incomeCategories: PERSONAL_INCOME_CATEGORIES,
+        expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+        today,
+      });
+      setDrafts(parsed);
+    } catch (err) {
+      setQuickError(err instanceof Error ? err.message : 'Could not scan that receipt.');
     } finally {
       setQuickLoading(false);
     }
@@ -681,9 +713,32 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Ask about your cashflow, budgets, savings..."
+                placeholder="Ask about your cashflow, budgets, or tell AI what to do..."
                 className="flex-1 h-10 px-3.5 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] text-xs focus:outline-none focus:border-[var(--primary)]"
               />
+              {isVoiceSupported() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (listeningChat) return;
+                    setListeningChat(true);
+                    startVoiceCapture({
+                      onTranscript: (t) => setChatInput((prev) => (prev ? `${prev} ${t}` : t)),
+                      onError: (msg) => setChatNote(msg),
+                      onEnd: () => setListeningChat(false),
+                    });
+                  }}
+                  aria-label="Voice input"
+                  title="Speak to AI"
+                  className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                    listeningChat
+                      ? 'border-[var(--danger)] bg-red-500/15 text-[var(--danger)] animate-pulse'
+                      : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={chatLoading || !chatInput.trim()}
@@ -697,7 +752,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
         ) : (
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Type one or multiple lines in English, Somali, or Arabic. Edit any parsed detail before saving.
+              Type, speak, or scan a receipt photo in English, Somali, or Arabic. Edit any detail before saving.
             </p>
 
             {/* Example chips */}
@@ -722,23 +777,66 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
                 placeholder='e.g. "Spent 18.50 on lunch with EVC Plus" (one per line for multiple entries)'
                 className="w-full p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] text-xs focus:outline-none focus:border-[var(--primary)] resize-none"
               />
-              <button
-                type="submit"
-                disabled={quickLoading || !quickInput.trim()}
-                className="w-full h-10 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                {quickLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Parsing...
-                  </>
-                ) : (
-                  <>
-                    <Wand2 className="w-4 h-4" />
-                    Parse Entries
-                  </>
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={quickLoading || !quickInput.trim()}
+                  className="flex-1 h-10 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {quickLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="w-4 h-4" />
+                      Parse Entries
+                    </>
+                  )}
+                </button>
+                <label
+                  title="Scan Receipt or Bill Photo"
+                  className="h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] hover:border-[var(--primary)] text-xs font-semibold text-[var(--text)] flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Camera className="w-4 h-4 text-[var(--primary)]" />
+                  <span>Scan</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="sr-only"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleScanReceipt(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {isVoiceSupported() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (listeningQuick) return;
+                      setListeningQuick(true);
+                      startVoiceCapture({
+                        onTranscript: (t) => setQuickInput((prev) => (prev ? `${prev}\n${t}` : t)),
+                        onError: (msg) => setQuickError(msg),
+                        onEnd: () => setListeningQuick(false),
+                      });
+                    }}
+                    aria-label="Voice Quick Entry"
+                    title="Speak entry"
+                    className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                      listeningQuick
+                        ? 'border-[var(--danger)] bg-red-500/15 text-[var(--danger)] animate-pulse'
+                        : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <Mic className="w-4 h-4" />
+                  </button>
                 )}
-              </button>
+              </div>
             </form>
 
             {quickError && (

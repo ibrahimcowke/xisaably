@@ -15,7 +15,9 @@ export interface AiProposedAction {
     | 'add_iou'
     | 'navigate'
     | 'switch_theme'
-    | 'switch_book';
+    | 'switch_book'
+    | 'create_wallet'
+    | 'toggle_privacy';
   label: string;
   applied?: boolean;
   payload: Record<string, unknown>;
@@ -144,6 +146,129 @@ export function resetAiConfig(): AiConfig {
     // ignore storage errors
   }
   return getAiConfig();
+}
+
+async function callGeminiMultimodal(
+  cfg: AiConfig,
+  promptText: string,
+  imageBase64: string,
+  mimeType: string
+): Promise<string> {
+  if (!cfg.apiKey && !Capacitor.isNativePlatform() && !import.meta.env.DEV) {
+    throw new Error('Add your Gemini API key in AI Settings to use Receipt Photo Scanner.');
+  }
+
+  const model = 'gemini-2.5-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+    cfg.apiKey
+  )}`;
+
+  const body = {
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          { text: promptText },
+          { inlineData: { mimeType, data: imageBase64 } },
+        ],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.1,
+      maxOutputTokens: 600,
+    },
+  };
+
+  if (Capacitor.isNativePlatform()) {
+    const res = await CapacitorHttp.post({
+      url,
+      headers: { 'Content-Type': 'application/json' },
+      data: body,
+      connectTimeout: 15000,
+      readTimeout: 25000,
+    });
+    const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+    if (res.status >= 200 && res.status < 300) {
+      const text = data?.candidates?.[0]?.content?.parts
+        ?.map((p: { text?: string }) => p.text || '')
+        .join('')
+        .trim();
+      if (text) return text;
+    }
+    throw new Error(data?.error?.message || `Gemini Vision HTTP ${res.status}`);
+  }
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 24000);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      error?: { message?: string };
+    };
+    if (res.ok) {
+      const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+      if (text) return text;
+    }
+    throw new Error(data.error?.message || `Gemini Vision HTTP ${res.status}`);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export async function scanReceiptImage(
+  imageBase64: string,
+  mimeType: string,
+  opts: {
+    currency: string;
+    wallets: string[];
+    incomeCategories: string[];
+    expenseCategories: string[];
+    today: string;
+  }
+): Promise<ParsedTransactionDraft[]> {
+  const cfg = getAiConfig();
+  const prompt = `You are a receipt, invoice, and mobile-money SMS screenshot extractor.
+Inspect this image and extract the transaction(s) into a strict JSON array (no markdown).
+Today's date: ${opts.today}. Currency: ${opts.currency}.
+Available wallets: ${opts.wallets.join(', ')}.
+Income categories: ${opts.incomeCategories.join(', ')}.
+Expense categories: ${opts.expenseCategories.join(', ')}.
+Return ONLY a JSON array:
+[{"kind":"expense"|"income"|"transfer","title":"merchant or short description","amount":number,"category":"best matching category","accountName":"best matching wallet","date":"YYYY-MM-DD","notes":"optional receipt ref"}]`;
+
+  const raw = await callGeminiMultimodal(cfg, prompt, imageBase64, mimeType);
+  const jsonMatch = raw.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error('Could not read transaction details from that image.');
+  const parsedRaw = JSON.parse(jsonMatch[0]);
+  const list = Array.isArray(parsedRaw) ? parsedRaw : [parsedRaw];
+  const drafts: ParsedTransactionDraft[] = [];
+  for (const item of list as Array<Partial<ParsedTransactionDraft>>) {
+    const amount = Number(item.amount);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    drafts.push({
+      kind:
+        item.kind === 'income' || item.kind === 'expense' || item.kind === 'transfer'
+          ? item.kind
+          : 'expense',
+      title: (item.title || 'Scanned Receipt').trim().slice(0, 80),
+      amount,
+      category: (item.category || 'Other').trim(),
+      accountName: item.accountName || opts.wallets[0],
+      date: item.date && /^\d{4}-\d{2}-\d{2}$/.test(item.date) ? item.date : opts.today,
+      notes: item.notes?.trim() || undefined,
+      source: 'ai',
+    });
+  }
+  if (drafts.length === 0) {
+    throw new Error('No valid amount found in the image.');
+  }
+  return drafts;
 }
 
 export async function testAiConnection(): Promise<{ ok: boolean; message: string }> {
@@ -678,6 +803,8 @@ When the user asks to perform an action (log a transaction, set a monthly budget
 - Open screen: [ACTION]{"type":"navigate","label":"Open Monthly Budgets","payload":{"path":"/budgets"}}[/ACTION] (paths: "/", "/transactions", "/budgets", "/goals", "/analytics", "/settings")
 - Switch theme: [ACTION]{"type":"switch_theme","label":"Switch to Midnight Navy","payload":{"theme":"midnight"}}[/ACTION] (themes: cream, light, ocean, emerald, lavender, rose, sunset, dark, midnight, forest, amoled, royal)
 - Switch cashbook: [ACTION]{"type":"switch_book","label":"Switch to Mohamed","payload":{"bookId":"..."}}[/ACTION]
+- Create wallet: [ACTION]{"type":"create_wallet","label":"Add Zaad Wallet","payload":{"name":"Zaad","type":"mobile_money"}}[/ACTION]
+- Toggle Privacy Mode: [ACTION]{"type":"toggle_privacy","label":"Toggle Privacy Mode","payload":{"hide":true}}[/ACTION]
 
 Available Cashbooks: ${ctx.availableBooks.map((b) => `${b.name} (${b.id})`).join(', ')}
 Available Wallets: ${ctx.availableWallets.join(', ')}

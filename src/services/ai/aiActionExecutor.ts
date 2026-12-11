@@ -131,5 +131,43 @@ export async function executeAiAction(
       }
       return 'Cashbook not found';
     }
+
+    case 'create_wallet': {
+      const name = String(p.name || '').trim();
+      if (!name) throw new Error('Wallet name is required.');
+      const wType =
+        p.type === 'cash' ||
+        p.type === 'bank' ||
+        p.type === 'evc_plus' ||
+        p.type === 'mobile_money'
+          ? p.type
+          : 'mobile_money';
+      const biz = await db.businesses.toCollection().first();
+      await db.accounts.add({
+        id: uid('acc'),
+        businessId: biz?.id || 'biz_personal_1',
+        name,
+        type: wType,
+        openingBalance: 0,
+        isDefault: false,
+        createdAt: new Date().toISOString(),
+      });
+      await deps.refresh();
+      return `Added wallet "${name}"`;
+    }
+
+    case 'toggle_privacy': {
+      const hide =
+        typeof p.hide === 'boolean'
+          ? p.hide
+          : !document.documentElement.classList.contains('privacy-mode');
+      document.documentElement.classList.toggle('privacy-mode', hide);
+      try {
+        localStorage.setItem('hisaably_privacy_mode', hide ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return hide ? 'Privacy Mode enabled (balances hidden)' : 'Privacy Mode disabled';
+    }
   }
 }
