@@ -433,6 +433,7 @@ export function PersonalFinancePage({
   const [pinEnabled, setPinEnabled] = useState(() => hasAppPin());
   const [pinInput, setPinInput] = useState('');
   const [pinMsg, setPinMsg] = useState<string | null>(null);
+  const [privacyPolicyOpen, setPrivacyPolicyOpen] = useState(false);
 
   const showToast = (msg: string, deletedTx: PersonalTransaction | null = null) => {
     setLastDeletedTx(deletedTx);
@@ -1897,6 +1898,45 @@ export function PersonalFinancePage({
               }}
             >
               Start Fresh
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={privacyPolicyOpen}
+        onClose={() => setPrivacyPolicyOpen(false)}
+        title="Hisaably Privacy Policy"
+        maxWidth="max-w-lg"
+      >
+        <div className="space-y-3 text-xs text-[var(--text-secondary)] leading-relaxed max-h-[65vh] overflow-y-auto pr-1">
+          <div className="p-3 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)]">
+            <div className="font-semibold text-[var(--text)] mb-1">1. Local-First &amp; Offline Storage</div>
+            <p>
+              Your cashbooks, transactions, wallets, budgets, savings goals, and IOUs are stored locally on your device so Hisaably works fast and offline without requiring an account.
+            </p>
+          </div>
+          <div className="p-3 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)]">
+            <div className="font-semibold text-[var(--text)] mb-1">2. Google Sign-In &amp; Cloud Sync</div>
+            <p>
+              If you choose to sign in with Google, your name, email, and cashbook backup are stored privately under your own Firebase user account so you can sync across your phone and desktop. Other users cannot view or access your records.
+            </p>
+          </div>
+          <div className="p-3 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)]">
+            <div className="font-semibold text-[var(--text)] mb-1">3. AI Assistant (Gemini)</div>
+            <p>
+              When you use Ask Finance AI or AI Quick Entry, only the prompt or cashbook summary needed to answer your request is sent to Google Gemini. Your financial data is never sold or used for third-party advertising.
+            </p>
+          </div>
+          <div className="p-3 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)]">
+            <div className="font-semibold text-[var(--text)] mb-1">4. Full Control Over Your Data</div>
+            <p>
+              You can export all your records anytime (JSON, CSV, Excel, PDF), protect your app with a 4-digit PIN, or clear your local workspace at any time from Settings.
+            </p>
+          </div>
+          <div className="flex justify-end pt-1">
+            <Button size="sm" onClick={() => setPrivacyPolicyOpen(false)}>
+              Close
             </Button>
           </div>
         </div>
@@ -4534,6 +4574,60 @@ export function PersonalFinancePage({
                     />
                   </label>
                 </div>
+              </div>
+            </FinancialCard>
+
+            {/* Privacy Policy */}
+            <FinancialCard
+              title="Privacy Policy"
+              subtitle="How Hisaably protects your financial data"
+            >
+              <div className="space-y-3.5">
+                <div className="p-3.5 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/12 text-[var(--success)] flex items-center justify-center shrink-0">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Your data stays local-first on your device, syncs privately under your own Google account when signed in, and is never sold or shared with advertisers.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setPrivacyPolicyOpen(true)}
+                  className="w-full"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
+                  Read Full Privacy Policy
+                </Button>
+              </div>
+            </FinancialCard>
+
+            {/* About Developer */}
+            <FinancialCard
+              title="About Developer"
+              subtitle="Built with care for fast personal & business cashbook tracking"
+            >
+              <div className="space-y-3">
+                <div className="p-3.5 rounded-xl bg-[var(--surface-elevated)]/70 border border-[var(--border)] flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[var(--primary)] text-white flex items-center justify-center font-display font-bold text-sm shrink-0 shadow-xs">
+                    IA
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-display font-bold text-sm text-[var(--text)] truncate">
+                      Ibrahim Ahmed Hassan
+                    </div>
+                    <div className="text-[11px] font-medium text-[var(--primary)]">
+                      Creator &amp; Lead Developer · Hisaably
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                      Version 1.0 · Web, PWA &amp; Android (10–17)
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  Designed to make daily Cash In, Cash Out, Multi-Books, Budgets, Goals, and AI insights effortless offline and across devices.
+                </p>
               </div>
             </FinancialCard>
           </div>
