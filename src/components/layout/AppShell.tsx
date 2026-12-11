@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   Check,
+  ChevronDown,
   CreditCard,
   Eye,
   EyeOff,
@@ -49,6 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [bookMenuOpen, setBookMenuOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const { updateAvailable, applyUpdate } = usePwaUpdate();
   const [privacyMode, setPrivacyMode] = useState(() => {
@@ -401,20 +403,67 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Search className="w-4 h-4" />
               </button>
 
-              <div className="hidden md:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/80 hover:border-[var(--border-strong)] transition-colors">
-                <Palette className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-                <select
+              {/* Custom Theme Picker Popover (readable in all Light & Dark themes) */}
+              <div className="hidden md:block relative">
+                <button
+                  type="button"
+                  onClick={() => setThemeMenuOpen((v) => !v)}
                   aria-label="Theme"
-                  value={mode}
-                  onChange={(e) => setMode(e.target.value as ThemeMode)}
-                  className="bg-transparent text-xs font-medium text-[var(--text)] focus:outline-none cursor-pointer"
+                  aria-expanded={themeMenuOpen}
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/80 hover:border-[var(--border-strong)] text-xs font-medium text-[var(--text)] transition-colors cursor-pointer"
                 >
-                  {THEME_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  <Palette className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                  <span className="max-w-[110px] truncate">
+                    {THEME_OPTIONS.find((o) => o.id === mode)?.label || 'Theme'}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                </button>
+
+                {themeMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setThemeMenuOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-2 w-56 max-h-80 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl p-1.5 z-40 animate-fade-slide">
+                      <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                        App Themes ({THEME_OPTIONS.length})
+                      </div>
+                      {THEME_OPTIONS.map((opt) => {
+                        const active = mode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setMode(opt.id as ThemeMode);
+                              setThemeMenuOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                              active
+                                ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
+                                : 'text-[var(--text)] hover:bg-[var(--surface-elevated)]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-4 h-4 rounded-full border border-black/20 shrink-0 flex items-center justify-center"
+                                style={{ backgroundColor: opt.bg }}
+                              >
+                                <span
+                                  className="w-2 h-2 rounded-full"
+                                  style={{ backgroundColor: opt.swatch }}
+                                />
+                              </span>
+                              <span className="truncate">{opt.label}</span>
+                            </span>
+                            {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
 
               <select

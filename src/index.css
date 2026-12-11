@@ -5,6 +5,7 @@
 @layer base {
   /* Default: Warm Yellow / Cream Theme (Enhanced) */
   :root {
+    color-scheme: light;
     --bg: #FDF9E7;
     --surface: #FFFDF5;
     --surface-elevated: #FBF1D0;
@@ -131,6 +132,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --bg: #0E1015;
     --surface: #161A22;
     --surface-elevated: #1F2430;
@@ -232,6 +234,11 @@
 
   html[dir="rtl"] {
     font-family: var(--font-sans);
+  }
+
+  select option {
+    background-color: var(--surface);
+    color: var(--text);
   }
 
   h1, h2, h3, .font-display {
