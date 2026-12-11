@@ -6,10 +6,26 @@ export interface AiConfig {
   model: string;
 }
 
+export interface AiProposedAction {
+  id: string;
+  type:
+    | 'add_transaction'
+    | 'set_budget'
+    | 'create_goal'
+    | 'add_iou'
+    | 'navigate'
+    | 'switch_theme'
+    | 'switch_book';
+  label: string;
+  applied?: boolean;
+  payload: Record<string, unknown>;
+}
+
 export interface AiChatMessage {
   role: 'user' | 'assistant';
   content: string;
   source?: 'cloud' | 'local';
+  actions?: AiProposedAction[];
 }
 
 export interface ParsedTransactionDraft {
@@ -43,6 +59,12 @@ export interface FinancialAiContext {
   goals: Array<{ name: string; savedText: string; targetText: string; pct: number }>;
   lentText: string;
   borrowedText: string;
+  recentTxLines: string[];
+  availableBooks: Array<{ id: string; name: string }>;
+  availableWallets: string[];
+  incomeCategories: string[];
+  expenseCategories: string[];
+  today: string;
   snapshotText: string;
 }
 
@@ -525,17 +547,148 @@ function buildLocalFinancialReply(question: string, ctx: FinancialAiContext): st
   ].join('\n');
 }
 
+function parseActionsFromReply(
+  raw: string,
+  ctx: FinancialAiContext
+): { cleanText: string; actions: AiProposedAction[] } {
+  const actions: AiProposedAction[] = [];
+  const cleanText = raw
+    .replace(/\[ACTION\]([\s\S]*?)\[\/ACTION\]/gi, (_full, jsonStr: string) => {
+      try {
+        const parsed = JSON.parse(jsonStr.trim()) as {
+          type?: AiProposedAction['type'];
+          label?: string;
+          payload?: Record<string, unknown>;
+        };
+        if (parsed.type && parsed.payload) {
+          actions.push({
+            id: `act_${Date.now()}_${actions.length}`,
+            type: parsed.type,
+            label: parsed.label || 'Apply Action',
+            payload: parsed.payload,
+          });
+        }
+      } catch {
+        // ignore malformed action block
+      }
+      return '';
+    })
+    .trim();
+
+  // Also detect simple local navigation/theme intents if Gemini didn't emit an action
+  return { cleanText, actions: actions.slice(0, 3) };
+  void ctx;
+}
+
+function detectLocalActions(question: string, ctx: FinancialAiContext): AiProposedAction[] {
+  const q = question.toLowerCase();
+  const actions: AiProposedAction[] = [];
+
+  if (/\b(open|go to|show)\b.*\b(budget|budgets)\b/i.test(q)) {
+    actions.push({
+      id: `act_nav_${Date.now()}`,
+      type: 'navigate',
+      label: 'Open Monthly Budgets',
+      payload: { path: '/budgets' },
+    });
+  } else if (/\b(open|go to|show)\b.*\b(transaction|ledger|history)\b/i.test(q)) {
+    actions.push({
+      id: `act_nav_${Date.now()}`,
+      type: 'navigate',
+      label: 'Open Transactions',
+      payload: { path: '/transactions' },
+    });
+  } else if (/\b(open|go to|show)\b.*\b(goal|iou|debt)\b/i.test(q)) {
+    actions.push({
+      id: `act_nav_${Date.now()}`,
+      type: 'navigate',
+      label: 'Open Goals & IOUs',
+      payload: { path: '/goals' },
+    });
+  } else if (/\b(open|go to|show)\b.*\b(report|analytics|chart)\b/i.test(q)) {
+    actions.push({
+      id: `act_nav_${Date.now()}`,
+      type: 'navigate',
+      label: 'Open Reports',
+      payload: { path: '/analytics' },
+    });
+  } else if (/\b(open|go to|show)\b.*\b(setting|profile|theme)\b/i.test(q)) {
+    actions.push({
+      id: `act_nav_${Date.now()}`,
+      type: 'navigate',
+      label: 'Open Settings',
+      payload: { path: '/settings' },
+    });
+  }
+
+  // Budget creation intent: "set budget 200 for Food"
+  const budgetMatch = q.match(/budget\s+(?:of\s+)?\$?(\d+(?:\.\d+)?)\s+(?:for|on)\s+([a-z &]+)/i);
+  if (budgetMatch) {
+    const amt = Number(budgetMatch[1]);
+    const catGuess = budgetMatch[2].trim();
+    const matchedCat =
+      ctx.expenseCategories.find((c) => c.toLowerCase().includes(catGuess.toLowerCase())) ||
+      catGuess;
+    if (Number.isFinite(amt) && amt > 0) {
+      actions.push({
+        id: `act_bud_${Date.now()}`,
+        type: 'set_budget',
+        label: `Set ${matchedCat} budget to ${amt} ${ctx.currency}`,
+        payload: { category: matchedCat, amount: amt },
+      });
+    }
+  }
+
+  // Transaction intent inside chat: "spent 15 on coffee"
+  if (/^\s*(spent|paid|bought|received|got|add|log|record)\b/i.test(q)) {
+    const parsed = localParseTransaction(question, {
+      wallets: ctx.availableWallets,
+      incomeCategories: ctx.incomeCategories,
+      expenseCategories: ctx.expenseCategories,
+      today: ctx.today,
+    });
+    if (parsed) {
+      actions.push({
+        id: `act_tx_${Date.now()}`,
+        type: 'add_transaction',
+        label: `Save ${parsed.kind === 'income' ? '+' : '-'}${parsed.amount} ${ctx.currency} (${parsed.title})`,
+        payload: { ...parsed },
+      });
+    }
+  }
+
+  return actions;
+}
+
 export async function askFinancialAssistant(
   question: string,
   ctx: FinancialAiContext,
   history: AiChatMessage[]
-): Promise<{ content: string; source: 'cloud' | 'local'; note?: string }> {
-  const systemPrompt = `You are Hisaably AI, a friendly, concise personal finance assistant built into the Hisaably Cashbook app.
+): Promise<{ content: string; source: 'cloud' | 'local'; note?: string; actions?: AiProposedAction[] }> {
+  const systemPrompt = `You are Hisaably AI, a smart, action-capable personal finance assistant built into the Hisaably Cashbook app.
 You can reply in English, Somali, or Arabic — match the user's language.
-Keep answers concise, structured with short bullet points, and directly grounded in the user's live cashbook numbers below. Never invent transactions.
+Keep answers concise, helpful, and directly grounded in the user's live cashbook data below. Never invent transactions.
+
+APP INTERACTION CAPABILITY:
+When the user asks to perform an action (log a transaction, set a monthly budget, create a savings goal, record an IOU, switch theme, switch cashbook, or open a screen), include one or more [ACTION]{...}[/ACTION] JSON blocks at the end of your reply using ONLY these schemas:
+- Log transaction: [ACTION]{"type":"add_transaction","label":"Save $15 Coffee (Cash Out)","payload":{"kind":"expense","title":"Coffee","amount":15,"category":"Coffee & Tea","accountName":"Cash","date":"${ctx.today}"}}[/ACTION]
+- Set budget: [ACTION]{"type":"set_budget","label":"Set Groceries budget to $250","payload":{"category":"Groceries","amount":250}}[/ACTION]
+- Create goal: [ACTION]{"type":"create_goal","label":"Create Emergency Fund ($1,000)","payload":{"name":"Emergency Fund","targetAmount":1000,"savedAmount":0}}[/ACTION]
+- Add IOU: [ACTION]{"type":"add_iou","label":"Record Lent $50 to Ali","payload":{"direction":"lent","personName":"Ali","amount":50}}[/ACTION]
+- Open screen: [ACTION]{"type":"navigate","label":"Open Monthly Budgets","payload":{"path":"/budgets"}}[/ACTION] (paths: "/", "/transactions", "/budgets", "/goals", "/analytics", "/settings")
+- Switch theme: [ACTION]{"type":"switch_theme","label":"Switch to Midnight Navy","payload":{"theme":"midnight"}}[/ACTION] (themes: cream, light, ocean, emerald, lavender, rose, sunset, dark, midnight, forest, amoled, royal)
+- Switch cashbook: [ACTION]{"type":"switch_book","label":"Switch to Mohamed","payload":{"bookId":"..."}}[/ACTION]
+
+Available Cashbooks: ${ctx.availableBooks.map((b) => `${b.name} (${b.id})`).join(', ')}
+Available Wallets: ${ctx.availableWallets.join(', ')}
+Expense Categories: ${ctx.expenseCategories.join(', ')}
+Income Categories: ${ctx.incomeCategories.join(', ')}
 
 USER CASHBOOK SNAPSHOT:
-${ctx.snapshotText}`;
+${ctx.snapshotText}
+
+RECENT TRANSACTIONS (newest first):
+${ctx.recentTxLines.length > 0 ? ctx.recentTxLines.join('\n') : 'No recent entries.'}`;
 
   const recentHistory = history.slice(-6).map((m) => ({
     role: m.role,
@@ -543,21 +696,28 @@ ${ctx.snapshotText}`;
   }));
 
   try {
-    const content = await callChatCompletion(
+    const raw = await callChatCompletion(
       [
         { role: 'system', content: systemPrompt },
         ...recentHistory,
         { role: 'user', content: question },
       ],
-      { maxTokens: 650, temperature: 0.35 }
+      { maxTokens: 750, temperature: 0.3 }
     );
-    return { content, source: 'cloud' };
+    const { cleanText, actions } = parseActionsFromReply(raw, ctx);
+    return {
+      content: cleanText || raw,
+      source: 'cloud',
+      actions: actions.length > 0 ? actions : detectLocalActions(question, ctx),
+    };
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'Cloud AI busy';
+    const localActions = detectLocalActions(question, ctx);
     return {
       content: buildLocalFinancialReply(question, ctx),
       source: 'local',
       note: `Answered with Smart Local AI (${reason})`,
+      actions: localActions,
     };
   }
 }

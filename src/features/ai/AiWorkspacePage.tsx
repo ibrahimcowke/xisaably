@@ -10,12 +10,16 @@ import {
   Trash2,
   Wand2,
   Wifi,
+  Zap,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { useTheme } from '../../app/providers/ThemeProvider';
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { PageHeader } from '../../components/ui/Primitives';
 import { toISODate } from '../../lib/formatting/date';
 import { formatMoney, toMinorUnits } from '../../lib/formatting/money';
+import { executeAiAction } from '../../services/ai/aiActionExecutor';
 import {
   AI_MODELS,
   askFinancialAssistant,
@@ -25,6 +29,7 @@ import {
   saveAiConfig,
   testAiConnection,
   type AiChatMessage,
+  type AiProposedAction,
   type FinancialAiContext,
   type ParsedTransactionDraft,
 } from '../../services/ai/aiService';
@@ -50,6 +55,8 @@ const QUICK_ADD_EXAMPLES = [
 ];
 
 export function AiWorkspacePage() {
+  const navigate = useNavigate();
+  const { setMode } = useTheme();
   const { activeBusiness } = useAuth();
   const {
     accounts,
@@ -59,6 +66,7 @@ export function AiWorkspacePage() {
     personalDebts,
     cashBooks,
     activeBookId,
+    setActiveBookId,
     refresh,
   } = useWorkspace();
 
@@ -210,6 +218,18 @@ export function AiWorkspacePage() {
       goals,
       lentText,
       borrowedText,
+      recentTxLines: [...bookTxs]
+        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 12)
+        .map(
+          (t) =>
+            `${t.date} | ${t.kind === 'income' ? '+' : t.kind === 'expense' ? '-' : '⇄'}${formatMoney(t.amount, currency)} | ${t.title} (${t.category}) · ${t.accountName}`
+        ),
+      availableBooks: cashBooks.map((b) => ({ id: b.id, name: b.name })),
+      availableWallets: accounts.map((a) => a.name),
+      incomeCategories: PERSONAL_INCOME_CATEGORIES,
+      expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+      today,
       snapshotText,
     };
   }, [
@@ -222,6 +242,7 @@ export function AiWorkspacePage() {
     personalGoals,
     personalTransactions,
     thisMonth,
+    today,
   ]);
 
   const sendQuestion = async (promptText?: string) => {
@@ -236,12 +257,44 @@ export function AiWorkspacePage() {
       const reply = await askFinancialAssistant(q, financialCtx, messages);
       setMessages([
         ...nextHistory,
-        { role: 'assistant', content: reply.content, source: reply.source },
+        {
+          role: 'assistant',
+          content: reply.content,
+          source: reply.source,
+          actions: reply.actions,
+        },
       ]);
       if (reply.note) setChatNote(reply.note);
     } finally {
       setChatLoading(false);
     }
+  };
+
+  const handleRunAction = async (msgIndex: number, action: AiProposedAction) => {
+    if (action.applied) return;
+    const summaryMsg = await executeAiAction(action, {
+      currency,
+      today,
+      thisMonth,
+      activeBookId,
+      accounts,
+      cashBooks,
+      refresh,
+      navigate,
+      setMode,
+      setActiveBookId,
+    });
+    setMessages((prev) =>
+      prev.map((m, i) =>
+        i === msgIndex
+          ? {
+              ...m,
+              actions: m.actions?.map((a) => (a.id === action.id ? { ...a, applied: true } : a)),
+            }
+          : m
+      )
+    );
+    setChatNote(summaryMsg);
   };
 
   const handleParseQuickAdd = async (e: React.FormEvent) => {
@@ -563,6 +616,30 @@ export function AiWorkspacePage() {
                   >
                     {m.content}
                   </div>
+                  {m.role === 'assistant' && m.actions && m.actions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-1.5 max-w-[85%]">
+                      {m.actions.map((act) => (
+                        <button
+                          key={act.id}
+                          type="button"
+                          disabled={act.applied}
+                          onClick={() => void handleRunAction(idx, act)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                            act.applied
+                              ? 'bg-emerald-500/12 border-emerald-500/30 text-[var(--success)]'
+                              : 'bg-[var(--primary-soft)] border-[var(--primary)]/35 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white shadow-xs'
+                          }`}
+                        >
+                          {act.applied ? (
+                            <Check className="w-3.5 h-3.5 shrink-0" />
+                          ) : (
+                            <Zap className="w-3.5 h-3.5 shrink-0" />
+                          )}
+                          <span>{act.applied ? `Applied: ${act.label}` : act.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {m.role === 'assistant' && m.source && (
                     <span className="text-[10px] text-[var(--text-muted)] mt-1 px-1">
                       {m.source === 'cloud' ? 'Cloud AI' : 'Smart Local AI'}
