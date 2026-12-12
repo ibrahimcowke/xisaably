@@ -20,6 +20,12 @@ function pickAccountForProvider(
   provider: WalletProvider,
   accounts: ReturnType<typeof useWorkspace>['accounts']
 ) {
+  if (provider === 'SALAAM_BANK') {
+    const salaam = accounts.find((a) => a.name.toLowerCase().includes('salaam'));
+    if (salaam) return salaam;
+    const bank = accounts.find((a) => a.type === 'bank');
+    if (bank) return bank;
+  }
   const providerType = provider === 'EVC_PLUS' ? 'evc_plus' : provider === 'JEEB' ? 'jeeb' : provider === 'EDAHAB' ? 'edahab' : '';
   if (providerType) {
     const byType = accounts.find((a) => a.type === providerType);
@@ -67,6 +73,11 @@ export function WalletSyncIntegration() {
         rawAlert.timestamp
       );
 
+      // Strictly accept only the 4 allowed SMS providers
+      if (parsed.provider === 'UNKNOWN' || parsed.direction === 'UNKNOWN' || !parsed.amount) {
+        return;
+      }
+
       if (isDuplicate(parsed)) {
         return;
       }
@@ -79,7 +90,6 @@ export function WalletSyncIntegration() {
         parsed.confidence === 'high' &&
         parsed.amount !== null &&
         parsed.amount > 0 &&
-        parsed.direction !== 'UNKNOWN' &&
         accounts.length > 0
       ) {
         const acc = pickAccountForProvider(parsed.provider, accounts);

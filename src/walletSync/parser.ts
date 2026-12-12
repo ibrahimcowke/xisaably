@@ -2,14 +2,22 @@ import type { ParsedWalletTx, TxDirection, WalletProvider } from './types';
 
 function detectProvider(text: string, packageName: string): WalletProvider {
   const hay = `${packageName} ${text}`.toLowerCase();
-  if (/\b(evc|evc\s*plus|hormuud|waafi|712|799)\b|\[-evcplus-\]/i.test(hay)) {
-    return 'EVC_PLUS';
+
+  // 1. e-Dahab
+  if (/e-?dahab/i.test(hay)) {
+    return 'EDAHAB';
   }
-  if (/\b(jeeb|somtel)\b/i.test(hay)) {
+  // 2. JEEB (sender 898 or [-JEEB-])
+  if (/\[-\s*jeeb\s*-\]|\bjeeb\b|\b898\b/i.test(hay)) {
     return 'JEEB';
   }
-  if (/\b(edahab|e-dahab|dahabshiil)\b/i.test(hay)) {
-    return 'EDAHAB';
+  // 3. EVC Plus (sender 192 or [-EVCPLUS-] / typo [-VECPLUS-])
+  if (/\[-\s*(?:evc|vec)\s*plus\s*-\]|\b(?:evc|vec)\s*plus\b|\b192\b/i.test(hay)) {
+    return 'EVC_PLUS';
+  }
+  // 4. Salaam Bank (Salaam / koonto)
+  if (/\bsalaam\b|\bkoonto\b/i.test(hay)) {
+    return 'SALAAM_BANK';
   }
   return 'UNKNOWN';
 }
@@ -23,11 +31,11 @@ export function normalizeSomaliPhone(raw: string): string | null {
   if (digits.startsWith('00252') && digits.length >= 13) {
     return digits.slice(2);
   }
-  // Local Somali format: 061..., 062..., 063..., 065..., 068..., 077...
-  if (digits.startsWith('0') && digits.length === 10 && /^0(6\d|77|90)/.test(digits)) {
+  // Handle occasional extra zero typos like 06105772231 (11 digits starting with 061/077)
+  if (digits.startsWith('0') && (digits.length === 10 || digits.length === 11) && /^0(6\d|77|90)/.test(digits)) {
     return `252${digits.slice(1)}`;
   }
-  // Short 9-digit local without leading 0: 615572231
+  // Short 9-digit local without leading 0: 615572231 or 624182024
   if (digits.length === 9 && /^(6\d|77|90)/.test(digits)) {
     return `252${digits}`;
   }
@@ -42,10 +50,11 @@ function extractBalanceAndStrip(normalized: string): {
   cleanedText: string;
 } {
   const balancePattern =
-    /(?:new\s*balance|avail(?:able)?\s*balance|balance|bal|hadhaag(?:a|agu|aagu)?|haraag(?:a|agu|aagu)?|baaqiga)\s*(?:waa|:|=|is)?\s*(?:USD|SOS|SLSH|\$)?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*(?:USD|SOS|SLSH|\$)?/gi;
+    /(?:new\s*balance|avail(?:able)?\s*balance|balance|bal|hadhaag(?:a|agu|aagu)?|haraag(?:a|agu|aagu)?|baaqiga)\s*(?:waa|:|=|is)?\s*(?:USD|SOS|SLSH|\$)?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,4})?|\.[0-9]{1,4})\s*(?:USD|SOS|SLSH|\$)?/gi;
 
   let balanceAfter: number | null = null;
-  const cleanedText = normalized.replace(balancePattern, (_match, numStr: string) => {
+  const cleanedText = normalized.replace(balancePattern, (match, numStr: string) => {
+    if (!numStr || !/\d/.test(numStr)) return match;
     const val = Number(numStr.replace(/,/g, ''));
     if (Number.isFinite(val) && balanceAfter === null) {
       balanceAfter = val;
@@ -59,18 +68,18 @@ function extractBalanceAndStrip(normalized: string): {
 function detectDirection(text: string): TxDirection {
   const lower = text.toLowerCase();
 
-  // Somali & English IN phrases (check before generic OUT words)
+  // Somali & English IN phrases (checked first for accuracy)
   if (
-    /\b(laguu\s+soo\s+diray|waxaa\s+laguu\s+soo\s+diray|waa\s+laguu\s+soo\s+diray|laguugu\s+soo\s+shubay|ka\s+heshay|heshay|received|credited|deposited|incoming|you\s+got)\b/i.test(
+    /\b(ayaa\s+la\s*dhigay|la\s*dhigay|laguu\s+soo\s+diray|waxaa\s+laguu\s+soo\s+diray|waa\s+laguu\s+soo\s+diray|laguugu\s+soo\s+shubay|ayaad\s+ka\s+heshay|ka\s+heshay|heshay|you\s+have\s+received|received|credited|deposited|incoming|you\s+got)\b/i.test(
       lower
     )
   ) {
     return 'IN';
   }
 
-  // Somali & English OUT phrases
+  // Somali & English OUT phrases (includes "sento" typo used in some e-Dahab SMS)
   if (
-    /\b(u\s+dirtay|waxaad\s+u\s+dirtay|waa\s+la\s+diray|ka\s+bixisay|waxaad\s+siisay|lacag\s+bixin|sent|paid|transferred|transfer\s+to|withdrawn|bought|purchased|debited|payment\s+to)\b/i.test(
+    /\b(ayaa\s+laga\s*jaray|laga\s*jaray|ayaa\s+laga\s*saaray|laga\s*saaray|ayaad\s+u\s+dirtay|u\s+dirtay|waxaad\s+u\s+dirtay|waa\s+la\s+diray|ka\s+bixisay|waxaad\s+siisay|lacag\s+bixin|you\s+have\s+sent|sent\s*to|sento|sent|paid|transferred|transfer\s+to|withdrawn|bought|purchased|debited|payment\s+to)\b/i.test(
       lower
     )
   ) {
@@ -88,31 +97,45 @@ function detectDirection(text: string): TxDirection {
   return 'UNKNOWN';
 }
 
+function parseNumberStr(raw: string): number | null {
+  const clean = raw.replace(/,/g, '').trim();
+  if (!clean || !/\d/.test(clean)) return null;
+  const val = Number(clean.startsWith('.') ? `0${clean}` : clean);
+  return Number.isFinite(val) && val > 0 ? val : null;
+}
+
 function extractAmountAndCurrency(cleanedText: string): {
   amount: number | null;
   currency: string;
 } {
-  // Match $25.50, USD 25.50, 25.50 USD, 25,000 SOS, SLSH 15000, 25$
+  // Supports $0.5, $.004, $12.50, 250 USD, USD 250, 25,000 SOS, and bare e-Dahab decimals like "0.18 you have sent"
+  const numToken = '([0-9]+(?:,[0-9]{3})*(?:\\.[0-9]{1,4})?|\\.[0-9]{1,4})';
   const patterns: Array<{ regex: RegExp; amtIdx: number; curIdx?: number; fixedCur?: string }> = [
-    { regex: /\$\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i, amtIdx: 1, fixedCur: 'USD' },
-    { regex: /([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*\$/i, amtIdx: 1, fixedCur: 'USD' },
+    { regex: new RegExp(`\\$\\s*${numToken}`, 'i'), amtIdx: 1, fixedCur: 'USD' },
+    { regex: new RegExp(`${numToken}\\s*\\$`, 'i'), amtIdx: 1, fixedCur: 'USD' },
     {
-      regex: /\b(USD|SOS|SLSH|KES|ETB|EUR|GBP)\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\b/i,
+      regex: new RegExp(`\\b(USD|SOS|SLSH|KES|ETB|EUR|GBP)\\s*${numToken}\\b`, 'i'),
       amtIdx: 2,
       curIdx: 1,
     },
     {
-      regex: /\b([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*(USD|SOS|SLSH|KES|ETB|EUR|GBP)\b/i,
+      regex: new RegExp(`\\b${numToken}\\s*(USD|SOS|SLSH|KES|ETB|EUR|GBP)\\b`, 'i'),
       amtIdx: 1,
       curIdx: 2,
+    },
+    // Bare decimal amount right before "you have sent/received" (e.g. e-Dahab "0.18 you have sent to ...")
+    {
+      regex: /\b([0-9]+\.[0-9]{1,4})\s+(?:you\s+have\s+|ayaad\s+|waxaad\s+|ayaa\s+)/i,
+      amtIdx: 1,
+      fixedCur: 'USD',
     },
   ];
 
   for (const p of patterns) {
     const m = cleanedText.match(p.regex);
     if (m) {
-      const val = Number(m[p.amtIdx].replace(/,/g, ''));
-      if (Number.isFinite(val) && val > 0) {
+      const val = parseNumberStr(m[p.amtIdx]);
+      if (val !== null) {
         const cur = p.fixedCur || (p.curIdx ? m[p.curIdx].toUpperCase() : 'USD');
         return { amount: val, currency: cur };
       }
@@ -133,18 +156,18 @@ function extractCounterparty(cleanedText: string): {
   phone: string | null;
   name: string | null;
 } {
-  // Look for phone numbers (Somali or international)
+  // Look for Somali phone numbers (including 9-digit local like 624182024 or 10-11 digit 061...)
   const phoneMatch = cleanedText.match(
-    /(?:\+?252|00252|0)(?:\s|-)?(?:6\d|77|90)(?:\s|-)?\d{3}(?:\s|-)?\d{4}\b|\b(?:6\d|77|90)\d{7}\b/
+    /(?:\+?252|00252|0)(?:\s|-)?(?:6\d|77|90)(?:\s|-)?\d{3}(?:\s|-)?\d{4,5}\b|\b(?:6\d|77|90)\d{7}\b/
   );
   const phone = phoneMatch ? normalizeSomaliPhone(phoneMatch[0]) : null;
 
-  // Look for named counterparty after "to", "from", "u dirtay", "ka"
+  // Look for named counterparty after English/Somali direction phrases
   const nameMatch = cleanedText.match(
-    /\b(?:to|from|u\s+dirtay|ka|merchant)\s+([A-Za-z][A-Za-z0-9\s.'-]{1,32}?)(?=\s*(?:\(|,|\.|\b(?:on|at|ref|id|tix|hadhaaga|balance|usd|sos|\d{5,})\b|$))/i
+    /\b(?:sent\s*to|sento|received\s+from|ayaad\s+ka\s+heshay|ka\s+heshay|ayaad\s+u\s+dirtay|u\s+dirtay|to|from|ka|merchant)\s+([A-Za-z][A-Za-z0-9\s.'-]{1,40}?)(?=\s*(?:\(|,|\.|\b(?:on|at|ref|id|tix|hadhaaga|haraag|balance|usd|sos|\d{6,})\b|$))/i
   );
   let name: string | null = nameMatch ? nameMatch[1].trim() : null;
-  if (name && /^(you|me|account|wallet|evc|jeeb|edahab)$/i.test(name)) {
+  if (name && /^(you|me|account|wallet|koonto|evc|vec|jeeb|edahab|e-dahab|salaam)$/i.test(name)) {
     name = null;
   }
 
@@ -174,7 +197,7 @@ export function parseWalletAlert(
     (counterpartyPhone !== null || counterpartyName !== null || referenceId !== null)
   ) {
     confidence = 'high';
-  } else if (amount !== null && amount > 0 && direction !== 'UNKNOWN') {
+  } else if (provider !== 'UNKNOWN' && amount !== null && amount > 0 && direction !== 'UNKNOWN') {
     confidence = 'medium';
   }
 

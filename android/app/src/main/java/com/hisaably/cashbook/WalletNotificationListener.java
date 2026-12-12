@@ -7,22 +7,59 @@ import android.service.notification.StatusBarNotification;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
- * Listens for incoming EVC Plus, JEEB, and eDahab wallet notifications
- * in the background and forwards matching alerts to WalletAlertBus.
+ * Listens ONLY for real transaction SMS/notifications (IN and OUT) from:
+ *   1. Salaam Bank   (e.g. "250 USD, ayaa la dhigay koonto" / "laga jaray")
+ *   2. EVC Plus / 192 (e.g. "[-EVCPLUS-] Waxaad $0.04 ka heshay ..." / "u dirtay")
+ *   3. e-Dahab       (e.g. "0.18 you have sent to ..." / "you have received")
+ *   4. JEEB / 898    (e.g. "[-JEEB-] $0.5 ayaad ka heshay ..." / "u dirtay")
+ *
+ * All other SMS, OTPs, marketing promos, and unrelated app notifications are ignored.
  */
 public class WalletNotificationListener extends NotificationListenerService {
 
-    private static final String[] WALLET_KEYWORDS = new String[] {
-        "evc",
-        "hormuud",
-        "waafi",
-        "jeeb",
-        "somtel",
-        "edahab",
-        "e-dahab",
-    };
+    private static final Pattern AMOUNT_PATTERN = Pattern.compile(
+        "(?:\\$\\s*\\d*(?:\\.\\d+)?|\\d+(?:,\\d{3})*(?:\\.\\d{1,4})?\\s*(?:usd|sos|slsh|\\$)|\\b\\d+\\.\\d{1,4}\\b)",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern SALAAM_SENDER = Pattern.compile(
+        "\\bsalaam\\b|\\bkoonto\\b",
+        Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern SALAAM_ACTION = Pattern.compile(
+        "la\\s*dhigay|laga\\s*jaray|laga\\s*saaray|koontad(?:a|aada)|deposited|credited|debited|withdrawn|transfer|sent|received",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern EVC_SENDER = Pattern.compile(
+        "\\[-\\s*(?:evc|vec)\\s*plus\\s*-\\]|\\b(?:evc|vec)\\s*plus\\b|\\b192\\b",
+        Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern EVC_ACTION = Pattern.compile(
+        "ka\\s*heshay|u\\s*dirtay|laguu\\s*soo\\s*diray|bixisay|ayaad\\s*heshay|sent|received|paid|transferred",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern EDAHAB_SENDER = Pattern.compile(
+        "e-?dahab",
+        Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern EDAHAB_ACTION = Pattern.compile(
+        "you\\s+have\\s+sent|you\\s+have\\s+received|sent\\s*to|sento|received\\s+from|ka\\s*heshay|u\\s*dirtay|laguu\\s*soo\\s*diray|paid|transferred",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern JEEB_SENDER = Pattern.compile(
+        "\\[-\\s*jeeb\\s*-\\]|\\bjeeb\\b|\\b898\\b",
+        Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern JEEB_ACTION = Pattern.compile(
+        "ayaad\\s*ka\\s*heshay|ka\\s*heshay|ayaad\\s*u\\s*dirtay|u\\s*dirtay|laguu\\s*soo\\s*diray|sent|received|paid|transferred",
+        Pattern.CASE_INSENSITIVE
+    );
 
     /** Remembers recently handled notification key+text pairs so that the same
      *  notification being re-posted/updated by the wallet app is not counted twice,
@@ -40,11 +77,30 @@ public class WalletNotificationListener extends NotificationListenerService {
         return prev != null && now - prev < 15000;
     }
 
-    private static String providerLabel(String haystack) {
-        if (haystack.contains("jeeb") || haystack.contains("somtel")) return "JEEB";
-        if (haystack.contains("edahab") || haystack.contains("e-dahab")) return "eDahab";
-        if (haystack.contains("evc") || haystack.contains("hormuud") || haystack.contains("waafi")) return "EVC Plus";
-        return "Wallet";
+    /** Returns provider label if and only if the notification matches one of the 4 allowed SMS types. */
+    private static String detectAllowedProvider(String title, String body) {
+        String lowerTitle = title.toLowerCase(Locale.ROOT);
+        String lowerBody = body.toLowerCase(Locale.ROOT);
+        String combined = (lowerTitle + " " + lowerBody).trim();
+
+        // Must contain a monetary amount (avoids OTPs, promos, and chat alerts)
+        if (!AMOUNT_PATTERN.matcher(combined).find()) {
+            return null;
+        }
+
+        if (EDAHAB_SENDER.matcher(combined).find() && EDAHAB_ACTION.matcher(combined).find()) {
+            return "eDahab";
+        }
+        if (JEEB_SENDER.matcher(combined).find() && JEEB_ACTION.matcher(combined).find()) {
+            return "JEEB";
+        }
+        if (EVC_SENDER.matcher(combined).find() && EVC_ACTION.matcher(combined).find()) {
+            return "EVC Plus";
+        }
+        if (SALAAM_SENDER.matcher(combined).find() && SALAAM_ACTION.matcher(combined).find()) {
+            return "Salaam Bank";
+        }
+        return null;
     }
 
     @Override
@@ -74,13 +130,13 @@ public class WalletNotificationListener extends NotificationListenerService {
             return;
         }
 
-        String searchable = (packageName + " " + title + " " + combinedText).toLowerCase(Locale.ROOT);
-        if (!matchesWalletKeyword(searchable)) {
+        // Group summaries just repeat child content; skip them.
+        if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) {
             return;
         }
 
-        // Group summaries just repeat child content; skip them.
-        if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) {
+        String provider = detectAllowedProvider(title, combinedText);
+        if (provider == null) {
             return;
         }
 
@@ -101,20 +157,11 @@ public class WalletNotificationListener extends NotificationListenerService {
         if (!bus.isAppInForeground()) {
             WalletPopupNotifier.showAlertPopup(
                 getApplicationContext(),
-                providerLabel(searchable),
+                provider,
                 title,
                 combinedText
             );
         }
-    }
-
-    private static boolean matchesWalletKeyword(String haystack) {
-        for (String kw : WALLET_KEYWORDS) {
-            if (haystack.contains(kw)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static String charSeqToString(CharSequence cs) {

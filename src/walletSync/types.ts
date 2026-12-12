@@ -1,4 +1,4 @@
-export type WalletProvider = 'EVC_PLUS' | 'JEEB' | 'EDAHAB' | 'UNKNOWN';
+export type WalletProvider = 'SALAAM_BANK' | 'EVC_PLUS' | 'JEEB' | 'EDAHAB' | 'UNKNOWN';
 
 export type TxDirection = 'IN' | 'OUT' | 'UNKNOWN';
 

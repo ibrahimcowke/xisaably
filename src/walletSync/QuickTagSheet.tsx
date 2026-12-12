@@ -39,6 +39,10 @@ interface QuickTagSheetProps {
 }
 
 const PROVIDER_META: Record<WalletProvider, { label: string; badgeClass: string }> = {
+  SALAAM_BANK: {
+    label: 'Salaam Bank',
+    badgeClass: 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/30',
+  },
   EVC_PLUS: {
     label: 'EVC Plus',
     badgeClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
@@ -59,6 +63,12 @@ const PROVIDER_META: Record<WalletProvider, { label: string; badgeClass: string 
 
 function matchDefaultAccount(provider: WalletProvider, accounts: Account[]): string {
   if (accounts.length === 0) return '';
+  if (provider === 'SALAAM_BANK') {
+    const salaam = accounts.find((a) => a.name.toLowerCase().includes('salaam'));
+    if (salaam) return salaam.id;
+    const bank = accounts.find((a) => a.type === 'bank');
+    if (bank) return bank.id;
+  }
   const providerType = provider === 'EVC_PLUS' ? 'evc_plus' : provider === 'JEEB' ? 'jeeb' : provider === 'EDAHAB' ? 'edahab' : '';
   if (providerType) {
     const byType = accounts.find((a) => a.type === providerType);

@@ -46,7 +46,7 @@ export function WalletSyncSettingsCard() {
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-display font-bold text-sm text-[var(--text)]">
-                Auto Wallet Sync (EVC Plus, JEEB &amp; eDahab)
+                Auto Wallet Sync (Salaam Bank, EVC Plus, e-Dahab &amp; JEEB)
               </h3>
               {isNative ? (
                 granted ? (
@@ -67,7 +67,7 @@ export function WalletSyncSettingsCard() {
               )}
             </div>
             <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
-              Automatically captures EVC Plus, JEEB, and eDahab payment notifications in the background so your cashbook stays up to date.
+              Only detects incoming &amp; outgoing transaction SMS from <strong>Salaam Bank</strong>, <strong>EVC Plus (192)</strong>, <strong>e-Dahab</strong>, and <strong>JEEB (898)</strong>. Other SMS &amp; promos are ignored.
             </p>
           </div>
         </div>
