@@ -11,8 +11,8 @@ function detectProvider(text: string, packageName: string): WalletProvider {
   if (/\[-\s*jeeb\s*-\]|\bjeeb\b|\b898\b/i.test(hay)) {
     return 'JEEB';
   }
-  // 3. EVC Plus (sender 192 or [-EVCPLUS-] / typo [-VECPLUS-])
-  if (/\[-\s*(?:evc|vec)\s*plus\s*-\]|\b(?:evc|vec)\s*plus\b|\b192\b/i.test(hay)) {
+  // 3. EVC Plus (sender 192 or [-EVCPLUS-] / [EVCPLUS] / EVC-PLUS / typo VECPLUS / EVE PLUS)
+  if (/\[?-?\s*(?:evc|vec|eve)[-\s]*plus\s*-?\]?|\bevcplus\b|\b192\b/i.test(hay)) {
     return 'EVC_PLUS';
   }
   // 4. Salaam Bank (Salaam / koonto)
@@ -68,9 +68,9 @@ function extractBalanceAndStrip(normalized: string): {
 function detectDirection(text: string): TxDirection {
   const lower = text.toLowerCase();
 
-  // Somali & English IN phrases (checked first for accuracy)
+  // Somali & English IN phrases (checked first for accuracy; handles optional spaces & heshay/heshey)
   if (
-    /\b(ayaa\s+la\s*dhigay|la\s*dhigay|laguu\s+soo\s+diray|waxaa\s+laguu\s+soo\s+diray|waa\s+laguu\s+soo\s+diray|laguugu\s+soo\s+shubay|ayaad\s+ka\s+heshay|ka\s+heshay|heshay|you\s+have\s+received|received|credited|deposited|incoming|you\s+got)\b/i.test(
+    /\b(ayaa\s+la\s*dhigay|la\s*dhigay|laguu\s*soo?\s*diray|lagaa\s*soo?\s*diray|waxaa\s+laguu\s*soo?\s*diray|waa\s+laguu\s*soo?\s*diray|laguugu\s*soo?\s*shubay|ayaad\s*ka\s*hesh[ae]y|ka\s*hesh[ae]y|hesh[ae]y|ku\s+dhacay|you\s+have\s+received|received|credited|deposited|incoming|you\s+got)\b/i.test(
       lower
     )
   ) {
@@ -164,7 +164,7 @@ function extractCounterparty(cleanedText: string): {
 
   // Look for named counterparty after English/Somali direction phrases
   const nameMatch = cleanedText.match(
-    /\b(?:sent\s*to|sento|received\s+from|ayaad\s+ka\s+heshay|ka\s+heshay|ayaad\s+u\s+dirtay|u\s+dirtay|to|from|ka|merchant)\s+([A-Za-z][A-Za-z0-9\s.'-]{1,40}?)(?=\s*(?:\(|,|\.|\b(?:on|at|ref|id|tix|hadhaaga|haraag|balance|usd|sos|\d{6,})\b|$))/i
+    /\b(?:sent\s*to|sento|received\s+from|ayaad\s*ka\s*hesh[ae]y|ka\s*hesh[ae]y|ayaad\s*u\s*dirtay|u\s*dirtay|to|from|ka|merchant)\s+([A-Za-z][A-Za-z0-9\s.'-]{1,40}?)(?=\s*(?:\(|,|\.|\b(?:on|at|ref|id|tix|hadhaaga|haraag|balance|usd|sos|\d{6,})\b|$))/i
   );
   let name: string | null = nameMatch ? nameMatch[1].trim() : null;
   if (name && /^(you|me|account|wallet|koonto|evc|vec|jeeb|edahab|e-dahab|salaam)$/i.test(name)) {

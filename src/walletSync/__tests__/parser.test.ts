@@ -45,6 +45,16 @@ describe('walletSync 4-SMS parser', () => {
     expect(outgoing.amount).toBe(12.5);
     expect(outgoing.balanceAfter).toBe(145);
     expect(outgoing.referenceId).toBe('EVC998811');
+
+    const incomingCompact = parseWalletAlert(
+      '[-EVCPLUS-] Waxaad $2.5 kaheshey 252615572231',
+      'com.google.android.apps.messaging',
+      '192'
+    );
+    expect(incomingCompact.provider).toBe('EVC_PLUS');
+    expect(incomingCompact.direction).toBe('IN');
+    expect(incomingCompact.amount).toBe(2.5);
+    expect(incomingCompact.counterpartyPhone).toBe('252615572231');
   });
 
   it('3. parses e-Dahab bare decimal outgoing (including "sento" typo) and incoming', () => {

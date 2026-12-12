@@ -2,6 +2,7 @@ package com.hisaably.cashbook;
 
 import android.app.Notification;
 import android.os.Bundle;
+import android.os.Parcelable;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import java.util.LinkedHashMap;
@@ -35,11 +36,11 @@ public class WalletNotificationListener extends NotificationListenerService {
     );
 
     private static final Pattern EVC_SENDER = Pattern.compile(
-        "\\[-\\s*(?:evc|vec)\\s*plus\\s*-\\]|\\b(?:evc|vec)\\s*plus\\b|\\b192\\b",
+        "\\[?-?\\s*(?:evc|vec|eve)[-\\s]*plus\\s*-?\\]?|\\bevcplus\\b|\\b192\\b",
         Pattern.CASE_INSENSITIVE
     );
     private static final Pattern EVC_ACTION = Pattern.compile(
-        "ka\\s*heshay|u\\s*dirtay|laguu\\s*soo\\s*diray|bixisay|ayaad\\s*heshay|sent|received|paid|transferred",
+        "ka\\s*hesh[ae]y|u\\s*dirtay|laguu\\s*soo?\\s*diray|lagaa\\s*soo?\\s*diray|u\\s*soo?\\s*diray|bixisay|ayaad\\s*hesh[ae]y|hesh[ae]y|ku\\s*dhacay|sent|received|paid|transferred",
         Pattern.CASE_INSENSITIVE
     );
 
@@ -125,7 +126,26 @@ public class WalletNotificationListener extends NotificationListenerService {
         String bigText = charSeqToString(extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
         String subText = charSeqToString(extras.getCharSequence(Notification.EXTRA_SUB_TEXT));
 
-        String combinedText = buildCombinedText(text, bigText, subText);
+        // Android 10–17 SMS apps (Google Messages / Samsung Messages) often store
+        // the latest SMS text inside MessagingStyle EXTRA_MESSAGES instead of EXTRA_BIG_TEXT.
+        String msgSender = "";
+        String msgText = "";
+        Parcelable[] messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES);
+        if (messages != null && messages.length > 0) {
+            Parcelable last = messages[messages.length - 1];
+            if (last instanceof Bundle) {
+                Bundle b = (Bundle) last;
+                msgText = charSeqToString(b.getCharSequence("text"));
+                msgSender = charSeqToString(b.getCharSequence("sender"));
+            }
+        }
+
+        if (title.isEmpty() && !msgSender.isEmpty()) {
+            title = msgSender;
+        }
+        String combinedText = !msgText.isEmpty()
+            ? msgText
+            : buildCombinedText(text, bigText, subText);
         if (combinedText.isEmpty() && title.isEmpty()) {
             return;
         }
