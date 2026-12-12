@@ -92,15 +92,10 @@ public class DailyReminderReceiver extends BroadcastReceiver {
         String title = MESSAGES[idx][0];
         String body = MESSAGES[idx][1];
 
-        Intent openIntent = new Intent(context, MainActivity.class);
-        openIntent.setFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP
-        );
-        PendingIntent pi = PendingIntent.getActivity(
+        PendingIntent pi = WalletPopupNotifier.buildOpenAppPendingIntent(
             context,
             NOTIFICATION_ID,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            false
         );
 
         int accent = ContextCompat.getColor(context, R.color.ic_launcher_background);

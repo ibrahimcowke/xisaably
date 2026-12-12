@@ -63,20 +63,38 @@ public final class WalletPopupNotifier {
         }
     }
 
+    public static PendingIntent buildOpenAppPendingIntent(
+        Context context,
+        int requestCode,
+        boolean openWalletTag
+    ) {
+        Intent openIntent = new Intent(context, MainActivity.class);
+        openIntent.setAction(Intent.ACTION_MAIN);
+        openIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+        openIntent.setFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+        );
+        if (openWalletTag) {
+            openIntent.putExtra(EXTRA_OPEN_WALLET_TAG, true);
+        }
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
     public static void showAlertPopup(Context context, String providerLabel, String title, String text) {
         if (context == null || !canPost(context)) return;
         ensureChannel(context);
 
-        Intent openIntent = new Intent(context, MainActivity.class);
-        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        openIntent.putExtra(EXTRA_OPEN_WALLET_TAG, true);
         int id = NEXT_ID.getAndIncrement();
-        PendingIntent pi = PendingIntent.getActivity(
-            context,
-            id,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
+        PendingIntent pi = buildOpenAppPendingIntent(context, id, true);
+        PendingIntent summaryPi = buildOpenAppPendingIntent(context, SUMMARY_ID, true);
 
         String body = (text == null || text.isEmpty()) ? title : text;
         int pending = PENDING_COUNT.incrementAndGet();
@@ -106,7 +124,7 @@ public final class WalletPopupNotifier {
             .setGroup(GROUP_KEY)
             .setGroupSummary(true)
             .setAutoCancel(true)
-            .setContentIntent(pi);
+            .setContentIntent(summaryPi);
 
         try {
             NotificationManagerCompat nm = NotificationManagerCompat.from(context);
