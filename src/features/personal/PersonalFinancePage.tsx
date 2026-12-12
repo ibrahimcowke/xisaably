@@ -71,6 +71,14 @@ import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { DonutChart } from '../../components/charts/DonutChart';
 import { TrendChart } from '../../components/charts/TrendChart';
 import { DailyReminderCard } from '../../components/financial/DailyReminderCard';
+import { CustomCategoriesCard } from '../../components/settings/CustomCategoriesCard';
+import {
+  CATEGORIES_CHANGED_EVENT,
+  getAllExpenseCategories,
+  getAllIncomeCategories,
+  getBuiltInIconByKey,
+  getCustomCategoryIconKey,
+} from '../../services/database/customCategories';
 import {
   dismissReminderForToday,
   getDailyReminderSettings,
@@ -134,6 +142,11 @@ import type {
 const SPEND_COLORS = ['#EF4444', '#F97316', '#F59E0B', '#EC4899', '#8B5CF6', '#0EA5E9'];
 
 function CategoryIcon({ category, className = 'w-4 h-4' }: { category: string; className?: string }) {
+  const customIconKey = getCustomCategoryIconKey(category);
+  const CustomIcon = customIconKey ? getBuiltInIconByKey(customIconKey) : null;
+  if (CustomIcon) {
+    return <CustomIcon className={className} />;
+  }
   switch (category) {
     case 'Salary':
       return <Briefcase className={className} />;
@@ -468,6 +481,23 @@ export function PersonalFinancePage({
   const [pinMsg, setPinMsg] = useState<string | null>(null);
   const [privacyPolicyOpen, setPrivacyPolicyOpen] = useState(false);
   const [logoutWarningMode, setLogoutWarningMode] = useState<'signout' | 'switch' | null>(null);
+  const [catVersion, setCatVersion] = useState(0);
+
+  useEffect(() => {
+    const onCatChange = () => setCatVersion((v) => v + 1);
+    window.addEventListener(CATEGORIES_CHANGED_EVENT, onCatChange);
+    return () => window.removeEventListener(CATEGORIES_CHANGED_EVENT, onCatChange);
+  }, []);
+
+  const incomeCategories = useMemo(() => {
+    void catVersion;
+    return getAllIncomeCategories();
+  }, [catVersion]);
+
+  const expenseCategories = useMemo(() => {
+    void catVersion;
+    return getAllExpenseCategories();
+  }, [catVersion]);
   const [reminderSettings, setReminderSettings] = useState<DailyReminderSettings>(() =>
     getDailyReminderSettings()
   );
@@ -1423,8 +1453,8 @@ export function PersonalFinancePage({
                   const needle = nextTitle.trim().toLowerCase();
                   const opts =
                     txModalKind === 'income'
-                      ? PERSONAL_INCOME_CATEGORIES
-                      : PERSONAL_EXPENSE_CATEGORIES;
+                      ? incomeCategories
+                      : expenseCategories;
                   const historyMatch =
                     needle.length >= 2
                       ? personalTransactions.find(
@@ -1466,8 +1496,8 @@ export function PersonalFinancePage({
                   value={txCategory}
                   options={
                     txModalKind === 'income'
-                      ? PERSONAL_INCOME_CATEGORIES
-                      : PERSONAL_EXPENSE_CATEGORIES
+                      ? incomeCategories
+                      : expenseCategories
                   }
                   onChange={(val) => {
                     setTxCategory(val);
@@ -1713,7 +1743,7 @@ export function PersonalFinancePage({
             </label>
             <SearchableCategorySelect
               value={bCategory}
-              options={PERSONAL_EXPENSE_CATEGORIES}
+              options={expenseCategories}
               onChange={setBCategory}
             />
             {(summary.expenseByCat.get(bCategory) || 0) > 0 && (
@@ -4761,6 +4791,8 @@ export function PersonalFinancePage({
                 })}
               </div>
             </FinancialCard>
+
+            <CustomCategoriesCard />
           </div>
         )}
 

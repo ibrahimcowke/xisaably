@@ -12,6 +12,11 @@ import {
   X,
 } from 'lucide-react';
 import {
+  CATEGORIES_CHANGED_EVENT,
+  getAllExpenseCategories,
+  getAllIncomeCategories,
+} from '../services/database/customCategories';
+import {
   PERSONAL_EXPENSE_CATEGORIES,
   PERSONAL_INCOME_CATEGORIES,
 } from '../services/database/seedPersonal';
@@ -165,10 +170,17 @@ export function QuickTagSheet({
     setShowRaw(false);
   }, [item.id, parsed, accounts]);
 
-  const categories = useMemo(
-    () => (kind === 'income' ? PERSONAL_INCOME_CATEGORIES : PERSONAL_EXPENSE_CATEGORIES),
-    [kind]
-  );
+  const [catVersion, setCatVersion] = useState(0);
+  useEffect(() => {
+    const sync = () => setCatVersion((v) => v + 1);
+    window.addEventListener(CATEGORIES_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(CATEGORIES_CHANGED_EVENT, sync);
+  }, []);
+
+  const categories = useMemo(() => {
+    void catVersion;
+    return kind === 'income' ? getAllIncomeCategories() : getAllExpenseCategories();
+  }, [kind, catVersion]);
 
   useEffect(() => {
     if (!categories.includes(category)) {
@@ -333,7 +345,7 @@ export function QuickTagSheet({
               Category
             </label>
             <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pr-1">
-              {categories.slice(0, 14).map((cat) => {
+              {categories.map((cat) => {
                 const active = category === cat;
                 return (
                   <button
