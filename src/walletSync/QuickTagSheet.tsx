@@ -22,6 +22,7 @@ import {
 } from '../services/database/seedPersonal';
 import type { Account } from '../types/domain';
 import { isMobileWalletType } from '../lib/accounting/walletTypes';
+import { resolveCounterparty } from './counterpartyMapper';
 import type { UntaggedAlertItem, WalletProvider } from './types';
 
 interface QuickTagSheetProps {
@@ -128,17 +129,23 @@ export function QuickTagSheet({
   const { parsed } = item;
   const initialKind: 'income' | 'expense' = parsed.direction === 'IN' ? 'income' : 'expense';
 
+  const matchedRule = useMemo(
+    () => resolveCounterparty(parsed.counterpartyPhone || parsed.counterpartyName),
+    [parsed.counterpartyPhone, parsed.counterpartyName]
+  );
+
   const [kind, setKind] = useState<'income' | 'expense'>(initialKind);
   const [amountStr, setAmountStr] = useState<string>(
     parsed.amount !== null && parsed.amount > 0 ? String(parsed.amount) : ''
   );
   const [title, setTitle] = useState<string>(
-    parsed.counterpartyName ||
+    matchedRule?.displayName ||
+      parsed.counterpartyName ||
       parsed.counterpartyPhone ||
       `${PROVIDER_META[parsed.provider].label} ${initialKind === 'income' ? 'Receipt' : 'Payment'}`
   );
   const [category, setCategory] = useState<string>(() =>
-    guessCategoryFromAlert(`${parsed.title} ${parsed.rawText}`, initialKind)
+    matchedRule?.category || guessCategoryFromAlert(`${parsed.title} ${parsed.rawText}`, initialKind)
   );
   const [accountId, setAccountId] = useState<string>(() =>
     matchDefaultAccount(parsed.provider, accounts)
@@ -154,15 +161,17 @@ export function QuickTagSheet({
 
   useEffect(() => {
     const nextKind: 'income' | 'expense' = parsed.direction === 'IN' ? 'income' : 'expense';
+    const rule = resolveCounterparty(parsed.counterpartyPhone || parsed.counterpartyName);
     setKind(nextKind);
     setAmountStr(parsed.amount !== null && parsed.amount > 0 ? String(parsed.amount) : '');
     setTitle(
-      parsed.counterpartyName ||
+      rule?.displayName ||
+        parsed.counterpartyName ||
         parsed.counterpartyPhone ||
         `${PROVIDER_META[parsed.provider].label} ${nextKind === 'income' ? 'Receipt' : 'Payment'}`
     );
     setCategory(
-      guessCategoryFromAlert(`${parsed.title} ${parsed.rawText}`, nextKind)
+      rule?.category || guessCategoryFromAlert(`${parsed.title} ${parsed.rawText}`, nextKind)
     );
     setAccountId(matchDefaultAccount(parsed.provider, accounts));
     setNotes(parsed.referenceId ? `Ref: ${parsed.referenceId}` : '');

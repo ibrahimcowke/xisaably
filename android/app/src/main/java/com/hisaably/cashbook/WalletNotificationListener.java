@@ -31,7 +31,7 @@ public class WalletNotificationListener extends NotificationListenerService {
         Pattern.CASE_INSENSITIVE
     );
     private static final Pattern SALAAM_ACTION = Pattern.compile(
-        "la\\s*dhigay|laga\\s*jaray|laga\\s*saaray|koontad(?:a|aada)|deposited|credited|debited|withdrawn|transfer|sent|received",
+        "la\\s*dhigay|laga\\s*jaray|lagaa\\s*jaray|laga\\s*saaray|laga\\s*qaaday|ka\\s*baxday|la\\s*diray|la\\s*wareejiyay|u\\s*wareejisay|u\\s*dirtay|koontad(?:a|aada)|deposited|credited|debited|withdrawn|transfer|sent|received|paid",
         Pattern.CASE_INSENSITIVE
     );
 
@@ -40,7 +40,7 @@ public class WalletNotificationListener extends NotificationListenerService {
         Pattern.CASE_INSENSITIVE
     );
     private static final Pattern EVC_ACTION = Pattern.compile(
-        "ka\\s*hesh[ae]y|u\\s*dirtay|laguu\\s*soo?\\s*diray|lagaa\\s*soo?\\s*diray|u\\s*soo?\\s*diray|bixisay|ayaad\\s*hesh[ae]y|hesh[ae]y|ku\\s*dhacay|sent|received|paid|transferred",
+        "ka\\s*hesh[ae]y|u\\s*dirtay|dirtay|u\\s*wareejisay|wareejisay|ku\\s*shubtay|ku\\s*iibsatay|iibsatay|ku\\s*bixisay|bixisay|siisay|lagaa\\s*jaray|laga\\s*jaray|laguu\\s*soo?\\s*diray|lagaa\\s*soo?\\s*diray|u\\s*soo?\\s*diray|ayaad\\s*hesh[ae]y|hesh[ae]y|ku\\s*dhacay|ka\\s*baxday|sent|received|paid|transferred|transfer",
         Pattern.CASE_INSENSITIVE
     );
 
@@ -49,7 +49,7 @@ public class WalletNotificationListener extends NotificationListenerService {
         Pattern.CASE_INSENSITIVE
     );
     private static final Pattern EDAHAB_ACTION = Pattern.compile(
-        "you\\s+have\\s+sent|you\\s+have\\s+received|sent\\s*to|sento|received\\s+from|ka\\s*heshay|u\\s*dirtay|laguu\\s*soo\\s*diray|paid|transferred",
+        "you\\s+have\\s+sent|you\\s+sent|you\\s+have\\s+received|you\\s+received|sent\\s*to|sento|sent\\b|received\\s+from|received\\b|ka\\s*hesh[ae]y|u\\s*dirtay|u\\s*wareejisay|ku\\s*shubtay|bixisay|laguu\\s*soo?\\s*diray|paid|transferred|transfer",
         Pattern.CASE_INSENSITIVE
     );
 
@@ -58,7 +58,7 @@ public class WalletNotificationListener extends NotificationListenerService {
         Pattern.CASE_INSENSITIVE
     );
     private static final Pattern JEEB_ACTION = Pattern.compile(
-        "ayaad\\s*ka\\s*heshay|ka\\s*heshay|ayaad\\s*u\\s*dirtay|u\\s*dirtay|laguu\\s*soo\\s*diray|sent|received|paid|transferred",
+        "ayaad\\s*ka\\s*hesh[ae]y|ka\\s*hesh[ae]y|ayaad\\s*u\\s*dirtay|u\\s*dirtay|dirtay|u\\s*wareejisay|wareejisay|ku\\s*shubtay|ku\\s*iibsatay|bixisay|siisay|lagaa\\s*jaray|laga\\s*jaray|laguu\\s*soo?\\s*diray|sent|received|paid|transferred|transfer",
         Pattern.CASE_INSENSITIVE
     );
 

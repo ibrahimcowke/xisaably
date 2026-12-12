@@ -68,22 +68,22 @@ function extractBalanceAndStrip(normalized: string): {
 function detectDirection(text: string): TxDirection {
   const lower = text.toLowerCase();
 
-  // Somali & English IN phrases (checked first for accuracy; handles optional spaces & heshay/heshey)
+  // Check explicit OUT phrases first so e.g. "sent to Ahmed (received)" is never misclassified as IN
   if (
-    /\b(ayaa\s+la\s*dhigay|la\s*dhigay|laguu\s*soo?\s*diray|lagaa\s*soo?\s*diray|waxaa\s+laguu\s*soo?\s*diray|waa\s+laguu\s*soo?\s*diray|laguugu\s*soo?\s*shubay|ayaad\s*ka\s*hesh[ae]y|ka\s*hesh[ae]y|hesh[ae]y|ku\s+dhacay|you\s+have\s+received|received|credited|deposited|incoming|you\s+got)\b/i.test(
-      lower
-    )
-  ) {
-    return 'IN';
-  }
-
-  // Somali & English OUT phrases (includes "sento" typo used in some e-Dahab SMS)
-  if (
-    /\b(ayaa\s+laga\s*jaray|laga\s*jaray|ayaa\s+laga\s*saaray|laga\s*saaray|ayaad\s+u\s+dirtay|u\s+dirtay|waxaad\s+u\s+dirtay|waa\s+la\s+diray|ka\s+bixisay|waxaad\s+siisay|lacag\s+bixin|you\s+have\s+sent|sent\s*to|sento|sent|paid|transferred|transfer\s+to|withdrawn|bought|purchased|debited|payment\s+to)\b/i.test(
+    /\b(ayaa\s+laga\s*jaray|laga\s*jaray|lagaa\s*jaray|ayaa\s+laga\s*saaray|laga\s*saaray|laga\s*qaaday|ka\s*baxday|la\s*diray|la\s*wareejiyay|ayaad\s*u\s*dirtay|u\s*dirtay|udirtay|dirtay|waxaad\s+u\s*dirtay|waxaad\s+u\s*wareejisay|u\s*wareejisay|uwareejisay|wareejisay|ku\s*shubtay|kushubtay|ku\s*iibsatay|iibsatay|ku\s*bixisay|bixisay|ka\s*bixisay|waxaad\s+siisay|siisay|lacag\s+bixin|you\s+have\s+sent|you\s+sent|sent\s*to|sento|sent|paid\s+to|paid|transferred\s+to|transferred|withdrawn|bought|purchased|debited|payment\s+to)\b/i.test(
       lower
     )
   ) {
     return 'OUT';
+  }
+
+  // Somali & English IN phrases (handles optional spaces & heshay/heshey)
+  if (
+    /\b(ayaa\s+la\s*dhigay|la\s*dhigay|laguu\s*soo?\s*diray|lagaa\s*soo?\s*diray|waxaa\s+laguu\s*soo?\s*diray|waa\s+laguu\s*soo?\s*diray|laguugu\s*soo?\s*shubay|ayaad\s*ka\s*hesh[ae]y|ka\s*hesh[ae]y|hesh[ae]y|ku\s+dhacay|you\s+have\s+received|you\s+received|received|credited|deposited|incoming|you\s+got)\b/i.test(
+      lower
+    )
+  ) {
+    return 'IN';
   }
 
   // Preposition fallback
@@ -164,7 +164,7 @@ function extractCounterparty(cleanedText: string): {
 
   // Look for named counterparty after English/Somali direction phrases
   const nameMatch = cleanedText.match(
-    /\b(?:sent\s*to|sento|received\s+from|ayaad\s*ka\s*hesh[ae]y|ka\s*hesh[ae]y|ayaad\s*u\s*dirtay|u\s*dirtay|to|from|ka|merchant)\s+([A-Za-z][A-Za-z0-9\s.'-]{1,40}?)(?=\s*(?:\(|,|\.|\b(?:on|at|ref|id|tix|hadhaaga|haraag|balance|usd|sos|\d{6,})\b|$))/i
+    /\b(?:sent\s*to|sento|paid\s+to|transferred\s+to|received\s+from|ayaad\s*ka\s*hesh[ae]y|ka\s*hesh[ae]y|ayaad\s*u\s*dirtay|u\s*dirtay|udirtay|u\s*wareejisay|wareejisay|ku\s*shubtay|to|from|ka|merchant)\s+([A-Za-z][A-Za-z0-9\s.'-]{1,40}?)(?=\s*(?:\(|,|\.|\b(?:on|at|ref|id|tix|hadhaaga|haraag|balance|usd|sos|\d{6,})\b|$))/i
   );
   let name: string | null = nameMatch ? nameMatch[1].trim() : null;
   if (name && /^(you|me|account|wallet|koonto|evc|vec|jeeb|edahab|e-dahab|salaam)$/i.test(name)) {

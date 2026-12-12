@@ -55,6 +55,24 @@ describe('walletSync 4-SMS parser', () => {
     expect(incomingCompact.direction).toBe('IN');
     expect(incomingCompact.amount).toBe(2.5);
     expect(incomingCompact.counterpartyPhone).toBe('252615572231');
+
+    const outgoingTransfer = parseWalletAlert(
+      '[-EVCPLUS-] Waxaad $3.00 u wareejisay 0615572231',
+      'com.google.android.apps.messaging',
+      '192'
+    );
+    expect(outgoingTransfer.provider).toBe('EVC_PLUS');
+    expect(outgoingTransfer.direction).toBe('OUT');
+    expect(outgoingTransfer.amount).toBe(3);
+
+    const outgoingMerchant = parseWalletAlert(
+      '[-EVCPLUS-] Waxaad $1.25 ku shubtay 0615572231',
+      'com.google.android.apps.messaging',
+      '192'
+    );
+    expect(outgoingMerchant.provider).toBe('EVC_PLUS');
+    expect(outgoingMerchant.direction).toBe('OUT');
+    expect(outgoingMerchant.amount).toBe(1.25);
   });
 
   it('3. parses e-Dahab bare decimal outgoing (including "sento" typo) and incoming', () => {

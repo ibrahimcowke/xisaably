@@ -3,57 +3,24 @@ import { BellRing } from 'lucide-react';
 import { useAuth } from '../app/providers/AuthProvider';
 import { useWorkspace } from '../app/providers/WorkspaceDataProvider';
 import { toISODate } from '../lib/formatting/date';
-import { isMobileWalletType } from '../lib/accounting/walletTypes';
 import { formatMoney, toMinorUnits } from '../lib/formatting/money';
 import { db } from '../services/database/db';
 import { uid } from '../services/database/engine';
 import { DEFAULT_BOOK_ID } from '../services/database/seedPersonal';
 import type { PersonalTransaction } from '../types/domain';
-import { resolveCounterparty, upsertCounterpartyRule } from './counterpartyMapper';
+import { upsertCounterpartyRule } from './counterpartyMapper';
 import { parseWalletAlert } from './parser';
 import { QuickTagSheet } from './QuickTagSheet';
-import type { RawWalletAlert, UntaggedAlertItem, WalletProvider } from './types';
+import type { RawWalletAlert, UntaggedAlertItem } from './types';
 import { useWalletListener } from './useWalletListener';
 import { useWalletQueue } from './useWalletQueue';
-
-function pickAccountForProvider(
-  provider: WalletProvider,
-  accounts: ReturnType<typeof useWorkspace>['accounts']
-) {
-  if (provider === 'SALAAM_BANK') {
-    const salaam = accounts.find((a) => a.name.toLowerCase().includes('salaam'));
-    if (salaam) return salaam;
-    const bank = accounts.find((a) => a.type === 'bank');
-    if (bank) return bank;
-  }
-  const providerType = provider === 'EVC_PLUS' ? 'evc_plus' : provider === 'JEEB' ? 'jeeb' : provider === 'EDAHAB' ? 'edahab' : '';
-  if (providerType) {
-    const byType = accounts.find((a) => a.type === providerType);
-    if (byType) return byType;
-  }
-  const needle =
-    provider === 'EVC_PLUS'
-      ? 'evc'
-      : provider === 'JEEB'
-        ? 'jeeb'
-        : provider === 'EDAHAB'
-          ? 'edahab'
-          : '';
-  if (needle) {
-    const exact = accounts.find((a) => a.name.toLowerCase().includes(needle));
-    if (exact) return exact;
-  }
-  return (
-    accounts.find((a) => isMobileWalletType(a.type)) || accounts[0]
-  );
-}
 
 export function WalletSyncIntegration() {
   const { activeBusiness } = useAuth();
   const { accounts, activeBookId, refresh } = useWorkspace();
   const currency = activeBusiness?.currency || 'USD';
 
-  const { queue, isDuplicate, markSeen, enqueueAlert, dismissAlert } = useWalletQueue();
+  const { queue, isDuplicate, enqueueAlert, dismissAlert } = useWalletQueue();
   const [sheetMinimized, setSheetMinimized] = useState(false);
   const [autoToast, setAutoToast] = useState<string | null>(null);
 
@@ -82,55 +49,14 @@ export function WalletSyncIntegration() {
         return;
       }
 
-      const counterpartyKey = parsed.counterpartyPhone || parsed.counterpartyName;
-      const rule = counterpartyKey ? resolveCounterparty(counterpartyKey) : null;
-
-      if (
-        rule &&
-        parsed.confidence === 'high' &&
-        parsed.amount !== null &&
-        parsed.amount > 0 &&
-        accounts.length > 0
-      ) {
-        const acc = pickAccountForProvider(parsed.provider, accounts);
-        if (acc) {
-          const kind: 'income' | 'expense' =
-            parsed.direction === 'IN' ? 'income' : 'expense';
-          const amountMinor = toMinorUnits(parsed.amount, currency);
-          if (amountMinor > 0) {
-            markSeen(parsed);
-            const record: PersonalTransaction = {
-              id: uid('ptx'),
-              bookId: activeBookId === 'all' ? DEFAULT_BOOK_ID : activeBookId,
-              kind,
-              title: rule.displayName,
-              category: rule.category,
-              amount: amountMinor,
-              accountId: acc.id,
-              accountName: acc.name,
-              date: toISODate(new Date(parsed.timestamp || Date.now())),
-              recurring: 'none',
-              notes: parsed.referenceId
-                ? `Auto-synced (${parsed.provider}) · Ref: ${parsed.referenceId}`
-                : `Auto-synced (${parsed.provider})`,
-              createdAt: new Date().toISOString(),
-            };
-            await db.personalTransactions.add(record);
-            await refresh();
-            showNotice(
-              `Auto-logged ${kind === 'income' ? '+' : '-'}${formatMoney(amountMinor, currency)} · ${rule.displayName}`
-            );
-            return;
-          }
-        }
-      }
-
+      // Always show the transaction in QuickTagSheet before saving so the user
+      // can review/edit direction, amount, wallet, and category before it hits the ledger.
       const added = enqueueAlert(parsed);
       if (added) {
         setSheetMinimized(false);
       }
     },
-    [accounts, activeBookId, currency, enqueueAlert, isDuplicate, markSeen, refresh, showNotice]
+    [enqueueAlert, isDuplicate]
   );
 
   useWalletListener((alert) => {
