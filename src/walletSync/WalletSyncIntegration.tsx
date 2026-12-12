@@ -40,8 +40,11 @@ export function WalletSyncIntegration() {
         rawAlert.timestamp
       );
 
-      // Strictly accept only the 4 allowed SMS providers
-      if (parsed.provider === 'UNKNOWN' || parsed.direction === 'UNKNOWN' || !parsed.amount) {
+      // WalletNotificationListener already strictly filters to the 4 SMS providers
+      // (Salaam Bank, EVC Plus / 192, e-Dahab, JEEB / 898). Never silently drop a
+      // queued alert on tap if amount or direction wasn't parsed — open QuickTagSheet
+      // so the user always sees the SMS and can confirm/edit before saving.
+      if (!rawAlert.text.trim() && !rawAlert.title.trim()) {
         return;
       }
 

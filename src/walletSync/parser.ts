@@ -123,9 +123,10 @@ function extractAmountAndCurrency(cleanedText: string): {
       amtIdx: 1,
       curIdx: 2,
     },
-    // Bare decimal amount right before "you have sent/received" (e.g. e-Dahab "0.18 you have sent to ...")
+    // Bare decimal or integer amount right before "you have sent/received", "ayaad", "waxaad", "ayaa"
+    // (e.g. e-Dahab "0.18 you have sent to ..." or Salaam "250 ayaa laga jaray ...")
     {
-      regex: /\b([0-9]+\.[0-9]{1,4})\s+(?:you\s+have\s+|ayaad\s+|waxaad\s+|ayaa\s+)/i,
+      regex: /\b([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,4})?)\s+(?:you\s+have\s+|you\s+sent|you\s+received|ayaad\s+|waxaad\s+|ayaa\s+)/i,
       amtIdx: 1,
       fixedCur: 'USD',
     },

@@ -156,7 +156,9 @@ export function QuickTagSheet({
   const [autoTagFuture, setAutoTagFuture] = useState<boolean>(
     Boolean(parsed.counterpartyPhone || parsed.counterpartyName)
   );
-  const [showRaw, setShowRaw] = useState<boolean>(false);
+  const [showRaw, setShowRaw] = useState<boolean>(
+    parsed.amount === null || parsed.direction === 'UNKNOWN'
+  );
   const [saving, setSaving] = useState<boolean>(false);
 
   useEffect(() => {
@@ -176,7 +178,7 @@ export function QuickTagSheet({
     setAccountId(matchDefaultAccount(parsed.provider, accounts));
     setNotes(parsed.referenceId ? `Ref: ${parsed.referenceId}` : '');
     setAutoTagFuture(Boolean(parsed.counterpartyPhone || parsed.counterpartyName));
-    setShowRaw(false);
+    setShowRaw(parsed.amount === null || parsed.direction === 'UNKNOWN');
   }, [item.id, parsed, accounts]);
 
   const [catVersion, setCatVersion] = useState(0);

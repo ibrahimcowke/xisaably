@@ -156,14 +156,25 @@ export function useWalletListener(onAlert: (alert: RawWalletAlert) => void) {
       if (!disposed && isActive) {
         void checkPermission();
         void flushQueuedAlerts();
+        window.setTimeout(() => {
+          if (!disposed) void flushQueuedAlerts();
+        }, 400);
       }
     }).then((h) => {
       if (disposed) void h.remove();
       else appStateHandle = h;
     });
 
+    const onVisibility = () => {
+      if (!disposed && document.visibilityState === 'visible') {
+        void flushQueuedAlerts();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
     return () => {
       disposed = true;
+      document.removeEventListener('visibilitychange', onVisibility);
       void walletHandle?.remove();
       void appStateHandle?.remove();
     };
