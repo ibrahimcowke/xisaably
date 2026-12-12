@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -78,9 +80,13 @@ public final class WalletPopupNotifier {
 
         String body = (text == null || text.isEmpty()) ? title : text;
         int pending = PENDING_COUNT.incrementAndGet();
+        int accent = ContextCompat.getColor(context, R.color.ic_launcher_background);
+        Bitmap largeIcon = BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_wallet)
+            .setLargeIcon(largeIcon)
+            .setColor(accent)
             .setContentTitle(providerLabel + " transaction · Tap to tag")
             .setContentText(body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
@@ -93,6 +99,8 @@ public final class WalletPopupNotifier {
 
         NotificationCompat.Builder summary = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_wallet)
+            .setLargeIcon(largeIcon)
+            .setColor(accent)
             .setContentTitle("Hisaably")
             .setContentText(pending + " wallet " + (pending == 1 ? "alert" : "alerts") + " waiting to be tagged")
             .setGroup(GROUP_KEY)
