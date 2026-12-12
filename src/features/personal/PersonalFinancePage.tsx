@@ -5429,33 +5429,19 @@ export function PersonalFinancePage({
           </button>
         </div>
 
-        {/* Mobile Compact Net Worth & Goals Strip */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => navigate('/analytics')}
-            className="text-start p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
-          >
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Net Worth
-            </div>
-            <div className="text-base font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
-              {formatMoney(summary.netWorth, currency)}
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/goals')}
-            className="text-start p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
-          >
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Goals Saved
-            </div>
-            <div className="text-base font-bold font-mono-num text-[var(--primary)] mt-0.5 truncate">
-              {formatMoney(summary.totalGoalsSaved, currency)}
-            </div>
-          </button>
-        </div>
+        {/* Mobile Compact Goals Strip */}
+        <button
+          type="button"
+          onClick={() => navigate('/goals')}
+          className="w-full text-start p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex items-center justify-between gap-2"
+        >
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            Goals Saved
+          </div>
+          <div className="text-base font-bold font-mono-num text-[var(--primary)] truncate">
+            {formatMoney(summary.totalGoalsSaved, currency)}
+          </div>
+        </button>
 
         {/* Mobile Horizontal Wallets Strip */}
         {summary.walletBalances.length > 0 && (
