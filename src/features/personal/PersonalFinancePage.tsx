@@ -2947,7 +2947,7 @@ export function PersonalFinancePage({
               <div className="text-lg font-bold">
                 Hisaably — {activeBook ? activeBook.name : 'All Cashbooks'} (Cash In &amp; Cash Out)
               </div>
-              <div className="text-xs text-gray-600">
+              <div className="text-xs text-[var(--text-secondary)]">
                 Period: {formatDisplayDate(range.from)} – {formatDisplayDate(range.to)} · Generated{' '}
                 {formatDisplayDate(today)}
               </div>
@@ -4036,7 +4036,7 @@ export function PersonalFinancePage({
             <div className="text-lg font-bold">
               Hisaably — {activeBook ? activeBook.name : 'All Cashbooks'} Financial Report
             </div>
-            <div className="text-xs text-gray-600">
+            <div className="text-xs text-[var(--text-secondary)]">
               Period: {formatDisplayDate(rRange.from)} – {formatDisplayDate(rRange.to)} · Generated{' '}
               {formatDisplayDate(today)}
             </div>
