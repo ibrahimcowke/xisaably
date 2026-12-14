@@ -5374,6 +5374,85 @@ export function PersonalFinancePage({
           </div>
         </div>
 
+        {/* Theme-Aware Bento KPI Cards (Tablet & Desktop) */}
+        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3.5 pt-2">
+          <button
+            type="button"
+            onClick={() => navigate('/analytics')}
+            className="text-start rounded-2xl border border-[var(--primary)]/30 p-4 shadow-xs hover:shadow-md transition-all group"
+            style={{
+              background:
+                'linear-gradient(145deg, color-mix(in srgb, var(--primary) 16%, var(--surface)), var(--surface))',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Personal Net Worth</span>
+              <span className="w-8 h-8 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shadow-xs">
+                <Wallet className="w-4 h-4" />
+              </span>
+            </div>
+            <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--text)] mt-2.5 truncate">
+              {formatMoney(summary.netWorth, currency)}
+            </div>
+            <div className="text-[11px] font-medium text-[var(--primary)] mt-1">
+              {summary.savingsRate}% savings rate · Cash {formatMoney(summary.netCash, currency)}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/transactions')}
+            className="text-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs hover:border-[var(--success)]/40 hover:shadow-md transition-all"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Month Cash In (+)</span>
+              <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-[var(--success)] flex items-center justify-center">
+                <TrendingUp className="w-4 h-4" />
+              </span>
+            </div>
+            <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--success)] mt-2.5 truncate">
+              +{formatMoney(summary.monthIncome, currency)}
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1">Collected this month</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/transactions')}
+            className="text-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs hover:border-[var(--danger)]/40 hover:shadow-md transition-all"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Month Cash Out (−)</span>
+              <span className="w-8 h-8 rounded-xl bg-red-500/12 text-[var(--danger)] flex items-center justify-center">
+                <Receipt className="w-4 h-4" />
+              </span>
+            </div>
+            <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--danger)] mt-2.5 truncate">
+              -{formatMoney(summary.monthExpense, currency)}
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1">Spent this month</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/goals')}
+            className="text-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs hover:border-[var(--primary)]/40 hover:shadow-md transition-all"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Goals &amp; IOUs</span>
+              <span className="w-8 h-8 rounded-xl bg-amber-500/12 text-[var(--warning)] flex items-center justify-center">
+                <Target className="w-4 h-4" />
+              </span>
+            </div>
+            <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--text)] mt-2.5 truncate">
+              {formatMoney(summary.totalGoalsSaved, currency)}
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1">
+              Net IOUs: {formatMoney(summary.totalLent - summary.totalBorrowed, currency)}
+            </div>
+          </button>
+        </div>
+
         {/* Integrated Smart Monthly Insight Row */}
         <div className="pt-3 border-t border-[var(--border)]/70 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -5589,85 +5668,6 @@ export function PersonalFinancePage({
           className="text-xs font-semibold text-[var(--primary)] shrink-0"
         >
           Reports →
-        </button>
-      </div>
-
-      {/* Theme-Aware Bento KPI Cards (Tablet & Desktop) */}
-      <div className="hidden sm:grid sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <button
-          type="button"
-          onClick={() => navigate('/analytics')}
-          className="text-start rounded-2xl border border-[var(--primary)]/30 p-4 shadow-xs hover:shadow-md transition-all group"
-          style={{
-            background:
-              'linear-gradient(145deg, color-mix(in srgb, var(--primary) 16%, var(--surface)), var(--surface))',
-          }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">Personal Net Worth</span>
-            <span className="w-8 h-8 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shadow-xs">
-              <Wallet className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--text)] mt-2.5 truncate">
-            {formatMoney(summary.netWorth, currency)}
-          </div>
-          <div className="text-[11px] font-medium text-[var(--primary)] mt-1">
-            {summary.savingsRate}% savings rate · Cash {formatMoney(summary.netCash, currency)}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/transactions')}
-          className="text-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs hover:border-[var(--success)]/40 hover:shadow-md transition-all"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">Month Cash In (+)</span>
-            <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-[var(--success)] flex items-center justify-center">
-              <TrendingUp className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--success)] mt-2.5 truncate">
-            +{formatMoney(summary.monthIncome, currency)}
-          </div>
-          <div className="text-[11px] text-[var(--text-muted)] mt-1">Collected this month</div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/transactions')}
-          className="text-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs hover:border-[var(--danger)]/40 hover:shadow-md transition-all"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">Month Cash Out (−)</span>
-            <span className="w-8 h-8 rounded-xl bg-red-500/12 text-[var(--danger)] flex items-center justify-center">
-              <Receipt className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--danger)] mt-2.5 truncate">
-            -{formatMoney(summary.monthExpense, currency)}
-          </div>
-          <div className="text-[11px] text-[var(--text-muted)] mt-1">Spent this month</div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/goals')}
-          className="text-start rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs hover:border-[var(--primary)]/40 hover:shadow-md transition-all"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">Goals &amp; IOUs</span>
-            <span className="w-8 h-8 rounded-xl bg-amber-500/12 text-[var(--warning)] flex items-center justify-center">
-              <Target className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--text)] mt-2.5 truncate">
-            {formatMoney(summary.totalGoalsSaved, currency)}
-          </div>
-          <div className="text-[11px] text-[var(--text-muted)] mt-1">
-            Net IOUs: {formatMoney(summary.totalLent - summary.totalBorrowed, currency)}
-          </div>
         </button>
       </div>
 
