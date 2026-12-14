@@ -1,5 +1,6 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { formatMoney } from '../../lib/formatting/money';
+import { parseWalletAlert } from '../../walletSync/parser';
 import type {
   Account,
   CashBook,
@@ -64,6 +65,13 @@ export interface FinancialAiContext {
   totalInText: string;
   totalOutText: string;
   totalNetText: string;
+  last7InText: string;
+  last7OutText: string;
+  last7NetText: string;
+  prevMonthInText: string;
+  prevMonthOutText: string;
+  incomeMoMPct: number | null;
+  expenseMoMPct: number | null;
   incomeCount: number;
   expenseCount: number;
   savingsRate: number;
@@ -250,10 +258,35 @@ export function buildFinancialAiContext(params: {
   const lentText = formatMoney(lent, currency);
   const borrowedText = formatMoney(borrowed, currency);
 
+  // Last 7 days Analytics snapshot
+  const sevenDaysAgoDate = new Date(`${today}T00:00:00`);
+  sevenDaysAgoDate.setDate(sevenDaysAgoDate.getDate() - 6);
+  const sevenDaysAgoIso = sevenDaysAgoDate.toISOString().slice(0, 10);
+  const last7Txs = bookTxs.filter((t) => t.date >= sevenDaysAgoIso && t.date <= today);
+  const last7In = last7Txs.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
+  const last7Out = last7Txs.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
+  const last7InText = formatMoney(last7In, currency);
+  const last7OutText = formatMoney(last7Out, currency);
+  const last7NetText = formatMoney(last7In - last7Out, currency, { showSign: true });
+
+  // Previous month MoM comparison
+  const [curY, curM] = thisMonth.split('-').map(Number);
+  const prevMonthDate = new Date(curY, (curM || 1) - 2, 1);
+  const prevMonthStr = `${prevMonthDate.getFullYear()}-${String(prevMonthDate.getMonth() + 1).padStart(2, '0')}`;
+  const prevMonthAgg = monthMap.get(prevMonthStr) || { income: 0, expense: 0, count: 0 };
+  const prevMonthInText = formatMoney(prevMonthAgg.income, currency);
+  const prevMonthOutText = formatMoney(prevMonthAgg.expense, currency);
+  const incomeMoMPct =
+    prevMonthAgg.income > 0 ? Math.round(((monthIn - prevMonthAgg.income) / prevMonthAgg.income) * 100) : null;
+  const expenseMoMPct =
+    prevMonthAgg.expense > 0 ? Math.round(((monthOut - prevMonthAgg.expense) / prevMonthAgg.expense) * 100) : null;
+
   const snapshotText = [
     `Active Cashbook: ${bookName} | Currency: ${currency} | Month: ${thisMonth}`,
     `All-Time Totals (${bookTxs.length} entries): Cash In ${totalInText} | Cash Out ${totalOutText} | Net ${totalNetText}`,
-    `This Month (${thisMonth}): Income ${monthInText} (${monthIncomeTxs.length} entries) | Expense ${monthOutText} (${monthExpenseTxs.length} entries) | Net ${monthNetText} | Savings Rate: ${savingsRate}% | Daily Avg Spend: ${dailyAvgSpendText}`,
+    `Last 7 Days: Income ${last7InText} | Expense ${last7OutText} | Net ${last7NetText}`,
+    `This Month (${thisMonth}): Income ${monthInText} (${monthIncomeTxs.length} entries${incomeMoMPct !== null ? `, ${incomeMoMPct >= 0 ? '+' : ''}${incomeMoMPct}% vs ${prevMonthStr}` : ''}) | Expense ${monthOutText} (${monthExpenseTxs.length} entries${expenseMoMPct !== null ? `, ${expenseMoMPct >= 0 ? '+' : ''}${expenseMoMPct}% vs ${prevMonthStr}` : ''}) | Net ${monthNetText} | Savings Rate: ${savingsRate}% | Daily Avg Spend: ${dailyAvgSpendText}`,
+    `Previous Month (${prevMonthStr}): Income ${prevMonthInText} | Expense ${prevMonthOutText}`,
     `Top Income Sources (${thisMonth}): ${topIncomeCategories.map((c) => `${c.category} ${c.amountText} (${c.pct}%)`).join(', ') || 'None'}`,
     `Top Expense Categories (${thisMonth}): ${topCategories.map((c) => `${c.category} ${c.amountText} (${c.pct}%)`).join(', ') || 'None'}`,
     `Monthly Income vs Expense Report (Last 6 Months): ${monthlyReports.map((r) => `${r.month}: In ${r.incomeText} / Out ${r.expenseText} / Net ${r.netText} (${r.savingsRate}% saved)`).join(' ; ') || 'No history'}`,
@@ -276,6 +309,13 @@ export function buildFinancialAiContext(params: {
     totalInText,
     totalOutText,
     totalNetText,
+    last7InText,
+    last7OutText,
+    last7NetText,
+    prevMonthInText,
+    prevMonthOutText,
+    incomeMoMPct,
+    expenseMoMPct,
     incomeCount: monthIncomeTxs.length,
     expenseCount: monthExpenseTxs.length,
     savingsRate,
@@ -689,6 +729,44 @@ export function localParseTransaction(
   opts: { wallets: string[]; incomeCategories: string[]; expenseCategories: string[]; today: string }
 ): ParsedTransactionDraft | null {
   const clean = input.trim();
+  if (!clean) return null;
+
+  // Smart paste: recognize Salaam Bank, EVC Plus (192), e-Dahab, and JEEB (898) SMS directly
+  const sms = parseWalletAlert(clean);
+  if (sms.provider !== 'UNKNOWN' && sms.direction !== 'UNKNOWN' && sms.amount && sms.amount > 0) {
+    const smsKind: ParsedTransactionDraft['kind'] = sms.direction === 'IN' ? 'income' : 'expense';
+    const providerHint =
+      sms.provider === 'SALAAM_BANK'
+        ? 'salaam'
+        : sms.provider === 'EVC_PLUS'
+          ? 'evc'
+          : sms.provider === 'JEEB'
+            ? 'jeeb'
+            : 'edahab';
+    const matchedSmsWallet = opts.wallets.find((w) => w.toLowerCase().includes(providerHint)) || opts.wallets[0];
+    const pool = smsKind === 'income' ? opts.incomeCategories : opts.expenseCategories;
+    const providerTitle =
+      sms.counterpartyName ||
+      sms.counterpartyPhone ||
+      (sms.provider === 'SALAAM_BANK'
+        ? 'Salaam Bank'
+        : sms.provider === 'EVC_PLUS'
+          ? 'EVC Plus'
+          : sms.provider === 'JEEB'
+            ? 'JEEB'
+            : 'e-Dahab');
+    return {
+      kind: smsKind,
+      title: providerTitle,
+      amount: sms.amount,
+      category: pool[0] || (smsKind === 'income' ? 'Other Income' : 'Other'),
+      accountName: matchedSmsWallet,
+      date: opts.today,
+      notes: sms.referenceId ? `Ref: ${sms.referenceId}` : undefined,
+      source: 'local',
+    };
+  }
+
   const amountMatch = clean.match(/(\d+(?:,\d{3})*(?:\.\d{1,2})?)/);
   if (!amountMatch) return null;
   const amount = Number(amountMatch[1].replace(/,/g, ''));
@@ -696,7 +774,7 @@ export function localParseTransaction(
 
   const lower = clean.toLowerCase();
   const isIncome =
-    /\b(received|got|earned|salary|income|paid me|profit|bonus|deposit|sold|sale|helay|mushaar|dakhli|iib|faaiido|راتب|دخل|استلمت|ربح)\b/i.test(
+    /\b(received|got|earned|salary|income|paid me|profit|bonus|deposit|sold|sale|helay|ka heshay|mushaar|dakhli|iib|faaiido|راتب|دخل|استلمت|ربح)\b/i.test(
       lower
     );
   const isTransfer = /\b(transfer|moved|sent to wallet|wareeji|u dir|تحويل)\b/i.test(lower);
@@ -708,8 +786,22 @@ export function localParseTransaction(
 
   const matchedWallet = opts.wallets.find((w) => {
     const wl = w.toLowerCase();
-    return lower.includes(wl) || (wl.includes('evc') && /\bevc\b/i.test(lower));
+    return (
+      lower.includes(wl) ||
+      (wl.includes('evc') && /\b(evc|192)\b/i.test(lower)) ||
+      (wl.includes('jeeb') && /\b(jeeb|898)\b/i.test(lower)) ||
+      (wl.includes('edahab') && /e-?dahab/i.test(lower)) ||
+      (wl.includes('salaam') && /\bsalaam\b/i.test(lower))
+    );
   });
+
+  // Relative date detection (yesterday / shalay)
+  let txDate = opts.today;
+  if (/\b(yesterday|shalay|أمس)\b/i.test(lower)) {
+    const d = new Date(`${opts.today}T00:00:00`);
+    d.setDate(d.getDate() - 1);
+    txDate = d.toISOString().slice(0, 10);
+  }
 
   const keywordCatMap: Array<[RegExp, string]> = [
     [/\b(lunch|dinner|breakfast|coffee|tea|food|grocer|restaurant|qado|casho|shaah|cunto|مطعم|طعام|غداء|قهوة)\b/i, 'Food & Dining'],
@@ -750,7 +842,7 @@ export function localParseTransaction(
     amount,
     category: kind === 'transfer' ? 'Transfer' : matchedCat,
     accountName: matchedWallet || opts.wallets[0],
-    date: opts.today,
+    date: txDate,
     source: 'local',
   };
 }

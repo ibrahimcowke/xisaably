@@ -45,10 +45,10 @@ import {
 import { db } from '../../services/database/db';
 import { uid } from '../../services/database/engine';
 import {
-  DEFAULT_BOOK_ID,
-  PERSONAL_EXPENSE_CATEGORIES,
-  PERSONAL_INCOME_CATEGORIES,
-} from '../../services/database/seedPersonal';
+  getAllExpenseCategories,
+  getAllIncomeCategories,
+} from '../../services/database/customCategories';
+import { DEFAULT_BOOK_ID } from '../../services/database/seedPersonal';
 
 interface AiAssistantDrawerProps {
   open: boolean;
@@ -111,6 +111,9 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
   const today = toISODate(new Date());
   const thisMonth = today.slice(0, 7);
 
+  const incomeCategories = useMemo(() => getAllIncomeCategories(), []);
+  const expenseCategories = useMemo(() => getAllExpenseCategories(), []);
+
   const financialCtx = useMemo<FinancialAiContext>(
     () =>
       buildFinancialAiContext({
@@ -124,14 +127,16 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
         currency,
         thisMonth,
         today,
-        incomeCategories: PERSONAL_INCOME_CATEGORIES,
-        expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+        incomeCategories,
+        expenseCategories,
       }),
     [
       accounts,
       activeBookId,
       cashBooks,
       currency,
+      expenseCategories,
+      incomeCategories,
       personalBudgets,
       personalDebts,
       personalGoals,
@@ -208,8 +213,8 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
       const parsed = await parseNaturalTransactions(text, {
         currency,
         wallets: accounts.map((a) => a.name),
-        incomeCategories: PERSONAL_INCOME_CATEGORIES,
-        expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+        incomeCategories,
+        expenseCategories,
         today,
       });
       setDrafts(parsed);
@@ -230,8 +235,8 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
       const parsed = await scanReceiptImage(base64, mimeType, {
         currency,
         wallets: accounts.map((a) => a.name),
-        incomeCategories: PERSONAL_INCOME_CATEGORIES,
-        expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+        incomeCategories,
+        expenseCategories,
         today,
       });
       setDrafts(parsed);
@@ -769,7 +774,7 @@ export function AiAssistantDrawer({ open, onClose }: AiAssistantDrawerProps) {
               <div className="space-y-2.5 animate-fade-slide">
                 {drafts.map((d, idx) => {
                   const catPool =
-                    d.kind === 'income' ? PERSONAL_INCOME_CATEGORIES : PERSONAL_EXPENSE_CATEGORIES;
+                    d.kind === 'income' ? incomeCategories : expenseCategories;
                   return (
                     <div
                       key={idx}

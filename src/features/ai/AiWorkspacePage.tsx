@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
@@ -14,7 +14,7 @@ import {
   Wifi,
   Zap,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { useTheme } from '../../app/providers/ThemeProvider';
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
@@ -45,10 +45,10 @@ import {
 import { db } from '../../services/database/db';
 import { uid } from '../../services/database/engine';
 import {
-  DEFAULT_BOOK_ID,
-  PERSONAL_EXPENSE_CATEGORIES,
-  PERSONAL_INCOME_CATEGORIES,
-} from '../../services/database/seedPersonal';
+  getAllExpenseCategories,
+  getAllIncomeCategories,
+} from '../../services/database/customCategories';
+import { DEFAULT_BOOK_ID } from '../../services/database/seedPersonal';
 
 const QUICK_PROMPTS = [
   'Generate my Income & Expense report',
@@ -65,6 +65,8 @@ const QUICK_ADD_EXAMPLES = [
 
 export function AiWorkspacePage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const autoPromptSentRef = useRef(false);
   const { setMode } = useTheme();
   const { activeBusiness } = useAuth();
   const {
@@ -105,6 +107,9 @@ export function AiWorkspacePage() {
   const today = toISODate(new Date());
   const thisMonth = today.slice(0, 7);
 
+  const incomeCategories = useMemo(() => getAllIncomeCategories(), []);
+  const expenseCategories = useMemo(() => getAllExpenseCategories(), []);
+
   const financialCtx = useMemo<FinancialAiContext>(
     () =>
       buildFinancialAiContext({
@@ -118,14 +123,16 @@ export function AiWorkspacePage() {
         currency,
         thisMonth,
         today,
-        incomeCategories: PERSONAL_INCOME_CATEGORIES,
-        expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+        incomeCategories,
+        expenseCategories,
       }),
     [
       accounts,
       activeBookId,
       cashBooks,
       currency,
+      expenseCategories,
+      incomeCategories,
       personalBudgets,
       personalDebts,
       personalGoals,
@@ -159,6 +166,15 @@ export function AiWorkspacePage() {
       setChatLoading(false);
     }
   };
+
+  useEffect(() => {
+    const statePrompt = (location.state as { autoPrompt?: string } | null)?.autoPrompt;
+    if (statePrompt && !autoPromptSentRef.current) {
+      autoPromptSentRef.current = true;
+      void sendQuestion(statePrompt);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate]);
 
   const handleRunAction = async (msgIndex: number, action: AiProposedAction) => {
     if (action.applied) return;
@@ -199,8 +215,8 @@ export function AiWorkspacePage() {
       const parsed = await parseNaturalTransactions(text, {
         currency,
         wallets: accounts.map((a) => a.name),
-        incomeCategories: PERSONAL_INCOME_CATEGORIES,
-        expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+        incomeCategories,
+        expenseCategories,
         today,
       });
       setDrafts(parsed);
@@ -221,8 +237,8 @@ export function AiWorkspacePage() {
       const parsed = await scanReceiptImage(base64, mimeType, {
         currency,
         wallets: accounts.map((a) => a.name),
-        incomeCategories: PERSONAL_INCOME_CATEGORIES,
-        expenseCategories: PERSONAL_EXPENSE_CATEGORIES,
+        incomeCategories,
+        expenseCategories,
         today,
       });
       setDrafts(parsed);
@@ -760,7 +776,7 @@ export function AiWorkspacePage() {
             <div className="space-y-2.5 animate-fade-slide">
               {drafts.map((d, idx) => {
                 const catPool =
-                  d.kind === 'income' ? PERSONAL_INCOME_CATEGORIES : PERSONAL_EXPENSE_CATEGORIES;
+                  d.kind === 'income' ? incomeCategories : expenseCategories;
                 return (
                   <div
                     key={idx}

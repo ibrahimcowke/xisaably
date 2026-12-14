@@ -3960,6 +3960,19 @@ export function PersonalFinancePage({
               ))}
               <Button
                 size="sm"
+                onClick={() => {
+                  const topInc = incomeList[0];
+                  const topExp = expenseList[0];
+                  const periodLabel = reportPreset.replace(/_/g, ' ');
+                  const autoPrompt = `Analyze my ${periodLabel} Income & Expense report (${formatDisplayDate(rRange.from)} to ${formatDisplayDate(rRange.to)}): Income ${formatMoney(rIncome, currency)}, Expenses ${formatMoney(rExpense, currency)}, Net ${formatMoney(rIncome - rExpense, currency, { showSign: true })}${topInc ? `, Top Income: ${topInc[0]} (${formatMoney(topInc[1].amount, currency)})` : ''}${topExp ? `, Top Expense: ${topExp[0]} (${formatMoney(topExp[1].amount, currency)})` : ''}. Give me insights, trend comparison, and 2 actionable recommendations.`;
+                  navigate('/ai', { state: { autoPrompt } });
+                }}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Ask AI
+              </Button>
+              <Button
+                size="sm"
                 variant="secondary"
                 onClick={() =>
                   exportToCSV(
