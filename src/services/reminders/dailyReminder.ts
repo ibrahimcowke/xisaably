@@ -22,19 +22,79 @@ const REMINDER_PROMPTS = [
     badge: 'Daily Check-In',
   },
   {
-    title: 'Any spending or income today?',
-    body: 'Did you pay with EVC Plus, JEEB, eDahab, Bank, or Cash? Record it before you forget!',
+    title: 'Quick evening check-in',
+    body: 'Did you pay with EVC Plus, JEEB, e-Dahab, or Cash today? Tap to record it before you forget!',
     badge: 'Evening Reminder',
   },
   {
     title: 'Keep your cashbook up to date',
-    body: 'Coffee, groceries, transport, or salary — logging today makes your monthly report smarter.',
+    body: 'Any coffee, groceries, transport, or income from today? Log it now in Hisaably.',
     badge: 'Smart Habit',
   },
   {
-    title: 'Quick 10-second money check-in',
-    body: 'No entries logged for today yet. Tap below to add one or mark today as zero-spend.',
+    title: "Don't lose track of today's spending",
+    body: 'A quick entry today makes your monthly Income & Expense report much smarter.',
+    badge: 'Smart Report',
+  },
+  {
+    title: 'Small expenses add up fast',
+    body: "Grabbed tea, snacks, airtime, or a ride today? Record it while it's fresh in your mind.",
+    badge: 'Daily Tip',
+  },
+  {
+    title: 'Got paid today?',
+    body: 'Salary, freelance, business sale, or transfer received? Add it to Cash In and watch your savings grow.',
+    badge: 'Income Check',
+  },
+  {
+    title: 'Before you close your day',
+    body: 'Double-check your Salaam Bank, EVC Plus, e-Dahab, and JEEB balances with a quick entry.',
+    badge: 'Wallet Check',
+  },
+  {
+    title: '10 seconds to peace of mind',
+    body: "Future you will thank you for logging today's transactions right now.",
+    badge: 'Quick Log',
+  },
+  {
+    title: 'How did your wallet move today?',
+    body: 'Open Hisaably to record anything you spent, received, or transferred today.',
     badge: 'Today’s Ledger',
+  },
+  {
+    title: 'Stay ahead of your budget',
+    body: "Keeping today's expenses updated helps catch overspending before the month ends.",
+    badge: 'Budget Health',
+  },
+  {
+    title: 'Missing an entry from today?',
+    body: 'Even a $1 purchase counts! Tap to keep your running balance exact.',
+    badge: 'Balance Check',
+  },
+  {
+    title: "Wrap up today's cashbook",
+    body: 'Log your last receipt or bill payment so tomorrow starts fresh and organized.',
+    badge: 'End of Day',
+  },
+  {
+    title: 'Your AI advisor needs fresh data',
+    body: "Add today's income and expenses so Ask Finance AI can give you sharper insights.",
+    badge: 'AI Insights',
+  },
+  {
+    title: 'Track every dollar, save more',
+    body: 'Check your pockets and mobile wallets — anything left to record from today?',
+    badge: 'Savings Habit',
+  },
+  {
+    title: 'Any bills or transfers today?',
+    body: 'Rent, electricity, internet, water, or family support — capture it in one tap.',
+    badge: 'Bills Check',
+  },
+  {
+    title: 'Daily money habit check',
+    body: "Consistency builds wealth. Log today's transactions in Hisaably before heading to bed.",
+    badge: 'Wealth Habit',
   },
 ];
 

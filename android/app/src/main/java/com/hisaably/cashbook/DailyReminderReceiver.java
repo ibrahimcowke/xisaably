@@ -39,7 +39,7 @@ public class DailyReminderReceiver extends BroadcastReceiver {
         },
         {
             "Quick evening check-in",
-            "Did you pay with EVC Plus, JEEB, eDahab, or Cash today? Tap to record it before you forget!"
+            "Did you pay with EVC Plus, JEEB, e-Dahab, or Cash today? Tap to record it before you forget!"
         },
         {
             "Keep your cashbook up to date",
@@ -48,6 +48,54 @@ public class DailyReminderReceiver extends BroadcastReceiver {
         {
             "Don't lose track of today's spending",
             "A quick entry today makes your monthly Income & Expense report much smarter."
+        },
+        {
+            "Small expenses add up fast",
+            "Grabbed tea, snacks, airtime, or a ride today? Record it while it's fresh in your mind."
+        },
+        {
+            "Got paid today?",
+            "Salary, freelance, business sale, or transfer received? Add it to Cash In and watch your savings grow."
+        },
+        {
+            "Before you close your day",
+            "Double-check your Salaam Bank, EVC Plus, e-Dahab, and JEEB balances with a quick entry."
+        },
+        {
+            "10 seconds to peace of mind",
+            "Future you will thank you for logging today's transactions right now."
+        },
+        {
+            "How did your wallet move today?",
+            "Open Hisaably to record anything you spent, received, or transferred today."
+        },
+        {
+            "Stay ahead of your budget",
+            "Keeping today's expenses updated helps catch overspending before the month ends."
+        },
+        {
+            "Missing an entry from today?",
+            "Even a $1 purchase counts! Tap to keep your running balance exact."
+        },
+        {
+            "Wrap up today's cashbook",
+            "Log your last receipt or bill payment so tomorrow starts fresh and organized."
+        },
+        {
+            "Your AI advisor needs fresh data",
+            "Add today's income and expenses so Ask Finance AI can give you sharper insights."
+        },
+        {
+            "Track every dollar, save more",
+            "Check your pockets and mobile wallets — anything left to record from today?"
+        },
+        {
+            "Any bills or transfers today?",
+            "Rent, electricity, internet, water, or family support — capture it in one tap."
+        },
+        {
+            "Daily money habit check",
+            "Consistency builds wealth. Log today's transactions in Hisaably before heading to bed."
         },
     };
 
