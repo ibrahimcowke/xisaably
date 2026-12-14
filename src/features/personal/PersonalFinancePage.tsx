@@ -4000,20 +4000,23 @@ export function PersonalFinancePage({
           title={activeBook ? `${activeBook.name} — Reports` : 'All Cashbooks — Reports'}
           subtitle={`${rEntryCount} entries in selected period`}
           actions={
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(['this_week', 'this_month', 'last_month', 'all', 'custom'] as const).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setReportPreset(p)}
-                  className={`px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${reportPreset === p
-                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                    : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
-                    }`}
-                >
-                  {p.replace(/_/g, ' ')}
-                </button>
-              ))}
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 max-w-full">
+                {(['this_week', 'this_month', 'last_month', 'all', 'custom'] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setReportPreset(p)}
+                    className={`shrink-0 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${reportPreset === p
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+                      }`}
+                  >
+                    {p.replace(/_/g, ' ')}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
               <Button
                 size="sm"
                 onClick={() => {
@@ -4083,6 +4086,7 @@ export function PersonalFinancePage({
               >
                 <Printer className="w-3.5 h-3.5" />
               </Button>
+              </div>
             </div>
           }
         />
@@ -4661,11 +4665,11 @@ export function PersonalFinancePage({
           </div>
         </div>
 
-        {/* Clean Settings Category Tabs (All 5 visible on mobile with zero horizontal cutoff) */}
+        {/* Clean Settings Category Tabs (Smooth scroll on narrow phones, 5-column grid on sm+) */}
         <div
           role="tablist"
           aria-label="Settings sections"
-          className="grid grid-cols-5 gap-1 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
+          className="flex sm:grid sm:grid-cols-5 gap-1 p-1 overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
         >
           {(
             [
@@ -4685,7 +4689,7 @@ export function PersonalFinancePage({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSettingsTab(tab.id)}
-                className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-0 sm:h-9 px-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-semibold transition-all min-w-0 ${
+                className={`shrink-0 flex-1 min-w-[68px] sm:min-w-0 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-0 sm:h-9 px-2 sm:px-3 rounded-xl text-[11px] sm:text-xs font-semibold transition-all ${
                   active
                     ? 'bg-[var(--primary)] text-white shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--surface-elevated)]/70'
@@ -5821,19 +5825,33 @@ export function PersonalFinancePage({
           </button>
         </div>
 
-        {/* Mobile Compact Goals Strip */}
-        <button
-          type="button"
-          onClick={() => navigate('/goals')}
-          className="w-full text-start p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex items-center justify-between gap-2"
-        >
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Goals Saved
-          </div>
-          <div className="text-base font-bold font-mono-num text-[var(--primary)] truncate">
-            {formatMoney(summary.totalGoalsSaved, currency)}
-          </div>
-        </button>
+        {/* Mobile Compact Goals & Net IOUs Strip */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => navigate('/goals')}
+            className="text-start p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
+          >
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Goals Saved
+            </div>
+            <div className="text-base font-bold font-mono-num text-[var(--primary)] mt-0.5 truncate">
+              {formatMoney(summary.totalGoalsSaved, currency)}
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/goals')}
+            className="text-start p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
+          >
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Net IOUs
+            </div>
+            <div className="text-base font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
+              {formatMoney(summary.totalLent - summary.totalBorrowed, currency, { showSign: true })}
+            </div>
+          </button>
+        </div>
 
         {/* Mobile Horizontal Wallets Strip */}
         {summary.walletBalances.length > 0 && (

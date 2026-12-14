@@ -111,7 +111,7 @@ export function NotificationPermissionPrompt() {
     : 'Allow Notifications';
 
   return (
-    <div className="fixed bottom-20 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-40 rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] shadow-xl p-3.5 animate-sheet-up no-print">
+    <div className="fixed top-16 left-3 right-3 sm:top-auto sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-40 rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] shadow-xl p-3.5 animate-fade-slide no-print">
       <div className="flex items-start gap-3">
         <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
           <BellRing className="w-4 h-4" />
