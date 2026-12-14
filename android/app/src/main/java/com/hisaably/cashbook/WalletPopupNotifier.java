@@ -13,6 +13,9 @@ import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import java.util.Collections;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -28,6 +31,7 @@ public final class WalletPopupNotifier {
     private static final int SUMMARY_ID = 41000;
     private static final AtomicInteger NEXT_ID = new AtomicInteger(41001);
     private static final AtomicInteger PENDING_COUNT = new AtomicInteger(0);
+    private static final Set<Integer> ACTIVE_IDS = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     private WalletPopupNotifier() {}
 
@@ -57,7 +61,14 @@ public final class WalletPopupNotifier {
     public static void resetPendingCount(Context context) {
         PENDING_COUNT.set(0);
         try {
-            NotificationManagerCompat.from(context).cancelAll();
+            NotificationManagerCompat nm = NotificationManagerCompat.from(context);
+            nm.cancel(SUMMARY_ID);
+            for (Integer id : ACTIVE_IDS) {
+                if (id != null) {
+                    nm.cancel(id);
+                }
+            }
+            ACTIVE_IDS.clear();
         } catch (Exception ignored) {
             // ignore
         }
@@ -128,6 +139,7 @@ public final class WalletPopupNotifier {
 
         try {
             NotificationManagerCompat nm = NotificationManagerCompat.from(context);
+            ACTIVE_IDS.add(id);
             nm.notify(id, builder.build());
             nm.notify(SUMMARY_ID, summary.build());
         } catch (SecurityException ignored) {

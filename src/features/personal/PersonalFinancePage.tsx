@@ -53,6 +53,7 @@ import {
   Sparkles,
   Target,
   Trash2,
+  TrendingDown,
   TrendingUp,
   Upload,
   Users,
@@ -80,6 +81,7 @@ import {
 } from '../../services/database/customCategories';
 import {
   getDailyReminderSettings,
+  notifyStatusBarOnce,
   saveDailyReminderSettings,
   syncDailyReminderSchedule,
   triggerTestReminderNotification,
@@ -774,6 +776,35 @@ export function PersonalFinancePage({
     };
   }, [accounts, scopedTransactions, personalBudgets, personalGoals, personalDebts, monthRange.from, monthRange.to]);
 
+  // Send budget & due recurring alerts to the mobile status bar instead of showing banners on the dashboard
+  useEffect(() => {
+    if (summary.budgetAlerts.length > 0) {
+      const key = `budget:${today}:${summary.budgetAlerts
+        .map((a) => `${a.budget.category}:${Math.floor(a.pct / 10) * 10}`)
+        .join(',')}`;
+      const body = summary.budgetAlerts
+        .map((a) => `${a.budget.category} (${a.pct}%)`)
+        .join(', ');
+      void notifyStatusBarOnce(key, 42010, 'Budget Alert', body);
+    }
+  }, [summary.budgetAlerts, today]);
+
+  useEffect(() => {
+    if (dueRecurring.length > 0) {
+      const key = `recurring:${today}:${dueRecurring.map((t) => t.id).join(',')}`;
+      const body = dueRecurring
+        .slice(0, 3)
+        .map((tx) => `${tx.title} (${formatMoney(tx.amount, currency)})`)
+        .join(', ');
+      void notifyStatusBarOnce(
+        key,
+        42011,
+        `Recurring Due (${dueRecurring.length})`,
+        body
+      );
+    }
+  }, [dueRecurring, today, currency]);
+
   const allUsedCategories = useMemo(
     () => Array.from(new Set(scopedTransactions.map((tx) => tx.category))).sort(),
     [scopedTransactions]
@@ -1431,6 +1462,62 @@ export function PersonalFinancePage({
         }
       >
         <form onSubmit={handleSaveTx} noValidate className="space-y-3.5">
+          {txModalKind !== 'transfer' && (
+            <div className="flex items-center gap-2 p-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/70">
+              <button
+                type="button"
+                onClick={() => {
+                  if (txModalKind === 'income') return;
+                  setTxModalKind('income');
+                  if (!incomeCategories.includes(txCategory)) {
+                    setTxCategory(incomeCategories[0] || 'Salary');
+                  }
+                }}
+                className={`flex-1 h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  txModalKind === 'income'
+                    ? 'bg-[var(--success)] text-white shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+                }`}
+              >
+                <TrendingUp className="w-3.5 h-3.5" />
+                Income
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextKind: PersonalTxKind = txModalKind === 'income' ? 'expense' : 'income';
+                  setTxModalKind(nextKind);
+                  const nextOpts = nextKind === 'income' ? incomeCategories : expenseCategories;
+                  if (!nextOpts.includes(txCategory)) {
+                    setTxCategory(nextOpts[0] || (nextKind === 'income' ? 'Salary' : 'Food & Dining'));
+                  }
+                }}
+                title={txModalKind === 'income' ? 'Switch to Cash Out' : 'Switch to Income'}
+                aria-label="Switch between Income and Cash Out"
+                className="w-9 h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--primary)] hover:border-[var(--primary)] flex items-center justify-center shrink-0 transition-transform active:scale-95"
+              >
+                <ArrowLeftRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (txModalKind === 'expense') return;
+                  setTxModalKind('expense');
+                  if (!expenseCategories.includes(txCategory)) {
+                    setTxCategory(expenseCategories[0] || 'Food & Dining');
+                  }
+                }}
+                className={`flex-1 h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  txModalKind === 'expense'
+                    ? 'bg-[var(--danger)] text-white shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+                }`}
+              >
+                <TrendingDown className="w-3.5 h-3.5" />
+                Cash Out
+              </button>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
               Title / Description <span className="text-[var(--danger)]">*</span>
@@ -5478,54 +5565,6 @@ export function PersonalFinancePage({
           </div>
         )}
       </div>
-
-      {/* Budget Warning Strip (when >= 80% spent) */}
-      {summary.budgetAlerts.length > 0 && (
-        <div className="p-3 rounded-[6px] border border-[var(--warning)]/30 bg-[var(--surface-elevated)] text-xs flex flex-wrap items-center justify-between gap-2">
-          <span>
-            <strong>Budget Alert:</strong>{' '}
-            {summary.budgetAlerts
-              .map((a) => `${a.budget.category} (${a.pct}%)`)
-              .join(', ')}
-          </span>
-          <Button size="sm" variant="secondary" onClick={() => navigate('/budgets')}>
-            Review Budgets
-          </Button>
-        </div>
-      )}
-
-      {/* Due Recurring Entries Strip */}
-      {dueRecurring.length > 0 && (
-        <div className="p-3 rounded-[6px] border border-[var(--primary)]/30 bg-[var(--primary-soft)] text-xs flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Repeat className="w-4 h-4 text-[var(--primary)] shrink-0" />
-            <span>
-              <strong>Recurring Due ({dueRecurring.length}):</strong>{' '}
-              {dueRecurring
-                .slice(0, 3)
-                .map((tx) => `${tx.title} (${formatMoney(tx.amount, currency)})`)
-                .join(', ')}
-            </span>
-          </div>
-          <Button
-            size="sm"
-            onClick={async () => {
-              const now = new Date().toISOString();
-              await db.personalTransactions.bulkAdd(
-                dueRecurring.map((tx) => ({
-                  ...tx,
-                  id: uid('ptx'),
-                  date: today,
-                  createdAt: now,
-                }))
-              );
-              await refresh();
-            }}
-          >
-            Post Due ({dueRecurring.length})
-          </Button>
-        </div>
-      )}
 
       {/* Mobile Smart Monthly Insight Strip (Desktop already integrated in Welcome Panel above) */}
       <div className="sm:hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 flex items-center justify-between gap-2 animate-fade-slide">

@@ -1,6 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import {
+  requestWalletPopupPermission,
   scheduleNativeDailyReminder,
+  sendNativeStatusBarNotification,
   sendNativeTestReminder,
 } from '../../walletSync/useWalletListener';
 
@@ -61,6 +63,9 @@ export function saveDailyReminderSettings(
   } catch {
     // ignore storage quota errors
   }
+  if (next.enabled && Capacitor.isNativePlatform()) {
+    void requestWalletPopupPermission();
+  }
   void scheduleNativeDailyReminder(next.enabled, next.hour, next.minute);
   return next;
 }
@@ -102,11 +107,47 @@ export async function triggerTestReminderNotification(): Promise<string> {
     if (perm === 'granted') {
       new Notification(prompt.title, {
         body: prompt.body,
-        icon: '/pwa-192x192.png',
+        icon: '/icons/icon-192.png',
       });
       return 'Test browser notification sent!';
     }
   }
 
   return `Preview: "${prompt.title}" — ${prompt.body}`;
+}
+
+const NOTIFIED_KEYS_STORAGE = 'hisaably_status_bar_notified_v1';
+
+export async function notifyStatusBarOnce(
+  dedupeKey: string,
+  notificationId: number,
+  title: string,
+  body: string
+): Promise<boolean> {
+  try {
+    const raw = localStorage.getItem(NOTIFIED_KEYS_STORAGE);
+    const seen: Record<string, string> = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    if (seen[dedupeKey]) return false;
+
+    let sent = false;
+    if (Capacitor.isNativePlatform()) {
+      sent = await sendNativeStatusBarNotification(notificationId, title, body);
+    } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      new Notification(title, {
+        body,
+        icon: '/icons/icon-192.png',
+      });
+      sent = true;
+    }
+
+    if (sent) {
+      seen[dedupeKey] = new Date().toISOString();
+      // Keep only the most recent 50 keys so storage stays tiny
+      const entries = Object.entries(seen).slice(-50);
+      localStorage.setItem(NOTIFIED_KEYS_STORAGE, JSON.stringify(Object.fromEntries(entries)));
+    }
+    return sent;
+  } catch {
+    return false;
+  }
 }

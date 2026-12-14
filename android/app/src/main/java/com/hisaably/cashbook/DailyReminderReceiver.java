@@ -55,10 +55,25 @@ public class DailyReminderReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (context == null) return;
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        if (!prefs.getBoolean(KEY_ENABLED, true)) {
+        boolean enabled = prefs.getBoolean(KEY_ENABLED, true);
+        int hour = prefs.getInt(KEY_HOUR, 20);
+        int minute = prefs.getInt(KEY_MINUTE, 0);
+
+        String action = intent != null ? intent.getAction() : null;
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action)
+            || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            if (enabled) {
+                schedule(context, true, hour, minute);
+            }
+            return;
+        }
+
+        if (!enabled) {
             return;
         }
         showReminderNow(context);
+        // Reschedule for the next day so Doze mode never drops future reminders
+        schedule(context, true, hour, minute);
     }
 
     public static void ensureChannel(Context context) {
@@ -67,34 +82,42 @@ public class DailyReminderReceiver extends BroadcastReceiver {
         if (nm == null || nm.getNotificationChannel(CHANNEL_ID) != null) return;
         NotificationChannel channel = new NotificationChannel(
             CHANNEL_ID,
-            "Daily Transaction Reminders",
+            "Hisaably Alerts & Reminders",
             NotificationManager.IMPORTANCE_HIGH
         );
-        channel.setDescription("Friendly daily status bar reminders to log your income and expenses");
+        channel.setDescription("Status bar notifications for daily reminders, budget alerts, and recurring entries");
         channel.enableVibration(true);
         nm.createNotificationChannel(channel);
     }
 
-    public static void showReminderNow(Context context) {
-        if (context == null) return;
+    public static boolean showReminderNow(Context context) {
+        int idx = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % MESSAGES.length;
+        String title = MESSAGES[idx][0];
+        String body = MESSAGES[idx][1];
+        return showStatusBarNotification(context, NOTIFICATION_ID, title, body);
+    }
+
+    public static boolean showStatusBarNotification(
+        Context context,
+        int notificationId,
+        String title,
+        String body
+    ) {
+        if (context == null) return false;
         if (Build.VERSION.SDK_INT >= 33
             && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
-            return;
+            return false;
         }
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            return;
+            return false;
         }
 
         ensureChannel(context);
 
-        int idx = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % MESSAGES.length;
-        String title = MESSAGES[idx][0];
-        String body = MESSAGES[idx][1];
-
         PendingIntent pi = WalletPopupNotifier.buildOpenAppPendingIntent(
             context,
-            NOTIFICATION_ID,
+            notificationId,
             false
         );
 
@@ -115,9 +138,10 @@ public class DailyReminderReceiver extends BroadcastReceiver {
             .setContentIntent(pi);
 
         try {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build());
+            NotificationManagerCompat.from(context).notify(notificationId, builder.build());
+            return true;
         } catch (SecurityException ignored) {
-            // ignore if permission revoked
+            return false;
         }
     }
 
@@ -154,11 +178,18 @@ public class DailyReminderReceiver extends BroadcastReceiver {
             cal.add(Calendar.DAY_OF_YEAR, 1);
         }
 
-        alarmManager.setInexactRepeating(
-            AlarmManager.RTC_WAKEUP,
-            cal.getTimeInMillis(),
-            AlarmManager.INTERVAL_DAY,
-            pi
-        );
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                cal.getTimeInMillis(),
+                pi
+            );
+        } else {
+            alarmManager.set(
+                AlarmManager.RTC_WAKEUP,
+                cal.getTimeInMillis(),
+                pi
+            );
+        }
     }
 }

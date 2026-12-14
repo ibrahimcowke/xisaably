@@ -10,6 +10,7 @@ interface WalletListenerPlugin {
   consumeQueuedAlerts(): Promise<{ alerts: RawWalletAlert[] }>;
   scheduleDailyReminder(opts: { enabled: boolean; hour: number; minute: number }): Promise<{ scheduled: boolean }>;
   sendTestReminder(): Promise<{ sent: boolean }>;
+  showStatusBarNotification(opts: { id: number; title: string; body: string }): Promise<{ sent: boolean }>;
   addListener(
     eventName: 'walletAlert',
     listenerFunc: (alert: RawWalletAlert) => void
@@ -73,8 +74,22 @@ export async function scheduleNativeDailyReminder(
 export async function sendNativeTestReminder(): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return false;
   try {
-    await WalletListener.sendTestReminder();
-    return true;
+    const res = await WalletListener.sendTestReminder();
+    return Boolean(res?.sent);
+  } catch {
+    return false;
+  }
+}
+
+export async function sendNativeStatusBarNotification(
+  id: number,
+  title: string,
+  body: string
+): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await WalletListener.showStatusBarNotification({ id, title, body });
+    return Boolean(res?.sent);
   } catch {
     return false;
   }
@@ -130,10 +145,11 @@ export function useWalletListener(onAlert: (alert: RawWalletAlert) => void) {
     let walletHandle: PluginListenerHandle | undefined;
     let appStateHandle: PluginListenerHandle | undefined;
 
-    void checkPermission().then((granted) => {
-      // Ask once for Android 13+ pop-up permission so every wallet alert can pop up.
+    void checkPermission().then(() => {
+      // Ask once for Android 13+ status bar notification permission so daily reminders,
+      // budget alerts, recurring alerts, and wallet popups can appear in the status bar.
       try {
-        if (granted && localStorage.getItem('hisaably_wallet_popup_asked') !== '1') {
+        if (localStorage.getItem('hisaably_wallet_popup_asked') !== '1') {
           localStorage.setItem('hisaably_wallet_popup_asked', '1');
           void WalletListener.requestPopupPermission();
         }

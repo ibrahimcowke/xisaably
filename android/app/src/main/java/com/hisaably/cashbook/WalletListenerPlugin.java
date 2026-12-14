@@ -7,13 +7,24 @@ import android.os.Build;
 import android.provider.Settings;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.util.List;
 
-@CapacitorPlugin(name = "WalletListener")
+@CapacitorPlugin(
+    name = "WalletListener",
+    permissions = {
+        @Permission(
+            alias = "notifications",
+            strings = { Manifest.permission.POST_NOTIFICATIONS }
+        )
+    }
+)
 public class WalletListenerPlugin extends Plugin {
 
     private final WalletAlertBus.Listener busListener = alert -> {
@@ -26,6 +37,7 @@ public class WalletListenerPlugin extends Plugin {
     public void load() {
         WalletAlertBus.getInstance().setListener(busListener);
         WalletPopupNotifier.ensureChannel(getContext());
+        DailyReminderReceiver.ensureChannel(getContext());
     }
 
     @Override
@@ -58,9 +70,18 @@ public class WalletListenerPlugin extends Plugin {
 
     @PluginMethod
     public void requestPopupPermission(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= 33 && !WalletPopupNotifier.canPost(getContext()) && getActivity() != null) {
-            getActivity().requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 7310);
+        if (Build.VERSION.SDK_INT >= 33
+            && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "popupPermissionCallback");
+            return;
         }
+        JSObject ret = new JSObject();
+        ret.put("popupsGranted", WalletPopupNotifier.canPost(getContext()));
+        call.resolve(ret);
+    }
+
+    @PermissionCallback
+    private void popupPermissionCallback(PluginCall call) {
         JSObject ret = new JSObject();
         ret.put("popupsGranted", WalletPopupNotifier.canPost(getContext()));
         call.resolve(ret);
@@ -79,12 +100,40 @@ public class WalletListenerPlugin extends Plugin {
 
     @PluginMethod
     public void sendTestReminder(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= 33 && !WalletPopupNotifier.canPost(getContext()) && getActivity() != null) {
-            getActivity().requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 7310);
+        if (Build.VERSION.SDK_INT >= 33
+            && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "sendTestReminderCallback");
+            return;
         }
-        DailyReminderReceiver.showReminderNow(getContext());
+        boolean sent = DailyReminderReceiver.showReminderNow(getContext());
         JSObject ret = new JSObject();
-        ret.put("sent", true);
+        ret.put("sent", sent);
+        call.resolve(ret);
+    }
+
+    @PermissionCallback
+    private void sendTestReminderCallback(PluginCall call) {
+        boolean sent = DailyReminderReceiver.showReminderNow(getContext());
+        JSObject ret = new JSObject();
+        ret.put("sent", sent);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void showStatusBarNotification(PluginCall call) {
+        String title = call.getString("title", "Hisaably");
+        String body = call.getString("body", "");
+        int id = call.getInt("id", 42010);
+        if (Build.VERSION.SDK_INT >= 33
+            && getPermissionState("notifications") != PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("sent", false);
+            call.resolve(ret);
+            return;
+        }
+        boolean sent = DailyReminderReceiver.showStatusBarNotification(getContext(), id, title, body);
+        JSObject ret = new JSObject();
+        ret.put("sent", sent);
         call.resolve(ret);
     }
 
