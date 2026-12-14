@@ -470,7 +470,10 @@ export function PersonalFinancePage({
   const [undoSecondsLeft, setUndoSecondsLeft] = useState<number>(0);
   const [recycleBinOpen, setRecycleBinOpen] = useState(false);
   const [recycleBinItems, setRecycleBinItems] = useState<RecycleBinItem[]>(() => listRecycleBin());
-  const [reportPreset, setReportPreset] = useState<'this_week' | 'this_month' | 'last_month' | 'all'>('this_month');
+  const [reportPreset, setReportPreset] = useState<'this_week' | 'this_month' | 'last_month' | 'all' | 'custom'>('this_month');
+  const [reportCustomFrom, setReportCustomFrom] = useState(() => `${today.slice(0, 7)}-01`);
+  const [reportCustomTo, setReportCustomTo] = useState(today);
+  const [reportDonutMode, setReportDonutMode] = useState<'expense' | 'income'>('expense');
   const [txSort, setTxSort] = useState<'newest' | 'oldest' | 'highest'>('newest');
   const [txFiltersOpen, setTxFiltersOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'account' | 'books' | 'wallets' | 'appearance' | 'data'>('account');
@@ -3873,10 +3876,15 @@ export function PersonalFinancePage({
   }
 
   if (section === 'analytics') {
-    const rRange = getPresetDateRange(reportPreset);
+    const rRange =
+      reportPreset === 'custom'
+        ? { from: reportCustomFrom, to: reportCustomTo }
+        : getPresetDateRange(reportPreset);
     let rIncome = 0;
     let rExpense = 0;
     let rEntryCount = 0;
+    let largestIncomeTx: PersonalTransaction | null = null;
+    let largestExpenseTx: PersonalTransaction | null = null;
     const rIncomeMap = new Map<string, { amount: number; count: number }>();
     const rExpenseMap = new Map<string, { amount: number; count: number }>();
     const rWalletMap = new Map<string, { name: string; cashIn: number; cashOut: number }>();
@@ -3896,17 +3904,27 @@ export function PersonalFinancePage({
         const prev = rIncomeMap.get(tx.category) || { amount: 0, count: 0 };
         rIncomeMap.set(tx.category, { amount: prev.amount + tx.amount, count: prev.count + 1 });
         walletStat.cashIn += tx.amount;
+        if (!largestIncomeTx || tx.amount > largestIncomeTx.amount) largestIncomeTx = tx;
       } else if (tx.kind === 'expense') {
         rExpense += tx.amount;
         const prev = rExpenseMap.get(tx.category) || { amount: 0, count: 0 };
         rExpenseMap.set(tx.category, { amount: prev.amount + tx.amount, count: prev.count + 1 });
         walletStat.cashOut += tx.amount;
+        if (!largestExpenseTx || tx.amount > largestExpenseTx.amount) largestExpenseTx = tx;
       }
       rWalletMap.set(tx.accountId, walletStat);
     }
 
     const rSavings = rIncome - rExpense;
     const rSavingsRate = rIncome > 0 ? Math.round((rSavings / rIncome) * 100) : 0;
+    const fromMs = Date.parse(`${rRange.from}T00:00:00`);
+    const toMs = Date.parse(`${rRange.to}T00:00:00`);
+    const effectiveDays =
+      Number.isFinite(fromMs) && Number.isFinite(toMs) && reportPreset !== 'all'
+        ? Math.max(1, Math.round((Math.min(toMs, Date.now()) - fromMs) / 86400000) + 1)
+        : Math.max(1, new Set(scopedTransactions.filter((t) => t.date >= rRange.from && t.date <= rRange.to).map((t) => t.date)).size);
+    const avgDailyIncome = Math.round(rIncome / effectiveDays);
+    const avgDailyExpense = Math.round(rExpense / effectiveDays);
     const incomeList = Array.from(rIncomeMap.entries()).sort((a, b) => b[1].amount - a[1].amount);
     const expenseList = Array.from(rExpenseMap.entries()).sort((a, b) => b[1].amount - a[1].amount);
     const walletList = Array.from(rWalletMap.values()).sort(
@@ -3916,6 +3934,11 @@ export function PersonalFinancePage({
       label,
       value: stat.amount,
       color: SPEND_COLORS[idx % SPEND_COLORS.length],
+    }));
+    const rIncomeSegments = incomeList.slice(0, 6).map(([label, stat], idx) => ({
+      label,
+      value: stat.amount,
+      color: SPEND_COLORS[(idx + 2) % SPEND_COLORS.length],
     }));
 
     // 6-Month Cash Flow Trend for active book
@@ -3945,7 +3968,7 @@ export function PersonalFinancePage({
           subtitle={`${rEntryCount} entries in selected period`}
           actions={
             <div className="flex flex-wrap items-center gap-1.5">
-              {(['this_week', 'this_month', 'last_month', 'all'] as const).map((p) => (
+              {(['this_week', 'this_month', 'last_month', 'all', 'custom'] as const).map((p) => (
                 <button
                   key={p}
                   type="button"
@@ -4042,6 +4065,27 @@ export function PersonalFinancePage({
             </div>
           </div>
 
+          {reportPreset === 'custom' && (
+            <div className="no-print flex flex-wrap items-center gap-2 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Custom Period:</span>
+              <input
+                type="date"
+                aria-label="Report start date"
+                value={reportCustomFrom}
+                onChange={(e) => setReportCustomFrom(e.target.value)}
+                className="h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-xs text-[var(--text)]"
+              />
+              <span className="text-xs text-[var(--text-muted)]">to</span>
+              <input
+                type="date"
+                aria-label="Report end date"
+                value={reportCustomTo}
+                onChange={(e) => setReportCustomTo(e.target.value)}
+                className="h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-xs text-[var(--text)]"
+              />
+            </div>
+          )}
+
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             <MetricCard
               label="Period Income"
@@ -4061,17 +4105,113 @@ export function PersonalFinancePage({
             <MetricCard label="Savings Rate" value={`${rSavingsRate}%`} />
           </div>
 
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xs">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Avg Daily Income
+              </div>
+              <div className="text-sm sm:text-base font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
+                +{formatMoney(avgDailyIncome, currency)}
+              </div>
+              <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                Over {effectiveDays} {effectiveDays === 1 ? 'day' : 'days'}
+              </div>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xs">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Avg Daily Spend
+              </div>
+              <div className="text-sm sm:text-base font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
+                -{formatMoney(avgDailyExpense, currency)}
+              </div>
+              <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                Over {effectiveDays} {effectiveDays === 1 ? 'day' : 'days'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!largestIncomeTx) return;
+                setKindFilter('income');
+                setCategoryFilter(largestIncomeTx.category);
+                navigate('/transactions');
+              }}
+              className="text-start rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xs hover:border-[var(--success)]/40 transition-colors"
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Largest Income
+              </div>
+              <div className="text-sm sm:text-base font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
+                {largestIncomeTx ? `+${formatMoney(largestIncomeTx.amount, currency)}` : '—'}
+              </div>
+              <div className="text-[10px] text-[var(--text-muted)] mt-0.5 truncate">
+                {largestIncomeTx ? `${largestIncomeTx.title} · ${largestIncomeTx.date}` : 'No income yet'}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!largestExpenseTx) return;
+                setKindFilter('expense');
+                setCategoryFilter(largestExpenseTx.category);
+                navigate('/transactions');
+              }}
+              className="text-start rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xs hover:border-[var(--danger)]/40 transition-colors"
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Largest Expense
+              </div>
+              <div className="text-sm sm:text-base font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
+                {largestExpenseTx ? `-${formatMoney(largestExpenseTx.amount, currency)}` : '—'}
+              </div>
+              <div className="text-[10px] text-[var(--text-muted)] mt-0.5 truncate">
+                {largestExpenseTx ? `${largestExpenseTx.title} · ${largestExpenseTx.date}` : 'No expenses yet'}
+              </div>
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
             <FinancialCard title="6-Month Cash Flow" subtitle="Monthly income vs expenses">
               <TrendChart data={rMonthlyTrend} currency={currency} />
             </FinancialCard>
 
-            <FinancialCard title="Spending Distribution" subtitle="Top expense categories">
+            <FinancialCard
+              title={reportDonutMode === 'expense' ? 'Spending Distribution' : 'Income Distribution'}
+              subtitle={reportDonutMode === 'expense' ? 'Top expense categories' : 'Top income sources'}
+              action={
+                <div className="no-print inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)]/70 p-0.5 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setReportDonutMode('expense')}
+                    className={`px-2 py-0.5 rounded-md transition-colors ${
+                      reportDonutMode === 'expense'
+                        ? 'bg-[var(--danger)] text-white'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    Expenses
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReportDonutMode('income')}
+                    className={`px-2 py-0.5 rounded-md transition-colors ${
+                      reportDonutMode === 'income'
+                        ? 'bg-[var(--success)] text-white'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    Income
+                  </button>
+                </div>
+              }
+            >
               <DonutChart
-                segments={rSegments}
+                segments={reportDonutMode === 'expense' ? rSegments : rIncomeSegments}
                 currency={currency}
-                centerLabel="Spent"
-                centerValue={formatMoney(rExpense, currency, { compact: true })}
+                centerLabel={reportDonutMode === 'expense' ? 'Spent' : 'Earned'}
+                centerValue={formatMoney(reportDonutMode === 'expense' ? rExpense : rIncome, currency, {
+                  compact: true,
+                })}
               />
             </FinancialCard>
           </div>
@@ -4087,7 +4227,16 @@ export function PersonalFinancePage({
                   {incomeList.map(([cat, stat]) => {
                     const pct = rIncome > 0 ? Math.round((stat.amount / rIncome) * 100) : 0;
                     return (
-                      <div key={cat} className="space-y-1">
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          setKindFilter('income');
+                          setCategoryFilter(cat);
+                          navigate('/transactions');
+                        }}
+                        className="w-full text-start space-y-1 p-1.5 -mx-1.5 rounded-lg hover:bg-[var(--surface-elevated)]/70 transition-colors"
+                      >
                         <div className="flex items-center justify-between text-xs sm:text-sm gap-2">
                           <span className="flex items-center gap-2 min-w-0 font-medium">
                             <CategoryIcon category={cat} className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />
@@ -4109,7 +4258,7 @@ export function PersonalFinancePage({
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -4126,7 +4275,16 @@ export function PersonalFinancePage({
                   {expenseList.map(([cat, stat]) => {
                     const pct = rExpense > 0 ? Math.round((stat.amount / rExpense) * 100) : 0;
                     return (
-                      <div key={cat} className="space-y-1">
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          setKindFilter('expense');
+                          setCategoryFilter(cat);
+                          navigate('/transactions');
+                        }}
+                        className="w-full text-start space-y-1 p-1.5 -mx-1.5 rounded-lg hover:bg-[var(--surface-elevated)]/70 transition-colors"
+                      >
                         <div className="flex items-center justify-between text-xs sm:text-sm gap-2">
                           <span className="flex items-center gap-2 min-w-0 font-medium">
                             <CategoryIcon category={cat} className="w-3.5 h-3.5 text-[var(--danger)] shrink-0" />
@@ -4148,7 +4306,7 @@ export function PersonalFinancePage({
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
