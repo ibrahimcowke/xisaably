@@ -7,6 +7,14 @@ import type {
   PersonalGoal,
   PersonalTransaction,
 } from '../../types/domain';
+import {
+  CATEGORIES_CHANGED_EVENT,
+  listCustomCategories,
+  type CustomCategory,
+} from '../database/customCategories';
+import { listCustomWalletTypes } from '../../lib/accounting/walletTypes';
+import { listCounterpartyRules } from '../../walletSync/counterpartyMapper';
+import type { CounterpartyRule } from '../../walletSync/types';
 import { db } from '../database/db';
 import { ensureDefaultCashBook } from '../database/seedPersonal';
 import { firebaseProjectId, getFirebaseIdToken } from './firebase';
@@ -20,6 +28,9 @@ export interface CloudCashbookSnapshot {
   personalBudgets: PersonalBudget[];
   personalGoals: PersonalGoal[];
   personalDebts: PersonalDebt[];
+  customCategories?: CustomCategory[];
+  customWalletTypes?: string[];
+  walletAutoTagRules?: CounterpartyRule[];
   profile?: {
     name?: string;
     phone?: string;
@@ -212,7 +223,7 @@ export async function buildLocalSnapshot(): Promise<CloudCashbookSnapshot> {
   ]);
 
   return sanitize({
-    version: 3,
+    version: 4,
     updatedAt: new Date().toISOString(),
     cashBooks,
     accounts,
@@ -220,6 +231,9 @@ export async function buildLocalSnapshot(): Promise<CloudCashbookSnapshot> {
     personalBudgets,
     personalGoals,
     personalDebts,
+    customCategories: listCustomCategories(),
+    customWalletTypes: listCustomWalletTypes(accounts),
+    walletAutoTagRules: listCounterpartyRules(),
     profile: {
       name: user?.name,
       phone: business?.phone,
@@ -271,6 +285,40 @@ async function applySnapshotToLocal(snapshot: CloudCashbookSnapshot): Promise<vo
       }
     }
   );
+
+  if (snapshot.customCategories?.length) {
+    try {
+      localStorage.setItem(
+        'hisaably_custom_categories_v1',
+        JSON.stringify(snapshot.customCategories)
+      );
+      window.dispatchEvent(new Event(CATEGORIES_CHANGED_EVENT));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  if (snapshot.customWalletTypes?.length) {
+    try {
+      localStorage.setItem(
+        'hisaably_custom_wallet_types_v1',
+        JSON.stringify(snapshot.customWalletTypes)
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  if (snapshot.walletAutoTagRules?.length) {
+    try {
+      localStorage.setItem(
+        'hisaably_wallet_counterparty_rules_v1',
+        JSON.stringify(snapshot.walletAutoTagRules)
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   if (snapshot.profile) {
     if (snapshot.profile.name) {
@@ -326,8 +374,33 @@ export async function syncAndMergeWithCloud(uid: string): Promise<string> {
     return local.updatedAt;
   }
 
+  const mergeStrings = (a: string[] = [], b: string[] = []) => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const s of [...a, ...b]) {
+      const clean = (s || '').trim();
+      const key = clean.toLowerCase();
+      if (clean && !seen.has(key)) {
+        seen.add(key);
+        out.push(clean);
+      }
+    }
+    return out;
+  };
+
+  const mergeRules = (a: CounterpartyRule[] = [], b: CounterpartyRule[] = []) => {
+    const map = new Map<string, CounterpartyRule>();
+    for (const r of [...a, ...b]) {
+      const prev = map.get(r.key);
+      if (!prev || r.updatedAt >= prev.updatedAt) {
+        map.set(r.key, r);
+      }
+    }
+    return [...map.values()];
+  };
+
   const merged: CloudCashbookSnapshot = sanitize({
-    version: 3,
+    version: 4,
     updatedAt: new Date().toISOString(),
     cashBooks: mergeById(local.cashBooks, cloud.cashBooks || []),
     accounts: mergeById(local.accounts || [], cloud.accounts || []),
@@ -335,6 +408,9 @@ export async function syncAndMergeWithCloud(uid: string): Promise<string> {
     personalBudgets: mergeById(local.personalBudgets, cloud.personalBudgets || []),
     personalGoals: mergeById(local.personalGoals, cloud.personalGoals || []),
     personalDebts: mergeById(local.personalDebts, cloud.personalDebts || []),
+    customCategories: mergeById(local.customCategories || [], cloud.customCategories || []),
+    customWalletTypes: mergeStrings(local.customWalletTypes, cloud.customWalletTypes),
+    walletAutoTagRules: mergeRules(local.walletAutoTagRules, cloud.walletAutoTagRules),
     profile: {
       name: cloud.profile?.name || local.profile?.name,
       phone: cloud.profile?.phone || local.profile?.phone,
