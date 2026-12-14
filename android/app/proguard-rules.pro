@@ -1,21 +1,30 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Hisaably — ProGuard / R8 Rules for Release Builds
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep JavaScriptInterface bridge used by WebView (printing, CSV export, status bar theming)
+-keepclassmembers class com.hisaably.cashbook.MainActivity$HisaablyNativeBridge {
+    @android.webkit.JavascriptInterface public *;
+}
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep Capacitor custom plugin, background listener, and receivers
+-keep class com.hisaably.cashbook.WalletListenerPlugin { *; }
+-keep class com.hisaably.cashbook.WalletNotificationListener { *; }
+-keep class com.hisaably.cashbook.WalletAlertBus { *; }
+-keep class com.hisaably.cashbook.WalletAlertBus$* { *; }
+-keep class com.hisaably.cashbook.WalletPopupNotifier { *; }
+-keep class com.hisaably.cashbook.DailyReminderReceiver { *; }
+-keep class com.hisaably.cashbook.MainActivity { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Capacitor plugin annotations & methods
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod <methods>;
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+}
+
+# Preserve line numbers for Crashlytics / Play Console stack traces
+-keepattributes SourceFile,LineNumberTable
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod

@@ -4,6 +4,7 @@ import { db } from '../../services/database/db';
 import { ensureSeeded } from '../../services/database/seed';
 import { ensurePersonalSeeded } from '../../services/database/seedPersonal';
 import {
+  deleteCloudSnapshot,
   LOCAL_OWNER_KEY,
   pushLocalToCloud,
   resetLocalUserWorkspace,
@@ -30,6 +31,7 @@ interface AuthContextValue {
   signInWithGoogle: () => Promise<boolean>;
   signOutGoogle: () => Promise<void>;
   switchGoogleAccount: () => Promise<void>;
+  deleteAccountAndData: () => Promise<void>;
   updatePreferences: (patch: Partial<Business>) => Promise<void>;
   updateUserProfile: (profile: { name: string; phone?: string; businessName?: string }) => Promise<void>;
   refreshAuth: () => Promise<void>;
@@ -156,6 +158,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signInWithGoogle();
   };
 
+  const deleteAccountAndData = async () => {
+    setAuthError(null);
+    setAuthLoading(true);
+    try {
+      if (firebaseUser) {
+        await deleteCloudSnapshot(firebaseUser.uid).catch(() => {});
+        await signOutFromFirebase().catch(() => {});
+      }
+      await resetLocalUserWorkspace();
+      try {
+        localStorage.removeItem(LOCAL_OWNER_KEY);
+        localStorage.removeItem('hisaably_active_book_id');
+        localStorage.removeItem('hisaably_custom_categories_v1');
+        localStorage.removeItem('hisaably_custom_wallet_types_v1');
+        localStorage.removeItem('hisaably_wallet_counterparty_rules_v1');
+        localStorage.removeItem('hisaably_recycle_bin_v1');
+      } catch {
+        // ignore storage errors
+      }
+      await loadSession();
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
   const updatePreferences = async (patch: Partial<Business>) => {
     if (!activeBusiness) return;
     await db.businesses.update(activeBusiness.id, patch);
@@ -196,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithGoogle,
         signOutGoogle,
         switchGoogleAccount,
+        deleteAccountAndData,
         updatePreferences,
         updateUserProfile,
         refreshAuth: loadSession,

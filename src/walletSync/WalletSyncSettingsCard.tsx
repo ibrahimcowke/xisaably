@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { BellRing, CheckCircle2, ExternalLink, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { deleteCounterpartyRule, listCounterpartyRules } from './counterpartyMapper';
+import { NotificationDisclosureModal } from './NotificationDisclosureModal';
 import type { CounterpartyRule } from './types';
 import {
   checkWalletNotificationPermission,
@@ -15,6 +16,7 @@ export function WalletSyncSettingsCard() {
   const [granted, setGranted] = useState(false);
   const [popupsGranted, setPopupsGranted] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [disclosureOpen, setDisclosureOpen] = useState(false);
   const [rules, setRules] = useState<CounterpartyRule[]>(() => listCounterpartyRules());
 
   const refreshStatus = useCallback(async () => {
@@ -88,7 +90,11 @@ export function WalletSyncSettingsCard() {
                 type="button"
                 onClick={async () => {
                   await requestWalletPopupPermission();
-                  await openWalletNotificationSettings();
+                  if (!granted) {
+                    setDisclosureOpen(true);
+                  } else {
+                    await openWalletNotificationSettings();
+                  }
                 }}
                 className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold shadow-xs"
               >
@@ -153,6 +159,15 @@ export function WalletSyncSettingsCard() {
           </div>
         </div>
       )}
+
+      <NotificationDisclosureModal
+        open={disclosureOpen}
+        onCancel={() => setDisclosureOpen(false)}
+        onAccept={async () => {
+          setDisclosureOpen(false);
+          await openWalletNotificationSettings();
+        }}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { BellRing, ShieldCheck, X } from 'lucide-react';
+import { NotificationDisclosureModal } from '../../walletSync/NotificationDisclosureModal';
 import {
   checkWalletNotificationPermission,
   checkWalletPopupPermission,
@@ -15,6 +16,7 @@ export function NotificationPermissionPrompt() {
   const [visible, setVisible] = useState(false);
   const [needsPopup, setNeedsPopup] = useState(false);
   const [needsListener, setNeedsListener] = useState(false);
+  const [disclosureOpen, setDisclosureOpen] = useState(false);
 
   const checkStatus = useCallback(async () => {
     try {
@@ -77,7 +79,8 @@ export function NotificationPermissionPrompt() {
         }
       }
       if (needsListener) {
-        await openWalletNotificationSettings();
+        setDisclosureOpen(true);
+        return;
       }
       window.setTimeout(() => void checkStatus(), 800);
       return;
@@ -149,6 +152,15 @@ export function NotificationPermissionPrompt() {
           </div>
         </div>
       </div>
+      <NotificationDisclosureModal
+        open={disclosureOpen}
+        onCancel={() => setDisclosureOpen(false)}
+        onAccept={async () => {
+          setDisclosureOpen(false);
+          await openWalletNotificationSettings();
+          window.setTimeout(() => void checkStatus(), 800);
+        }}
+      />
     </div>
   );
 }

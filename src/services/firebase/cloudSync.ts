@@ -184,6 +184,13 @@ async function fetchCloudSnapshot(uid: string): Promise<CloudCashbookSnapshot | 
   return JSON.parse(raw) as CloudCashbookSnapshot;
 }
 
+export async function deleteCloudSnapshot(uid: string): Promise<void> {
+  const res = await firestoreFetch(getDocumentUrl(uid), { method: 'DELETE' });
+  if (!res.ok && res.status !== 404) {
+    throw await parseFirestoreError(res);
+  }
+}
+
 async function saveCloudSnapshot(uid: string, snapshot: CloudCashbookSnapshot): Promise<void> {
   const clean = sanitize(snapshot);
   const res = await firestoreFetch(getDocumentUrl(uid), {

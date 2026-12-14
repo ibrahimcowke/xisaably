@@ -410,6 +410,7 @@ export function PersonalFinancePage({
     signInWithGoogle,
     signOutGoogle,
     switchGoogleAccount,
+    deleteAccountAndData,
     updatePreferences,
     updateUserProfile,
   } = useAuth();
@@ -483,6 +484,7 @@ export function PersonalFinancePage({
   const [pinMsg, setPinMsg] = useState<string | null>(null);
   const [privacyPolicyOpen, setPrivacyPolicyOpen] = useState(false);
   const [logoutWarningMode, setLogoutWarningMode] = useState<'signout' | 'switch' | null>(null);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [catVersion, setCatVersion] = useState(0);
 
   useEffect(() => {
@@ -2310,6 +2312,37 @@ export function PersonalFinancePage({
           <div className="flex justify-end pt-1">
             <Button size="sm" onClick={() => setPrivacyPolicyOpen(false)}>
               Close
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+        title="Delete Account & Data?"
+      >
+        <div className="space-y-3 text-xs text-[var(--text-secondary)] leading-relaxed">
+          <div className="p-3 rounded-xl border border-[var(--danger)]/30 bg-red-500/10 text-[var(--danger)]">
+            This permanently deletes your cloud backup from Firebase Firestore, signs you out, and clears all local cashbooks, transactions, custom categories, wallet rules, and Recycle Bin items on this device. This action cannot be undone.
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <Button size="sm" variant="secondary" onClick={() => setDeleteAccountOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={authLoading}
+              onClick={async () => {
+                await deleteAccountAndData();
+                setDeleteAccountOpen(false);
+                await refresh();
+                showToast('Account cloud backup and local data deleted');
+              }}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Delete Permanently
             </Button>
           </div>
         </div>
@@ -4772,6 +4805,16 @@ export function PersonalFinancePage({
                         Sign Out
                       </Button>
                     </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setDeleteAccountOpen(true)}
+                      disabled={authLoading}
+                      className="w-full text-[11px] text-[var(--danger)] hover:bg-red-500/10"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete Account &amp; Cloud Data
+                    </Button>
                   </div>
                 </div>
               ) : (
