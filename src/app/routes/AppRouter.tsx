@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from '../providers/AuthProvider';
 import { AppShell } from '../../components/layout/AppShell';
 import { hasSeenWelcome, WelcomeScreen } from '../../components/onboarding/WelcomeScreen';
+import { NotificationPermissionPrompt } from '../../components/onboarding/NotificationPermissionPrompt';
 import { LoadingState } from '../../components/ui/Primitives';
 import { AiWorkspacePage } from '../../features/ai/AiWorkspacePage';
 import { PersonalFinancePage } from '../../features/personal/PersonalFinancePage';
@@ -30,6 +31,7 @@ export function AppRouter() {
     <>
       {showWelcome && <WelcomeScreen onComplete={() => setShowWelcome(false)} />}
       <WalletSyncIntegration />
+      <NotificationPermissionPrompt />
       <AppShell>
         <Routes>
           <Route path="/" element={<PersonalFinancePage section="home" />} />
