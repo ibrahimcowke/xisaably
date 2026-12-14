@@ -70,7 +70,6 @@ import { FONT_OPTIONS, THEME_OPTIONS, useTheme } from '../../app/providers/Theme
 import { useWorkspace } from '../../app/providers/WorkspaceDataProvider';
 import { DonutChart } from '../../components/charts/DonutChart';
 import { TrendChart } from '../../components/charts/TrendChart';
-import { DailyReminderCard } from '../../components/financial/DailyReminderCard';
 import { CustomCategoriesCard } from '../../components/settings/CustomCategoriesCard';
 import {
   CATEGORIES_CHANGED_EVENT,
@@ -80,9 +79,7 @@ import {
   getCustomCategoryIconKey,
 } from '../../services/database/customCategories';
 import {
-  dismissReminderForToday,
   getDailyReminderSettings,
-  isReminderDismissedForToday,
   saveDailyReminderSettings,
   syncDailyReminderSchedule,
   triggerTestReminderNotification,
@@ -500,9 +497,6 @@ export function PersonalFinancePage({
   }, [catVersion]);
   const [reminderSettings, setReminderSettings] = useState<DailyReminderSettings>(() =>
     getDailyReminderSettings()
-  );
-  const [reminderDismissedToday, setReminderDismissedToday] = useState(() =>
-    isReminderDismissedForToday(toISODate(new Date()))
   );
   const [reminderTestMsg, setReminderTestMsg] = useState<string | null>(null);
 
@@ -4692,7 +4686,7 @@ export function PersonalFinancePage({
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-[var(--text-muted)]">
-                    Also shows a smart check-in card when no entries exist today.
+                    Appears on your mobile status bar &amp; notification shade at your chosen time.
                   </span>
                   <Button
                     size="sm"
@@ -5250,22 +5244,8 @@ export function PersonalFinancePage({
         ? `Outflow exceeds inflow this month (avg ${formatMoney(dailyAvgSpend, currency)}/day) — review your budgets.`
         : `Positive cashflow (${summary.savingsRate}% saved) · Avg spend ${formatMoney(dailyAvgSpend, currency)}/day.`;
 
-  const todayTxCount = scopedTransactions.filter((t) => t.date === today).length;
-
   return (
     <div className="space-y-4 sm:space-y-5">
-      {reminderSettings.enabled && !reminderDismissedToday && todayTxCount === 0 && (
-        <DailyReminderCard
-          today={today}
-          onAddIncome={() => openTxModal('income')}
-          onAddExpense={() => openTxModal('expense')}
-          onOpenAi={() => navigate('/ai')}
-          onDismissToday={() => {
-            dismissReminderForToday(today);
-            setReminderDismissedToday(true);
-          }}
-        />
-      )}
       {/* Unified Desktop Welcome & Quick Action Panel */}
       <div className="hidden sm:block rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">

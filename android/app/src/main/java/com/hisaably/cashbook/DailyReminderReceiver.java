@@ -24,7 +24,7 @@ import java.util.Calendar;
  */
 public class DailyReminderReceiver extends BroadcastReceiver {
 
-    public static final String CHANNEL_ID = "hisaably_daily_reminders";
+    public static final String CHANNEL_ID = "hisaably_daily_reminders_v2";
     private static final int NOTIFICATION_ID = 42001;
     private static final int ALARM_REQUEST_CODE = 42002;
     private static final String PREFS_NAME = "hisaably_daily_reminder_prefs";
@@ -68,9 +68,9 @@ public class DailyReminderReceiver extends BroadcastReceiver {
         NotificationChannel channel = new NotificationChannel(
             CHANNEL_ID,
             "Daily Transaction Reminders",
-            NotificationManager.IMPORTANCE_DEFAULT
+            NotificationManager.IMPORTANCE_HIGH
         );
-        channel.setDescription("Friendly daily reminders to log your income and expenses");
+        channel.setDescription("Friendly daily status bar reminders to log your income and expenses");
         channel.enableVibration(true);
         nm.createNotificationChannel(channel);
     }
@@ -108,7 +108,8 @@ public class DailyReminderReceiver extends BroadcastReceiver {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(pi);
