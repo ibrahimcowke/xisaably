@@ -46,6 +46,8 @@ public final class WalletPopupNotifier {
         );
         channel.setDescription("Pop-up prompts to tag EVC Plus, JEEB, and eDahab transactions");
         channel.enableVibration(true);
+        channel.enableLights(true);
+        channel.setShowBadge(true);
         nm.createNotificationChannel(channel);
     }
 

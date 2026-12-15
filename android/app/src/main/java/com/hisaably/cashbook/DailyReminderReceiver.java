@@ -135,6 +135,8 @@ public class DailyReminderReceiver extends BroadcastReceiver {
         );
         channel.setDescription("Status bar notifications for daily reminders, budget alerts, and recurring entries");
         channel.enableVibration(true);
+        channel.enableLights(true);
+        channel.setShowBadge(true);
         nm.createNotificationChannel(channel);
     }
 

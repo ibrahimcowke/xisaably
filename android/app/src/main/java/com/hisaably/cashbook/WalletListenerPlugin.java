@@ -82,8 +82,12 @@ public class WalletListenerPlugin extends Plugin {
 
     @PermissionCallback
     private void popupPermissionCallback(PluginCall call) {
+        boolean canPost = WalletPopupNotifier.canPost(getContext());
+        if (!canPost) {
+            openAppNotificationSettingsIntent();
+        }
         JSObject ret = new JSObject();
-        ret.put("popupsGranted", WalletPopupNotifier.canPost(getContext()));
+        ret.put("popupsGranted", canPost);
         call.resolve(ret);
     }
 
@@ -114,9 +118,23 @@ public class WalletListenerPlugin extends Plugin {
     @PermissionCallback
     private void sendTestReminderCallback(PluginCall call) {
         boolean sent = DailyReminderReceiver.showReminderNow(getContext());
+        if (!sent) {
+            openAppNotificationSettingsIntent();
+        }
         JSObject ret = new JSObject();
         ret.put("sent", sent);
         call.resolve(ret);
+    }
+
+    private void openAppNotificationSettingsIntent() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+        } catch (Exception ignored) {
+            // ignore if unavailable
+        }
     }
 
     @PluginMethod
