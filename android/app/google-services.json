@@ -14,6 +14,43 @@
       },
       "oauth_client": [
         {
+          "client_id": "682972069089-6870gnr7jr26dps8ofeptjp2ta7n9cvm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.hisaably.cashbook",
+            "certificate_hash": "3d5c5c806661465498e4478cfdb87a4d54b14e31"
+          }
+        },
+        {
+          "client_id": "682972069089-one7q6d6cshr3g020v4p9eu5t4b5aei2.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBQo3bKTMQaJfanoTS-v_RWJnMWLGGomNI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "682972069089-one7q6d6cshr3g020v4p9eu5t4b5aei2.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:682972069089:android:f3a7fdfc35be5f7b040ba0",
+        "android_client_info": {
+          "package_name": "com.ibrahimcowke.hisaably"
+        }
+      },
+      "oauth_client": [
+        {
           "client_id": "682972069089-one7q6d6cshr3g020v4p9eu5t4b5aei2.apps.googleusercontent.com",
           "client_type": 3
         }
