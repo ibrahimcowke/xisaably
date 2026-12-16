@@ -1,4 +1,4 @@
-package com.hisaably.cashbook;
+package com.ibrahimcowke.hisaably;
 
 import android.Manifest;
 import android.app.AlarmManager;

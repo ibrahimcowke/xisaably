@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Hisaably</string>
     <string name="title_activity_main">Hisaably</string>
-    <string name="package_name">com.hisaably.cashbook</string>
-    <string name="custom_url_scheme">com.hisaably.cashbook</string>
+    <string name="package_name">com.ibrahimcowke.hisaably</string>
+    <string name="custom_url_scheme">com.ibrahimcowke.hisaably</string>
 </resources>

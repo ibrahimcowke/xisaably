@@ -91,7 +91,7 @@ export function formatFirebaseError(err: unknown): string {
           lower.includes('not initialized') ||
           lower.includes('client id')
         ) {
-          return 'Android Google Sign-In needs google-services.json (with package com.hisaably.cashbook and your SHA-1) in android/app/google-services.json.';
+          return 'Android Google Sign-In needs google-services.json (with package com.ibrahimcowke.hisaably and your SHA-1) in android/app/google-services.json.';
         }
       }
       return msg;

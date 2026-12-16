@@ -1,4 +1,4 @@
-package com.hisaably.cashbook;
+package com.ibrahimcowke.hisaably;
 
 import android.app.Notification;
 import android.os.Bundle;

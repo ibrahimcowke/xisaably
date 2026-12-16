@@ -1,4 +1,4 @@
-package com.hisaably.cashbook;
+package com.ibrahimcowke.hisaably;
 
 import android.content.Context;
 import android.content.SharedPreferences;

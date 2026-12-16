@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.hisaably.cashbook',
+  appId: 'com.ibrahimcowke.hisaably',
   appName: 'Hisaably',
   webDir: 'dist',
   server: {

@@ -1,4 +1,4 @@
-package com.hisaably.cashbook;
+package com.ibrahimcowke.hisaably;
 
 import android.content.ContentResolver;
 import android.content.ContentValues;

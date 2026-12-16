@@ -14,7 +14,7 @@ export function PrivacyPolicyPage() {
                 Hisaably Privacy Policy
               </h1>
               <p className="text-xs text-[var(--text-muted)]">
-                Last updated: December 14, 2026 · Package: com.hisaably.cashbook
+                Last updated: December 14, 2026 · Package: com.ibrahimcowke.hisaably
               </p>
             </div>
           </div>

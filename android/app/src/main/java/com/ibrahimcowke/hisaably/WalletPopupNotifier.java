@@ -1,4 +1,4 @@
-package com.hisaably.cashbook;
+package com.ibrahimcowke.hisaably;
 
 import android.Manifest;
 import android.app.NotificationChannel;
@@ -27,7 +27,7 @@ public final class WalletPopupNotifier {
 
     public static final String CHANNEL_ID = "hisaably_wallet_alerts";
     public static final String EXTRA_OPEN_WALLET_TAG = "hisaably_open_wallet_tag";
-    private static final String GROUP_KEY = "com.hisaably.cashbook.WALLET_ALERTS";
+    private static final String GROUP_KEY = "com.ibrahimcowke.hisaably.WALLET_ALERTS";
     private static final int SUMMARY_ID = 41000;
     private static final AtomicInteger NEXT_ID = new AtomicInteger(41001);
     private static final AtomicInteger PENDING_COUNT = new AtomicInteger(0);
