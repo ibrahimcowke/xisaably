@@ -660,6 +660,34 @@ export function PersonalFinancePage({
     return due;
   }, [scopedTransactions, today]);
 
+  const postDueRecurring = async (items: PersonalTransaction[]) => {
+    if (items.length === 0) return;
+    await db.personalTransactions.bulkAdd(
+      items.map((tx) => ({
+        id: uid('ptx'),
+        bookId: tx.bookId || DEFAULT_BOOK_ID,
+        kind: tx.kind,
+        title: tx.title,
+        category: tx.category,
+        accountId: tx.accountId,
+        accountName: tx.accountName,
+        toAccountId: tx.toAccountId,
+        toAccountName: tx.toAccountName,
+        amount: tx.amount,
+        date: today,
+        notes: tx.notes,
+        recurring: tx.recurring,
+        createdAt: new Date().toISOString(),
+      }))
+    );
+    await refresh();
+    showToast(
+      items.length === 1
+        ? `Posted recurring "${items[0].title}" for today`
+        : `Posted ${items.length} due recurring entries`
+    );
+  };
+
   const bookSummaries = useMemo(() => {
     return cashBooks.map((book) => {
       let cashIn = 0;
@@ -676,8 +704,11 @@ export function PersonalFinancePage({
   }, [cashBooks, personalTransactions]);
 
   const summary = useMemo(() => {
+    const prevRange = getPresetDateRange('last_month');
     let monthIncome = 0;
     let monthExpense = 0;
+    let prevMonthIncome = 0;
+    let prevMonthExpense = 0;
     let totalIncome = 0;
     let totalExpense = 0;
 
@@ -690,15 +721,24 @@ export function PersonalFinancePage({
         if (tx.date >= monthRange.from && tx.date <= monthRange.to) {
           monthIncome += tx.amount;
           incomeByCat.set(tx.category, (incomeByCat.get(tx.category) || 0) + tx.amount);
+        } else if (tx.date >= prevRange.from && tx.date <= prevRange.to) {
+          prevMonthIncome += tx.amount;
         }
       } else if (tx.kind === 'expense') {
         totalExpense += tx.amount;
         if (tx.date >= monthRange.from && tx.date <= monthRange.to) {
           monthExpense += tx.amount;
           expenseByCat.set(tx.category, (expenseByCat.get(tx.category) || 0) + tx.amount);
+        } else if (tx.date >= prevRange.from && tx.date <= prevRange.to) {
+          prevMonthExpense += tx.amount;
         }
       }
     }
+
+    const incomeDeltaPct =
+      prevMonthIncome > 0 ? Math.round(((monthIncome - prevMonthIncome) / prevMonthIncome) * 100) : null;
+    const expenseDeltaPct =
+      prevMonthExpense > 0 ? Math.round(((monthExpense - prevMonthExpense) / prevMonthExpense) * 100) : null;
 
     const monthSavings = monthIncome - monthExpense;
     const savingsRate = monthIncome > 0 ? Math.round((monthSavings / monthIncome) * 100) : 0;
@@ -767,6 +807,10 @@ export function PersonalFinancePage({
     return {
       monthIncome,
       monthExpense,
+      prevMonthIncome,
+      prevMonthExpense,
+      incomeDeltaPct,
+      expenseDeltaPct,
       monthSavings,
       savingsRate,
       netCash,
@@ -3069,6 +3113,22 @@ export function PersonalFinancePage({
             </table>
           </div>
 
+          {/* Due Recurring Quick Post Bar */}
+          {dueRecurring.length > 0 && (
+            <div className="no-print rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <RefreshCw className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                <span className="text-xs font-semibold text-[var(--text)] truncate">
+                  {dueRecurring.length} recurring {dueRecurring.length === 1 ? 'entry is' : 'entries are'} due today
+                </span>
+              </div>
+              <Button size="sm" onClick={() => void postDueRecurring(dueRecurring)}>
+                <Check className="w-3.5 h-3.5" />
+                Post All ({dueRecurring.length})
+              </Button>
+            </div>
+          )}
+
           {/* Redesigned Cashflow Summary Hero Card */}
           {(() => {
             const totalFlow = filteredTotals.inc + filteredTotals.exp;
@@ -3741,11 +3801,11 @@ export function PersonalFinancePage({
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mt-2.5">
-                    <span>
+                  <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)] mt-2.5">
+                    <span className="truncate">
                       {over
                         ? `Over budget by ${formatMoney(spent - b.monthlyLimit, currency)}`
-                        : `${formatMoney(b.monthlyLimit - spent, currency)} remaining`}
+                        : `${formatMoney(b.monthlyLimit - spent, currency)} left · ~${formatMoney(Math.round((b.monthlyLimit - spent) / daysLeft), currency)}/d`}
                     </span>
                     <button
                       type="button"
@@ -3754,7 +3814,7 @@ export function PersonalFinancePage({
                         setPreset('this_month');
                         navigate('/transactions');
                       }}
-                      className="text-[11px] font-semibold text-[var(--primary)] hover:underline"
+                      className="text-[11px] font-semibold text-[var(--primary)] hover:underline shrink-0"
                     >
                       View entries →
                     </button>
@@ -6037,7 +6097,11 @@ export function PersonalFinancePage({
             <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--success)] mt-2.5 truncate">
               +{formatMoney(summary.monthIncome, currency)}
             </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-1">Collected this month</div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1 truncate">
+              {summary.incomeDeltaPct !== null
+                ? `${summary.incomeDeltaPct >= 0 ? '↑' : '↓'} ${Math.abs(summary.incomeDeltaPct)}% vs last mo`
+                : 'Collected this month'}
+            </div>
           </button>
 
           <button
@@ -6054,7 +6118,11 @@ export function PersonalFinancePage({
             <div className="text-2xl font-bold font-mono-num tracking-tight text-[var(--danger)] mt-2.5 truncate">
               -{formatMoney(summary.monthExpense, currency)}
             </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-1">Spent this month</div>
+            <div className="text-[11px] text-[var(--text-muted)] mt-1 truncate">
+              {summary.expenseDeltaPct !== null
+                ? `${summary.expenseDeltaPct >= 0 ? '↑' : '↓'} ${Math.abs(summary.expenseDeltaPct)}% vs last mo`
+                : 'Spent this month'}
+            </div>
           </button>
 
           <button
@@ -6180,9 +6248,16 @@ export function PersonalFinancePage({
               onClick={() => navigate('/transactions')}
               className="text-start p-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-xs active:scale-[0.98] transition-transform"
             >
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)]" />
-                Month In
+              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)]" />
+                  Month In
+                </span>
+                {summary.incomeDeltaPct !== null && (
+                  <span className="text-[9px] font-bold text-[var(--success)]">
+                    {summary.incomeDeltaPct >= 0 ? '↑' : '↓'}{Math.abs(summary.incomeDeltaPct)}%
+                  </span>
+                )}
               </div>
               <div className="text-sm font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
                 +{formatMoney(summary.monthIncome, currency)}
@@ -6193,9 +6268,16 @@ export function PersonalFinancePage({
               onClick={() => navigate('/transactions')}
               className="text-start p-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-xs active:scale-[0.98] transition-transform"
             >
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)]" />
-                Month Out
+              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)]" />
+                  Month Out
+                </span>
+                {summary.expenseDeltaPct !== null && (
+                  <span className="text-[9px] font-bold text-[var(--danger)]">
+                    {summary.expenseDeltaPct >= 0 ? '↑' : '↓'}{Math.abs(summary.expenseDeltaPct)}%
+                  </span>
+                )}
               </div>
               <div className="text-sm font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
                 -{formatMoney(summary.monthExpense, currency)}
@@ -6432,6 +6514,47 @@ export function PersonalFinancePage({
           )}
         </div>
       </div>
+
+      {/* Due Recurring Entries 1-Tap Action Card */}
+      {dueRecurring.length > 0 && (
+        <div className="rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] p-3.5 sm:p-4 shadow-xs space-y-2.5 animate-fade-slide">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                <RefreshCw className="w-3.5 h-3.5" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[var(--text)]">
+                  Recurring Due ({dueRecurring.length})
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)] truncate">
+                  Log scheduled weekly or monthly entries for today
+                </div>
+              </div>
+            </div>
+            <Button size="sm" onClick={() => void postDueRecurring(dueRecurring)}>
+              <Check className="w-3.5 h-3.5" />
+              Post All
+            </Button>
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+            {dueRecurring.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => void postDueRecurring([item])}
+                className="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/80 hover:border-[var(--primary)] text-xs transition-colors"
+              >
+                <span className="font-semibold text-[var(--text)] truncate max-w-[140px]">{item.title}</span>
+                <span className={`font-bold font-mono-num ${item.kind === 'income' ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
+                  {item.kind === 'income' ? '+' : '-'}{formatMoney(item.amount, currency)}
+                </span>
+                <span className="text-[10px] font-bold text-[var(--primary)] uppercase">Log</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Desktop Chart + Category Breakdown */}
       <div className="hidden sm:grid grid-cols-1 xl:grid-cols-12 gap-5">

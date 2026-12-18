@@ -195,9 +195,9 @@ export function AiWorkspacePage() {
       prev.map((m, i) =>
         i === msgIndex
           ? {
-              ...m,
-              actions: m.actions?.map((a) => (a.id === action.id ? { ...a, applied: true } : a)),
-            }
+            ...m,
+            actions: m.actions?.map((a) => (a.id === action.id ? { ...a, applied: true } : a)),
+          }
           : m
       )
     );
@@ -359,11 +359,10 @@ export function AiWorkspacePage() {
             type="button"
             onClick={() => setConfigOpen((v) => !v)}
             aria-label="AI Settings"
-            className={`w-9 h-9 rounded-xl border inline-flex items-center justify-center shadow-xs active:scale-95 transition-transform ${
-              configOpen
+            className={`w-9 h-9 rounded-xl border inline-flex items-center justify-center shadow-xs active:scale-95 transition-transform ${configOpen
                 ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
                 : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]'
-            }`}
+              }`}
           >
             <Settings2 className="w-4 h-4" />
           </button>
@@ -392,11 +391,10 @@ export function AiWorkspacePage() {
               <button
                 type="button"
                 onClick={() => setConfigOpen((v) => !v)}
-                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold transition-colors ${
-                  configOpen
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold transition-colors ${configOpen
                     ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
                     : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-                }`}
+                  }`}
               >
                 <Settings2 className="w-3.5 h-3.5" />
                 AI Settings
@@ -458,11 +456,10 @@ export function AiWorkspacePage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             {cfgStatus ? (
               <div
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
-                  cfgStatus.ok
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium ${cfgStatus.ok
                     ? 'bg-emerald-500/12 text-[var(--success)]'
                     : 'bg-amber-500/12 text-[var(--warning)]'
-                }`}
+                  }`}
               >
                 {cfgStatus.text}
               </div>
@@ -552,11 +549,10 @@ export function AiWorkspacePage() {
         <button
           type="button"
           onClick={() => setMobileAiTab('chat')}
-          className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
-            mobileAiTab === 'chat'
+          className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${mobileAiTab === 'chat'
               ? 'bg-[var(--primary)] text-white shadow-xs'
               : 'text-[var(--text-secondary)]'
-          }`}
+            }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
           Ask Finance AI
@@ -564,11 +560,10 @@ export function AiWorkspacePage() {
         <button
           type="button"
           onClick={() => setMobileAiTab('quick')}
-          className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
-            mobileAiTab === 'quick'
+          className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${mobileAiTab === 'quick'
               ? 'bg-[var(--primary)] text-white shadow-xs'
               : 'text-[var(--text-secondary)]'
-          }`}
+            }`}
         >
           <Wand2 className="w-3.5 h-3.5" />
           AI Quick Entry
@@ -584,9 +579,8 @@ export function AiWorkspacePage() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* Left (7 cols): Ask Finance AI Chat */}
         <div
-          className={`${
-            mobileAiTab === 'chat' ? 'flex' : 'hidden xl:flex'
-          } xl:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex-col min-h-[440px] sm:min-h-[480px] max-h-[680px] overflow-hidden`}
+          className={`${mobileAiTab === 'chat' ? 'flex' : 'hidden xl:flex'
+            } xl:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex-col min-h-[440px] sm:min-h-[480px] max-h-[680px] overflow-hidden`}
         >
           <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -628,11 +622,10 @@ export function AiWorkspacePage() {
                   className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
                 >
                   <div
-                    className={`max-w-[85%] px-4 py-3 rounded-2xl text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap ${
-                      m.role === 'user'
+                    className={`max-w-[85%] px-4 py-3 rounded-2xl text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap ${m.role === 'user'
                         ? 'bg-[var(--primary)] text-white rounded-br-md'
                         : 'bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--text)] rounded-bl-md'
-                    }`}
+                      }`}
                   >
                     {m.content}
                   </div>
@@ -644,11 +637,10 @@ export function AiWorkspacePage() {
                           type="button"
                           disabled={act.applied}
                           onClick={() => void handleRunAction(idx, act)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-                            act.applied
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${act.applied
                               ? 'bg-emerald-500/12 border-emerald-500/30 text-[var(--success)]'
                               : 'bg-[var(--primary-soft)] border-[var(--primary)]/35 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white shadow-xs'
-                          }`}
+                            }`}
                         >
                           {act.applied ? (
                             <Check className="w-3.5 h-3.5 shrink-0" />
@@ -709,11 +701,10 @@ export function AiWorkspacePage() {
                 }}
                 aria-label="Voice input"
                 title="Speak to AI"
-                className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
-                  listeningChat
+                className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 transition-colors ${listeningChat
                     ? 'border-[var(--danger)] bg-red-500/15 text-[var(--danger)] animate-pulse'
                     : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-                }`}
+                  }`}
               >
                 <Mic className="w-4 h-4" />
               </button>
@@ -732,9 +723,8 @@ export function AiWorkspacePage() {
 
         {/* Right (5 cols): AI Quick Entry Panel */}
         <div
-          className={`${
-            mobileAiTab === 'quick' ? 'block' : 'hidden xl:block'
-          } xl:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs space-y-3.5`}
+          className={`${mobileAiTab === 'quick' ? 'block' : 'hidden xl:block'
+            } xl:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs space-y-3.5`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -832,11 +822,10 @@ export function AiWorkspacePage() {
                   }}
                   aria-label="Voice Quick Entry"
                   title="Speak entry"
-                  className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
-                    listeningQuick
+                  className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${listeningQuick
                       ? 'border-[var(--danger)] bg-red-500/15 text-[var(--danger)] animate-pulse'
                       : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-                  }`}
+                    }`}
                 >
                   <Mic className="w-4 h-4" />
                 </button>
