@@ -2681,7 +2681,7 @@ export function PersonalFinancePage({
 
     return (
       <div className="space-y-3.5 sm:space-y-5">
-        <div className="sm:hidden flex items-center justify-between gap-2 no-print">
+        <div className="lg:hidden flex items-center justify-between gap-2 no-print">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)] truncate">
               <BookOpen className="w-3 h-3 shrink-0" />
@@ -2744,96 +2744,98 @@ export function PersonalFinancePage({
           </div>
         </div>
 
-        <div className="hidden sm:block">
+        <div className="hidden lg:block">
           <PageHeader
             title="Transactions"
             subtitle="Cash In (+), Cash Out (−), and live running balance per entry"
             actions={
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setRecycleBinItems(listRecycleBin());
-                    setRecycleBinOpen(true);
-                  }}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Recycle Bin{recycleBinItems.length > 0 ? ` (${recycleBinItems.length})` : ''}
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    exportToCSV(
-                      'Hisaably_Cashbook',
-                      ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
-                      filteredTransactions.map((t) => [
-                        t.date,
-                        t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
-                        t.category,
-                        t.title,
-                        t.accountName,
-                        fromMinorUnits(t.amount, currency),
-                        fromMinorUnits(t.runningBalance, currency),
-                      ])
-                    );
-                    showToast('CSV exported');
-                  }}
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  CSV
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    exportToExcel(
-                      'Hisaably_Cashbook',
-                      'Cashbook',
-                      ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
-                      filteredTransactions.map((t) => [
-                        t.date,
-                        t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
-                        t.category,
-                        t.title,
-                        t.accountName,
-                        fromMinorUnits(t.amount, currency),
-                        fromMinorUnits(t.runningBalance, currency),
-                      ])
-                    );
-                    showToast('Excel exported');
-                  }}
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  Excel
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => triggerPrintPDF(`Hisaably_${activeBook ? activeBook.name : 'Cashbook'}`)}
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  Print / PDF
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => openTxModal('expense')}
-                  className="hidden lg:inline-flex"
-                >
-                  <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
-                  Cash Out (−)
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => openTxModal('income')}
-                  className="hidden lg:inline-flex"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Cash In (+)
-                </Button>
-              </>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setRecycleBinItems(listRecycleBin());
+                      setRecycleBinOpen(true);
+                    }}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Recycle Bin{recycleBinItems.length > 0 ? ` (${recycleBinItems.length})` : ''}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      exportToCSV(
+                        'Hisaably_Cashbook',
+                        ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
+                        filteredTransactions.map((t) => [
+                          t.date,
+                          t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
+                          t.category,
+                          t.title,
+                          t.accountName,
+                          fromMinorUnits(t.amount, currency),
+                          fromMinorUnits(t.runningBalance, currency),
+                        ])
+                      );
+                      showToast('CSV exported');
+                    }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      exportToExcel(
+                        'Hisaably_Cashbook',
+                        'Cashbook',
+                        ['Date', 'Type', 'Category', 'Title', 'Wallet', 'Amount', 'Running Balance'],
+                        filteredTransactions.map((t) => [
+                          t.date,
+                          t.kind === 'income' ? 'Cash In' : t.kind === 'expense' ? 'Cash Out' : 'Transfer',
+                          t.category,
+                          t.title,
+                          t.accountName,
+                          fromMinorUnits(t.amount, currency),
+                          fromMinorUnits(t.runningBalance, currency),
+                        ])
+                      );
+                      showToast('Excel exported');
+                    }}
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    Excel
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => triggerPrintPDF(`Hisaably_${activeBook ? activeBook.name : 'Cashbook'}`)}
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Print / PDF
+                  </Button>
+                </div>
+                <div className="inline-flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => openTxModal('expense')}
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
+                    Cash Out (−)
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => openTxModal('income')}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Cash In (+)
+                  </Button>
+                </div>
+              </div>
             }
           />
         </div>
@@ -4289,8 +4291,8 @@ export function PersonalFinancePage({
 
     return (
       <div className="space-y-4 sm:space-y-5">
-        {/* Mobile Reports Header (< sm) */}
-        <div className="sm:hidden space-y-2.5 no-print">
+        {/* Mobile & Tablet Reports Header (< lg) */}
+        <div className="lg:hidden space-y-2.5 no-print">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)] truncate">
@@ -4354,52 +4356,52 @@ export function PersonalFinancePage({
           </div>
         </div>
 
-        <div className="hidden sm:block">
+        <div className="hidden lg:block">
           <PageHeader
             title={activeBook ? `${activeBook.name} — Reports` : 'All Cashbooks — Reports'}
             subtitle={`${rEntryCount} entries in selected period`}
             actions={
-              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 max-w-full">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
                   {(['this_week', 'this_month', 'last_month', 'all', 'custom'] as const).map((p) => (
                     <button
                       key={p}
                       type="button"
                       onClick={() => setReportPreset(p)}
-                      className={`shrink-0 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${reportPreset === p
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+                      className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold capitalize transition-colors ${reportPreset === p
+                        ? 'bg-[var(--primary)] text-white shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
                         }`}
                     >
                       {p.replace(/_/g, ' ')}
                     </button>
                   ))}
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                <Button size="sm" onClick={openReportAskAi}>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Ask AI
-                </Button>
-                <Button size="sm" variant="secondary" onClick={exportReportCsv}>
-                  <Download className="w-3.5 h-3.5" />
-                  CSV
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={shareReportSummary}
-                  aria-label="Share Report"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => triggerPrintPDF(`Hisaably_Report_${reportPreset}`)}
-                  aria-label="Print Report"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                </Button>
+                <div className="inline-flex items-center gap-1.5 shrink-0">
+                  <Button size="sm" onClick={openReportAskAi}>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Ask AI
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={exportReportCsv}>
+                    <Download className="w-3.5 h-3.5" />
+                    CSV
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={shareReportSummary}
+                    aria-label="Share Report"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => triggerPrintPDF(`Hisaably_Report_${reportPreset}`)}
+                    aria-label="Print Report"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                  </Button>
                 </div>
               </div>
             }
