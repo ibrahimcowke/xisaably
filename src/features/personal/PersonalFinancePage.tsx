@@ -474,6 +474,8 @@ export function PersonalFinancePage({
   const [reportCustomFrom, setReportCustomFrom] = useState(() => `${today.slice(0, 7)}-01`);
   const [reportCustomTo, setReportCustomTo] = useState(today);
   const [reportDonutMode, setReportDonutMode] = useState<'expense' | 'income'>('expense');
+  const [mobileHomeChart, setMobileHomeChart] = useState<'trend' | 'donut'>('trend');
+  const [mobileReportTab, setMobileReportTab] = useState<'overview' | 'categories' | 'wallets'>('overview');
   const [txSort, setTxSort] = useState<'newest' | 'oldest' | 'highest'>('newest');
   const [txFiltersOpen, setTxFiltersOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'account' | 'books' | 'wallets' | 'appearance' | 'data'>('account');
@@ -2636,17 +2638,17 @@ export function PersonalFinancePage({
       <div className="space-y-3.5 sm:space-y-5">
         <div className="sm:hidden flex items-center justify-between gap-2 no-print">
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--primary)] truncate">
-              {activeBook ? activeBook.name : 'All Cashbooks'}
+            <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)] truncate">
+              <BookOpen className="w-3 h-3 shrink-0" />
+              <span className="truncate">{activeBook ? activeBook.name : 'All Cashbooks'}</span>
             </div>
-            <h1 className="font-display text-lg font-bold text-[var(--text)] truncate">
+            <h1 className="font-display text-xl font-bold text-[var(--text)] tracking-tight truncate">
               Transactions
             </h1>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <Button
-              variant="secondary"
-              size="sm"
+            <button
+              type="button"
               onClick={() => {
                 exportToCSV(
                   'Hisaably_Cashbook',
@@ -2663,35 +2665,37 @@ export function PersonalFinancePage({
                 );
                 showToast('CSV exported');
               }}
+              aria-label="Export CSV"
+              className="h-9 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1 shadow-xs active:scale-95 transition-transform"
             >
               <Download className="w-3.5 h-3.5" />
               CSV
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
+            </button>
+            <button
+              type="button"
               onClick={() => triggerPrintPDF(`Hisaably_${activeBook ? activeBook.name : 'Cashbook'}`)}
               aria-label="Print"
+              className="w-9 h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] inline-flex items-center justify-center shadow-xs active:scale-95 transition-transform"
             >
               <Printer className="w-3.5 h-3.5" />
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setRecycleBinItems(listRecycleBin());
                 setRecycleBinOpen(true);
               }}
               aria-label="Recycle Bin"
               title="Recycle Bin"
+              className="relative w-9 h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] inline-flex items-center justify-center shadow-xs active:scale-95 transition-transform"
             >
               <Trash2 className="w-3.5 h-3.5" />
               {recycleBinItems.length > 0 && (
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--primary)] text-white text-[9px] font-bold flex items-center justify-center">
                   {recycleBinItems.length}
                 </span>
               )}
-            </Button>
+            </button>
           </div>
         </div>
 
@@ -2843,6 +2847,32 @@ export function PersonalFinancePage({
                 Reset
               </button>
             )}
+          </div>
+
+          {/* Mobile 1-Tap Type Filter Pills */}
+          <div className="sm:hidden flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {([
+              { id: 'all', label: 'All' },
+              { id: 'income', label: 'Cash In (+)' },
+              { id: 'expense', label: 'Cash Out (−)' },
+              { id: 'transfer', label: 'Transfer' },
+            ] as const).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setKindFilter(item.id)}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${kindFilter === item.id
+                  ? item.id === 'income'
+                    ? 'bg-[var(--success)] text-white border-[var(--success)] shadow-xs'
+                    : item.id === 'expense'
+                      ? 'bg-[var(--danger)] text-white border-[var(--danger)] shadow-xs'
+                      : 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs'
+                  : 'bg-[var(--surface-elevated)] border-[var(--border)] text-[var(--text-secondary)]'
+                  }`}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
 
           {/* Mobile Active Filter Summary Pills when drawer is collapsed */}
@@ -3183,7 +3213,7 @@ export function PersonalFinancePage({
                       className="flex items-center gap-3 min-w-0 flex-1 text-start"
                     >
                       <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ring-1 ring-inset ${tx.kind === 'income'
+                        className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ring-1 ring-inset ${tx.kind === 'income'
                           ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-emerald-500/20'
                           : tx.kind === 'expense'
                             ? 'bg-red-500/12 text-red-700 dark:text-red-300 ring-red-500/20'
@@ -3335,7 +3365,7 @@ export function PersonalFinancePage({
                     <div className="space-y-4">
                       {groups.map((g) => (
                         <div key={g.date} className="space-y-1">
-                          <div className="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-[7px] bg-[var(--surface-elevated)]/85 border border-[var(--border)]/60 text-[11px] font-semibold text-[var(--text-secondary)]">
+                          <div className="flex items-center justify-between gap-2 py-2 px-3 rounded-xl bg-[var(--surface-elevated)]/90 border border-[var(--border)]/60 text-[11px] font-semibold text-[var(--text-secondary)]">
                             <span>{formatGroupLabel(g.date)}</span>
                             <span className="flex items-center gap-2 font-mono-num">
                               {g.dayIn > 0 && (
@@ -4047,102 +4077,167 @@ export function PersonalFinancePage({
       };
     });
 
+    const openReportAskAi = () => {
+      const topInc = incomeList[0];
+      const topExp = expenseList[0];
+      const periodLabel = reportPreset.replace(/_/g, ' ');
+      const autoPrompt = `Analyze my ${periodLabel} Income & Expense report (${formatDisplayDate(rRange.from)} to ${formatDisplayDate(rRange.to)}): Income ${formatMoney(rIncome, currency)}, Expenses ${formatMoney(rExpense, currency)}, Net ${formatMoney(rIncome - rExpense, currency, { showSign: true })}${topInc ? `, Top Income: ${topInc[0]} (${formatMoney(topInc[1].amount, currency)})` : ''}${topExp ? `, Top Expense: ${topExp[0]} (${formatMoney(topExp[1].amount, currency)})` : ''}. Give me insights, trend comparison, and 2 actionable recommendations.`;
+      navigate('/ai', { state: { autoPrompt } });
+    };
+
+    const exportReportCsv = () =>
+      exportToCSV(
+        'Hisaably_Report',
+        ['Type', 'Category', 'Entries', 'Amount'],
+        [
+          ...incomeList.map(([cat, s]) => [
+            'Income',
+            cat,
+            s.count,
+            fromMinorUnits(s.amount, currency),
+          ]),
+          ...expenseList.map(([cat, s]) => [
+            'Expense',
+            cat,
+            s.count,
+            fromMinorUnits(s.amount, currency),
+          ]),
+        ]
+      );
+
+    const shareReportSummary = async () => {
+      const topExp = expenseList[0];
+      const summaryLines = [
+        `Hisaably Report (${activeBook ? activeBook.name : 'All Cashbooks'})`,
+        `Period: ${formatDisplayDate(rRange.from)} – ${formatDisplayDate(rRange.to)}`,
+        `Cash In: +${formatMoney(rIncome, currency)}`,
+        `Cash Out: -${formatMoney(rExpense, currency)}`,
+        `Net Flow: ${formatMoney(rIncome - rExpense, currency, { showSign: true })}`,
+        `Savings Rate: ${rSavingsRate}%`,
+        ...(topExp ? [`Top Expense: ${topExp[0]} (${formatMoney(topExp[1].amount, currency)})`] : []),
+      ];
+      const res = await shareDocument('Hisaably Financial Report', summaryLines.join('\n'));
+      showToast(res === 'shared' ? 'Report shared' : 'Report summary copied');
+    };
+
     return (
       <div className="space-y-4 sm:space-y-5">
-        <PageHeader
-          title={activeBook ? `${activeBook.name} — Reports` : 'All Cashbooks — Reports'}
-          subtitle={`${rEntryCount} entries in selected period`}
-          actions={
-            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 max-w-full">
-                {(['this_week', 'this_month', 'last_month', 'all', 'custom'] as const).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setReportPreset(p)}
-                    className={`shrink-0 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${reportPreset === p
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                      : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
-                      }`}
-                  >
-                    {p.replace(/_/g, ' ')}
-                  </button>
-                ))}
+        {/* Mobile Reports Header (< sm) */}
+        <div className="sm:hidden space-y-2.5 no-print">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)] truncate">
+                <BookOpen className="w-3 h-3 shrink-0" />
+                <span className="truncate">{activeBook ? activeBook.name : 'All Cashbooks'}</span>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-              <Button
-                size="sm"
-                onClick={() => {
-                  const topInc = incomeList[0];
-                  const topExp = expenseList[0];
-                  const periodLabel = reportPreset.replace(/_/g, ' ');
-                  const autoPrompt = `Analyze my ${periodLabel} Income & Expense report (${formatDisplayDate(rRange.from)} to ${formatDisplayDate(rRange.to)}): Income ${formatMoney(rIncome, currency)}, Expenses ${formatMoney(rExpense, currency)}, Net ${formatMoney(rIncome - rExpense, currency, { showSign: true })}${topInc ? `, Top Income: ${topInc[0]} (${formatMoney(topInc[1].amount, currency)})` : ''}${topExp ? `, Top Expense: ${topExp[0]} (${formatMoney(topExp[1].amount, currency)})` : ''}. Give me insights, trend comparison, and 2 actionable recommendations.`;
-                  navigate('/ai', { state: { autoPrompt } });
-                }}
+              <h1 className="font-display text-xl font-bold text-[var(--text)] tracking-tight truncate">
+                Reports
+              </h1>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={openReportAskAi}
+                className="h-9 px-2.5 rounded-xl bg-[var(--primary)] text-white text-xs font-bold inline-flex items-center gap-1 shadow-xs active:scale-95 transition-transform"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Ask AI
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  exportToCSV(
-                    'Hisaably_Report',
-                    ['Type', 'Category', 'Entries', 'Amount'],
-                    [
-                      ...incomeList.map(([cat, s]) => [
-                        'Income',
-                        cat,
-                        s.count,
-                        fromMinorUnits(s.amount, currency),
-                      ]),
-                      ...expenseList.map(([cat, s]) => [
-                        'Expense',
-                        cat,
-                        s.count,
-                        fromMinorUnits(s.amount, currency),
-                      ]),
-                    ]
-                  )
-                }
+              </button>
+              <button
+                type="button"
+                onClick={exportReportCsv}
+                aria-label="Export CSV"
+                className="w-9 h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] inline-flex items-center justify-center shadow-xs active:scale-95 transition-transform"
               >
                 <Download className="w-3.5 h-3.5" />
-                CSV
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={async () => {
-                  const topExp = expenseList[0];
-                  const summaryLines = [
-                    `Hisaably Report (${activeBook ? activeBook.name : 'All Cashbooks'})`,
-                    `Period: ${formatDisplayDate(rRange.from)} – ${formatDisplayDate(rRange.to)}`,
-                    `Cash In: +${formatMoney(rIncome, currency)}`,
-                    `Cash Out: -${formatMoney(rExpense, currency)}`,
-                    `Net Flow: ${formatMoney(rIncome - rExpense, currency, { showSign: true })}`,
-                    `Savings Rate: ${rSavingsRate}%`,
-                    ...(topExp ? [`Top Expense: ${topExp[0]} (${formatMoney(topExp[1].amount, currency)})`] : []),
-                  ];
-                  const res = await shareDocument('Hisaably Financial Report', summaryLines.join('\n'));
-                  showToast(res === 'shared' ? 'Report shared' : 'Report summary copied');
-                }}
+              </button>
+              <button
+                type="button"
+                onClick={shareReportSummary}
                 aria-label="Share Report"
+                className="w-9 h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] inline-flex items-center justify-center shadow-xs active:scale-95 transition-transform"
               >
                 <Share2 className="w-3.5 h-3.5" />
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
+              </button>
+              <button
+                type="button"
                 onClick={() => triggerPrintPDF(`Hisaably_Report_${reportPreset}`)}
                 aria-label="Print Report"
+                className="w-9 h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] inline-flex items-center justify-center shadow-xs active:scale-95 transition-transform"
               >
                 <Printer className="w-3.5 h-3.5" />
-              </Button>
-              </div>
+              </button>
             </div>
-          }
-        />
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {(['this_week', 'this_month', 'last_month', 'all', 'custom'] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setReportPreset(p)}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border capitalize transition-colors ${reportPreset === p
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)] shadow-xs'
+                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+                  }`}
+              >
+                {p.replace(/_/g, ' ')}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="hidden sm:block">
+          <PageHeader
+            title={activeBook ? `${activeBook.name} — Reports` : 'All Cashbooks — Reports'}
+            subtitle={`${rEntryCount} entries in selected period`}
+            actions={
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 max-w-full">
+                  {(['this_week', 'this_month', 'last_month', 'all', 'custom'] as const).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setReportPreset(p)}
+                      className={`shrink-0 px-2.5 py-1.5 rounded-[6px] text-xs font-semibold border capitalize ${reportPreset === p
+                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]'
+                        }`}
+                    >
+                      {p.replace(/_/g, ' ')}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                <Button size="sm" onClick={openReportAskAi}>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Ask AI
+                </Button>
+                <Button size="sm" variant="secondary" onClick={exportReportCsv}>
+                  <Download className="w-3.5 h-3.5" />
+                  CSV
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={shareReportSummary}
+                  aria-label="Share Report"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => triggerPrintPDF(`Hisaably_Report_${reportPreset}`)}
+                  aria-label="Print Report"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                </Button>
+                </div>
+              </div>
+            }
+          />
+        </div>
 
         <div className="print-container space-y-4 sm:space-y-5">
           <div className="hidden print-only border-b border-black/20 pb-2 mb-2">
@@ -4176,7 +4271,96 @@ export function PersonalFinancePage({
             </div>
           )}
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+          {/* Mobile Reports Hero Card + Segmented Tab Switcher (< sm) */}
+          <div className="sm:hidden space-y-3 no-print">
+            <div
+              className="rounded-3xl border border-[var(--primary)]/25 p-4 shadow-sm space-y-3"
+              style={{
+                background:
+                  'radial-gradient(circle at top right, color-mix(in srgb, var(--primary) 20%, transparent), transparent 60%), linear-gradient(155deg, color-mix(in srgb, var(--primary) 12%, var(--surface)), var(--surface) 70%)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Net Period Flow
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface)]/85 border border-[var(--border)] text-[10px] font-bold text-[var(--primary)] tabular-nums">
+                  {rSavingsRate}% saved · {rEntryCount} {rEntryCount === 1 ? 'entry' : 'entries'}
+                </span>
+              </div>
+              <div
+                className={`text-[30px] leading-tight font-bold font-mono-num tracking-tight ${
+                  rSavings >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
+                }`}
+              >
+                {formatMoney(rSavings, currency, { showSign: true })}
+              </div>
+              {(() => {
+                const totalFlow = rIncome + rExpense;
+                const inPct = totalFlow > 0 ? Math.round((rIncome / totalFlow) * 100) : 50;
+                const outPct = totalFlow > 0 ? 100 - inPct : 50;
+                return totalFlow > 0 ? (
+                  <div className="space-y-1">
+                    <div className="h-2 w-full rounded-full bg-[var(--border)]/70 overflow-hidden flex">
+                      <div
+                        className="h-full bg-[var(--success)] transition-all duration-300"
+                        style={{ width: `${inPct}%` }}
+                      />
+                      <div
+                        className="h-full bg-[var(--danger)] transition-all duration-300"
+                        style={{ width: `${outPct}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[10px] font-semibold text-[var(--text-muted)] tabular-nums">
+                      <span className="text-[var(--success)]">{inPct}% Inflow</span>
+                      <span className="text-[var(--danger)]">{outPct}% Outflow</span>
+                    </div>
+                  </div>
+                ) : null;
+              })()}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/85">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Cash In
+                  </div>
+                  <div className="text-sm font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
+                    +{formatMoney(rIncome, currency)}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/85">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Cash Out
+                  </div>
+                  <div className="text-sm font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
+                    -{formatMoney(rExpense, currency)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
+              {([
+                { id: 'overview', label: 'Overview' },
+                { id: 'categories', label: 'Categories' },
+                { id: 'wallets', label: 'Wallets' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMobileReportTab(tab.id)}
+                  className={`py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                    mobileReportTab === tab.id
+                      ? 'bg-[var(--primary)] text-white shadow-xs'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="hidden sm:grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)]">Period Income</span>
@@ -4248,7 +4432,7 @@ export function PersonalFinancePage({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className={`${mobileReportTab === 'overview' ? 'grid' : 'hidden sm:grid'} grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3`}>
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xs">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Avg Daily Income
@@ -4313,7 +4497,7 @@ export function PersonalFinancePage({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+          <div className={`${mobileReportTab === 'overview' ? 'grid' : 'hidden sm:grid'} grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5`}>
             <FinancialCard title="6-Month Cash Flow" subtitle="Monthly income vs expenses">
               <TrendChart data={rMonthlyTrend} currency={currency} />
             </FinancialCard>
@@ -4359,7 +4543,7 @@ export function PersonalFinancePage({
             </FinancialCard>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+          <div className={`${mobileReportTab === 'categories' ? 'grid' : 'hidden sm:grid'} grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5`}>
             <FinancialCard title="Income by Source">
               {incomeList.length === 0 ? (
                 <p className="text-sm text-[var(--text-muted)] py-4 text-center">
@@ -4458,28 +4642,37 @@ export function PersonalFinancePage({
           </div>
 
           {walletList.length > 0 && (
-            <FinancialCard title="Cash Flow by Wallet">
-              <div className="divide-y divide-[var(--border)]">
-                {walletList.map((w) => {
-                  const net = w.cashIn - w.cashOut;
-                  return (
-                    <div key={w.name} className="py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm">
-                      <span className="font-medium flex items-center gap-2 min-w-0">
-                        <Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-                        <span className="truncate">{w.name}</span>
-                      </span>
-                      <div className="flex items-center gap-3 tabular-nums shrink-0">
-                        <span className="text-[var(--success)]">+{formatMoney(w.cashIn, currency)}</span>
-                        <span className="text-[var(--danger)]">-{formatMoney(w.cashOut, currency)}</span>
-                        <span className="font-bold text-[var(--text)] hidden sm:inline">
-                          Net: {formatMoney(net, currency, { showSign: true })}
+            <div className={mobileReportTab === 'wallets' ? 'block' : 'hidden sm:block'}>
+              <FinancialCard title="Cash Flow by Wallet">
+                <div className="divide-y divide-[var(--border)]">
+                  {walletList.map((w) => {
+                    const net = w.cashIn - w.cashOut;
+                    return (
+                      <div key={w.name} className="py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm">
+                        <span className="font-medium flex items-center gap-2 min-w-0">
+                          <Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+                          <span className="truncate">{w.name}</span>
                         </span>
+                        <div className="flex flex-col sm:flex-row sm:items-center items-end gap-0.5 sm:gap-3 tabular-nums shrink-0">
+                          <div className="flex items-center gap-2.5">
+                            <span className="text-[var(--success)]">+{formatMoney(w.cashIn, currency)}</span>
+                            <span className="text-[var(--danger)]">-{formatMoney(w.cashOut, currency)}</span>
+                          </div>
+                          <span className={`font-bold text-[11px] sm:text-sm ${net >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'}`}>
+                            Net: {formatMoney(net, currency, { showSign: true })}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </FinancialCard>
+                    );
+                  })}
+                </div>
+              </FinancialCard>
+            </div>
+          )}
+          {walletList.length === 0 && mobileReportTab === 'wallets' && (
+            <div className="sm:hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-xs text-[var(--text-muted)]">
+              No wallet activity recorded in this period.
+            </div>
           )}
         </div>
 
@@ -5809,28 +6002,38 @@ export function PersonalFinancePage({
       <div className="sm:hidden space-y-3.5">
         {/* Elevated Hero Balance Card */}
         <div
-          className="relative overflow-hidden rounded-2xl border border-[var(--border)] p-4 shadow-sm"
+          className="relative overflow-hidden rounded-3xl border border-[var(--border)] p-4 shadow-sm"
           style={{
             background:
-              'linear-gradient(145deg, color-mix(in srgb, var(--primary) 16%, var(--surface)), var(--surface) 60%)',
+              'radial-gradient(circle at top right, color-mix(in srgb, var(--primary) 22%, transparent), transparent 60%), linear-gradient(155deg, color-mix(in srgb, var(--primary) 12%, var(--surface)), var(--surface) 68%)',
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--surface)]/80 border border-[var(--border)] text-[11px] font-semibold text-[var(--primary)] truncate">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--surface)]/85 backdrop-blur-xs border border-[var(--border)] text-[11px] font-semibold text-[var(--primary)] truncate">
               <BookOpen className="w-3 h-3 shrink-0" />
               <span className="truncate">{activeBookTitle}</span>
             </span>
-            <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[var(--surface)]/80 border border-[var(--border)] text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
-              {summary.savingsRate}% saved
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigate('/ai')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--primary)]/12 border border-[var(--primary)]/25 text-[10px] font-bold text-[var(--primary)] active:scale-95 transition-transform"
+              >
+                <Sparkles className="w-3 h-3" />
+                Ask AI
+              </button>
+              <span className="px-2.5 py-1 rounded-full bg-[var(--surface)]/85 border border-[var(--border)] text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
+                {summary.savingsRate}% saved
+              </span>
+            </div>
           </div>
 
-          <div className="mt-3">
-            <div className="text-[11px] font-medium text-[var(--text-muted)]">
-              Welcome · Net Cash Balance
+          <div className="mt-3.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Net Cash Balance
             </div>
             <div
-              className={`text-3xl font-bold font-mono-num tracking-tight mt-0.5 ${summary.netCash >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
+              className={`text-[32px] leading-tight font-bold font-mono-num tracking-tight mt-0.5 ${summary.netCash >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
                 }`}
             >
               {formatMoney(summary.netCash, currency)}
@@ -5841,18 +6044,25 @@ export function PersonalFinancePage({
           {(() => {
             const totalFlow = summary.monthIncome + summary.monthExpense;
             const inPct = totalFlow > 0 ? Math.round((summary.monthIncome / totalFlow) * 100) : 50;
+            const outPct = totalFlow > 0 ? 100 - inPct : 50;
             return (
-              <div className="mt-3.5">
-                <div className="h-1.5 w-full rounded-full bg-[var(--border)]/70 overflow-hidden flex">
+              <div className="mt-3.5 space-y-1">
+                <div className="h-2 w-full rounded-full bg-[var(--border)]/70 overflow-hidden flex">
                   <div
                     className="h-full bg-[var(--success)] transition-all duration-300"
                     style={{ width: `${totalFlow > 0 ? inPct : 0}%` }}
                   />
                   <div
                     className="h-full bg-[var(--danger)] transition-all duration-300"
-                    style={{ width: `${totalFlow > 0 ? 100 - inPct : 0}%` }}
+                    style={{ width: `${totalFlow > 0 ? outPct : 0}%` }}
                   />
                 </div>
+                {totalFlow > 0 && (
+                  <div className="flex items-center justify-between text-[10px] font-semibold text-[var(--text-muted)] tabular-nums">
+                    <span className="text-[var(--success)]">{inPct}% Inflow</span>
+                    <span className="text-[var(--danger)]">{outPct}% Outflow</span>
+                  </div>
+                )}
               </div>
             );
           })()}
@@ -5861,7 +6071,7 @@ export function PersonalFinancePage({
             <button
               type="button"
               onClick={() => navigate('/transactions')}
-              className="text-start p-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-xs"
+              className="text-start p-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-xs active:scale-[0.98] transition-transform"
             >
               <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)]" />
@@ -5874,7 +6084,7 @@ export function PersonalFinancePage({
             <button
               type="button"
               onClick={() => navigate('/transactions')}
-              className="text-start p-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-xs"
+              className="text-start p-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/85 backdrop-blur-xs active:scale-[0.98] transition-transform"
             >
               <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)]" />
@@ -5890,17 +6100,17 @@ export function PersonalFinancePage({
             <button
               type="button"
               onClick={() => openTxModal('income')}
-              className="h-9 rounded-xl bg-[var(--primary)] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-transform"
+              className="h-10 rounded-2xl bg-[var(--primary)] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-transform"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
               Cash In (+)
             </button>
             <button
               type="button"
               onClick={() => openTxModal('expense')}
-              className="h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-transform"
+              className="h-10 rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-transform"
             >
-              <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
+              <Plus className="w-4 h-4 text-[var(--danger)]" />
               Cash Out (−)
             </button>
           </div>
@@ -5911,9 +6121,9 @@ export function PersonalFinancePage({
           <button
             type="button"
             onClick={() => openTxModal('transfer')}
-            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
+            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
           >
-            <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
+            <span className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
               <ArrowLeftRight className="w-4 h-4" />
             </span>
             <span>Transfer</span>
@@ -5921,9 +6131,9 @@ export function PersonalFinancePage({
           <button
             type="button"
             onClick={() => navigate('/transactions')}
-            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
+            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
           >
-            <span className="w-8 h-8 rounded-lg bg-emerald-500/12 text-[var(--success)] flex items-center justify-center">
+            <span className="w-9 h-9 rounded-xl bg-emerald-500/12 text-[var(--success)] flex items-center justify-center">
               <Receipt className="w-4 h-4" />
             </span>
             <span>Ledger</span>
@@ -5931,9 +6141,9 @@ export function PersonalFinancePage({
           <button
             type="button"
             onClick={() => navigate('/budgets')}
-            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
+            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
           >
-            <span className="w-8 h-8 rounded-lg bg-amber-500/12 text-[var(--warning)] flex items-center justify-center">
+            <span className="w-9 h-9 rounded-xl bg-amber-500/12 text-[var(--warning)] flex items-center justify-center">
               <PiggyBank className="w-4 h-4" />
             </span>
             <span>Budgets</span>
@@ -5941,21 +6151,67 @@ export function PersonalFinancePage({
           <button
             type="button"
             onClick={() => navigate('/analytics')}
-            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
+            className="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--text-secondary)] active:scale-95 transition-transform shadow-xs"
           >
-            <span className="w-8 h-8 rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+            <span className="w-9 h-9 rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400 flex items-center justify-center">
               <TrendingUp className="w-4 h-4" />
             </span>
             <span>Reports</span>
           </button>
         </div>
 
+        {/* Mobile Horizontal Wallets Snap Carousel */}
+        {summary.walletBalances.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-0.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Wallets
+              </span>
+              <button
+                type="button"
+                onClick={() => navigate('/settings')}
+                className="text-[11px] font-semibold text-[var(--primary)]"
+              >
+                Manage →
+              </button>
+            </div>
+            <div className="flex items-stretch gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1">
+              {summary.walletBalances.map(({ account, balance }) => (
+                <button
+                  key={account.id}
+                  type="button"
+                  onClick={() => {
+                    setWalletFilter(account.id);
+                    navigate('/transactions');
+                  }}
+                  className="snap-start shrink-0 min-w-[136px] text-start p-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs active:scale-[0.98] transition-transform"
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="w-6 h-6 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                      <Wallet className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase truncate">
+                      {account.type || 'Wallet'}
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold text-[var(--text-secondary)] truncate mt-2">
+                    {account.name}
+                  </div>
+                  <div className={`text-sm font-bold font-mono-num mt-0.5 truncate ${balance >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'}`}>
+                    {formatMoney(balance, currency)}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Mobile Compact Goals & Net IOUs Strip */}
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => navigate('/goals')}
-            className="text-start p-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex items-center justify-between gap-2"
+            className="text-start p-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex items-center justify-between gap-2 active:scale-[0.98] transition-transform"
           >
             <div className="min-w-0">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -5972,7 +6228,7 @@ export function PersonalFinancePage({
           <button
             type="button"
             onClick={() => navigate('/goals')}
-            className="text-start p-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex items-center justify-between gap-2"
+            className="text-start p-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex items-center justify-between gap-2 active:scale-[0.98] transition-transform"
           >
             <div className="min-w-0">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -5988,58 +6244,90 @@ export function PersonalFinancePage({
           </button>
         </div>
 
-        {/* Mobile Horizontal Wallets Strip */}
-        {summary.walletBalances.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-            {summary.walletBalances.map(({ account, balance }) => (
-              <button
-                key={account.id}
-                type="button"
-                onClick={() => {
-                  setWalletFilter(account.id);
-                  navigate('/transactions');
-                }}
-                className="shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs shadow-xs"
-              >
-                <Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-                <span className="font-medium text-[var(--text-secondary)]">{account.name}</span>
-                <span className="font-bold font-mono-num text-[var(--text)]">
-                  {formatMoney(balance, currency)}
-                </span>
-              </button>
-            ))}
+        {/* Mobile Smart Monthly Insight Card */}
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 flex items-start justify-between gap-2.5 shadow-xs animate-fade-slide">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <div
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${insightTone === 'good'
+                ? 'bg-emerald-500/12 text-[var(--success)]'
+                : insightTone === 'warn'
+                  ? 'bg-red-500/12 text-[var(--danger)]'
+                  : 'bg-[var(--primary-soft)] text-[var(--primary)]'
+                }`}
+            >
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Smart Monthly Insight
+              </div>
+              <p className="text-xs font-medium text-[var(--text)] leading-relaxed line-clamp-2 mt-0.5">
+                {insightText}
+              </p>
+            </div>
           </div>
-        )}
-      </div>
-
-      {/* Mobile Smart Monthly Insight Strip (Desktop already integrated in Welcome Panel above) */}
-      <div className="sm:hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 flex items-center justify-between gap-2 animate-fade-slide">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div
-            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${insightTone === 'good'
-              ? 'bg-emerald-500/12 text-[var(--success)]'
-              : insightTone === 'warn'
-                ? 'bg-red-500/12 text-[var(--danger)]'
-                : 'bg-[var(--primary-soft)] text-[var(--primary)]'
-              }`}
+          <button
+            type="button"
+            onClick={() => navigate('/analytics')}
+            className="text-xs font-semibold text-[var(--primary)] shrink-0 mt-0.5"
           >
-            <Sparkles className="w-3.5 h-3.5" />
-          </div>
-          <p className="text-xs font-medium text-[var(--text)] truncate">
-            {insightText}
-          </p>
+            Reports →
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/analytics')}
-          className="text-xs font-semibold text-[var(--primary)] shrink-0"
-        >
-          Reports →
-        </button>
+
+        {/* Mobile Segmented Chart Switcher */}
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex p-0.5 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]">
+              <button
+                type="button"
+                onClick={() => setMobileHomeChart('trend')}
+                className={`px-3 py-1 rounded-[9px] text-xs font-semibold transition-colors ${mobileHomeChart === 'trend'
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)]'
+                  }`}
+              >
+                7-Day Flow
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileHomeChart('donut')}
+                className={`px-3 py-1 rounded-[9px] text-xs font-semibold transition-colors ${mobileHomeChart === 'donut'
+                  ? 'bg-[var(--primary)] text-white shadow-xs'
+                  : 'text-[var(--text-secondary)]'
+                  }`}
+              >
+                Top Spend
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/analytics')}
+              className="text-xs font-semibold text-[var(--primary)]"
+            >
+              Analytics →
+            </button>
+          </div>
+          {mobileHomeChart === 'trend' ? (
+            <TrendChart
+              data={summary.chartData}
+              currency={currency}
+              primaryLabel="Income"
+              secondaryLabel="Expense"
+            />
+          ) : (
+            <DonutChart
+              segments={summary.spendSegments}
+              currency={currency}
+              centerLabel="Spent"
+              centerValue={formatMoney(summary.monthExpense, currency, { compact: true })}
+            />
+          )}
+        </div>
       </div>
 
-      {/* Chart + Category Breakdown */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      {/* Desktop Chart + Category Breakdown */}
+      <div className="hidden sm:grid grid-cols-1 xl:grid-cols-12 gap-5">
         <FinancialCard
           title="7-Day Income vs Expenses"
           subtitle="Daily personal cash flow"
