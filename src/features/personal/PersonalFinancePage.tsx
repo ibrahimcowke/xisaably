@@ -94,7 +94,6 @@ import {
   Button,
   Dialog,
   FinancialCard,
-  MetricCard,
   PageHeader,
   SearchBar,
 } from '../../components/ui/Primitives';
@@ -2791,7 +2790,7 @@ export function PersonalFinancePage({
         </div>
 
         {/* Clean, Organized Filter Toolbar */}
-        <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-2.5 sm:p-3 space-y-2.5 no-print">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5 space-y-2.5 shadow-xs no-print">
           <div className="flex items-center gap-2">
             <div className="flex-1 min-w-0">
               <SearchBar value={query} onChange={setQuery} placeholder="Search title, category, or wallet..." />
@@ -3039,12 +3038,27 @@ export function PersonalFinancePage({
             </table>
           </div>
 
-          {/* Redesigned Cashflow Summary Strip */}
+          {/* Redesigned Cashflow Summary Hero Card */}
           {(() => {
             const totalFlow = filteredTotals.inc + filteredTotals.exp;
             const inPct = totalFlow > 0 ? Math.round((filteredTotals.inc / totalFlow) * 100) : 50;
+            const outPct = totalFlow > 0 ? 100 - inPct : 0;
             return (
-              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4 shadow-xs space-y-2.5 no-print">
+              <div
+                className="rounded-2xl border border-[var(--border)] p-3.5 sm:p-4 shadow-xs space-y-3 no-print"
+                style={{
+                  background:
+                    'linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, var(--surface)), var(--surface))',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Filtered Cash Flow
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums">
+                    {filteredTransactions.length} {filteredTransactions.length === 1 ? 'entry' : 'entries'}
+                  </span>
+                </div>
                 <div className="grid grid-cols-3 divide-x divide-[var(--border)]">
                   <div className="pe-2 sm:pe-4">
                     <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -3078,15 +3092,21 @@ export function PersonalFinancePage({
                   </div>
                 </div>
                 {totalFlow > 0 && (
-                  <div className="h-1.5 w-full rounded-full bg-[var(--surface-elevated)] overflow-hidden flex">
-                    <div
-                      className="h-full bg-[var(--success)] transition-all duration-300"
-                      style={{ width: `${inPct}%` }}
-                    />
-                    <div
-                      className="h-full bg-[var(--danger)] transition-all duration-300"
-                      style={{ width: `${100 - inPct}%` }}
-                    />
+                  <div className="space-y-1">
+                    <div className="h-2 w-full rounded-full bg-[var(--surface-elevated)] overflow-hidden flex">
+                      <div
+                        className="h-full bg-[var(--success)] transition-all duration-300"
+                        style={{ width: `${inPct}%` }}
+                      />
+                      <div
+                        className="h-full bg-[var(--danger)] transition-all duration-300"
+                        style={{ width: `${outPct}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[10px] font-medium text-[var(--text-muted)] tabular-nums">
+                      <span>{inPct}% Inflow</span>
+                      <span>{outPct}% Outflow</span>
+                    </div>
                   </div>
                 )}
               </div>
@@ -3467,13 +3487,35 @@ export function PersonalFinancePage({
         />
 
         {activeBudgets.length > 0 && (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs space-y-3">
+          <div
+            className="rounded-2xl border border-[var(--border)] p-4 sm:p-5 shadow-xs space-y-3"
+            style={{
+              background:
+                'linear-gradient(135deg, color-mix(in srgb, var(--primary) 10%, var(--surface)), var(--surface))',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Monthly Budget Health ({activeBudgets.length} {activeBudgets.length === 1 ? 'category' : 'categories'})
+              </span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                  totalBudgetSpent > totalBudgeted
+                    ? 'bg-red-500/15 text-[var(--danger)]'
+                    : overallPct >= 80
+                      ? 'bg-amber-500/15 text-[var(--warning)]'
+                      : 'bg-emerald-500/15 text-[var(--success)]'
+                }`}
+              >
+                {totalBudgetSpent > totalBudgeted ? 'Over Limit' : overallPct >= 80 ? 'Near Limit' : 'On Track'}
+              </span>
+            </div>
             <div className="grid grid-cols-3 divide-x divide-[var(--border)]">
               <div className="pe-2 sm:pe-4">
                 <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   Budgeted
                 </div>
-                <div className="text-sm sm:text-lg font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
+                <div className="text-sm sm:text-xl font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
                   {formatMoney(totalBudgeted, currency)}
                 </div>
               </div>
@@ -3482,7 +3524,7 @@ export function PersonalFinancePage({
                   Spent ({overallPct}%)
                 </div>
                 <div
-                  className={`text-sm sm:text-lg font-bold font-mono-num mt-0.5 truncate ${
+                  className={`text-sm sm:text-xl font-bold font-mono-num mt-0.5 truncate ${
                     totalBudgetSpent > totalBudgeted ? 'text-[var(--danger)]' : 'text-[var(--text)]'
                   }`}
                 >
@@ -3494,7 +3536,7 @@ export function PersonalFinancePage({
                   {totalRemaining >= 0 ? 'Safe / Day' : 'Over Budget'}
                 </div>
                 <div
-                  className={`text-sm sm:text-lg font-bold font-mono-num mt-0.5 truncate ${
+                  className={`text-sm sm:text-xl font-bold font-mono-num mt-0.5 truncate ${
                     totalRemaining >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
                   }`}
                 >
@@ -3504,7 +3546,7 @@ export function PersonalFinancePage({
                 </div>
               </div>
             </div>
-            <div className="h-2 w-full rounded-full bg-[var(--surface-elevated)] overflow-hidden">
+            <div className="h-2.5 w-full rounded-full bg-[var(--surface-elevated)] overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-500 ${
                   totalBudgetSpent > totalBudgeted
@@ -3585,7 +3627,18 @@ export function PersonalFinancePage({
                       </div>
                     </button>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          over
+                            ? 'bg-red-500/15 text-[var(--danger)]'
+                            : rawPct >= 80
+                              ? 'bg-amber-500/15 text-[var(--warning)]'
+                              : 'bg-emerald-500/15 text-[var(--success)]'
+                        }`}
+                      >
+                        {over ? 'Over' : rawPct >= 80 ? 'Alert' : 'OK'}
+                      </span>
                       <button
                         type="button"
                         title="Edit Budget"
@@ -4123,23 +4176,76 @@ export function PersonalFinancePage({
             </div>
           )}
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-            <MetricCard
-              label="Period Income"
-              value={formatMoney(rIncome, currency)}
-              tone="success"
-            />
-            <MetricCard
-              label="Period Expenses"
-              value={formatMoney(rExpense, currency)}
-              tone="danger"
-            />
-            <MetricCard
-              label="Net Savings"
-              value={formatMoney(rSavings, currency, { showSign: true })}
-              tone="primary"
-            />
-            <MetricCard label="Savings Rate" value={`${rSavingsRate}%`} />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)]">Period Income</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-500/12 text-[var(--success)] flex items-center justify-center shrink-0">
+                  <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </span>
+              </div>
+              <div className="text-lg sm:text-2xl font-bold font-mono-num tracking-tight text-[var(--success)] mt-2 truncate">
+                +{formatMoney(rIncome, currency)}
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] mt-0.5">
+                {incomeList.length} {incomeList.length === 1 ? 'source' : 'sources'}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)]">Period Expenses</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-red-500/12 text-[var(--danger)] flex items-center justify-center shrink-0">
+                  <Receipt className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </span>
+              </div>
+              <div className="text-lg sm:text-2xl font-bold font-mono-num tracking-tight text-[var(--danger)] mt-2 truncate">
+                -{formatMoney(rExpense, currency)}
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] mt-0.5">
+                {expenseList.length} {expenseList.length === 1 ? 'category' : 'categories'}
+              </div>
+            </div>
+
+            <div
+              className="rounded-2xl border border-[var(--primary)]/30 p-3.5 sm:p-4 shadow-xs"
+              style={{
+                background:
+                  'linear-gradient(145deg, color-mix(in srgb, var(--primary) 14%, var(--surface)), var(--surface))',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)]">Net Savings</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[var(--primary)] text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </span>
+              </div>
+              <div
+                className={`text-lg sm:text-2xl font-bold font-mono-num tracking-tight mt-2 truncate ${
+                  rSavings >= 0 ? 'text-[var(--text)]' : 'text-[var(--danger)]'
+                }`}
+              >
+                {formatMoney(rSavings, currency, { showSign: true })}
+              </div>
+              <div className="text-[10px] sm:text-[11px] font-medium text-[var(--primary)] mt-0.5">
+                {rEntryCount} entries in period
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)]">Savings Rate</span>
+                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-500/12 text-[var(--warning)] flex items-center justify-center shrink-0">
+                  <PiggyBank className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </span>
+              </div>
+              <div className="text-lg sm:text-2xl font-bold font-mono-num tracking-tight text-[var(--text)] mt-2 truncate">
+                {rSavingsRate}%
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-[var(--text-muted)] mt-0.5">
+                {rSavingsRate >= 20 ? 'Strong savings pace' : rIncome > 0 ? 'Room to optimize' : 'No income yet'}
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
@@ -5779,6 +5885,25 @@ export function PersonalFinancePage({
               </div>
             </button>
           </div>
+
+          <div className="grid grid-cols-2 gap-2 mt-3">
+            <button
+              type="button"
+              onClick={() => openTxModal('income')}
+              className="h-9 rounded-xl bg-[var(--primary)] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-transform"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Cash In (+)
+            </button>
+            <button
+              type="button"
+              onClick={() => openTxModal('expense')}
+              className="h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-transform"
+            >
+              <Plus className="w-3.5 h-3.5 text-[var(--danger)]" />
+              Cash Out (−)
+            </button>
+          </div>
         </div>
 
         {/* Mobile Quick Actions Grid */}
@@ -5830,26 +5955,36 @@ export function PersonalFinancePage({
           <button
             type="button"
             onClick={() => navigate('/goals')}
-            className="text-start p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
+            className="text-start p-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex items-center justify-between gap-2"
           >
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Goals Saved
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Goals Saved
+              </div>
+              <div className="text-base font-bold font-mono-num text-[var(--primary)] mt-0.5 truncate">
+                {formatMoney(summary.totalGoalsSaved, currency)}
+              </div>
             </div>
-            <div className="text-base font-bold font-mono-num text-[var(--primary)] mt-0.5 truncate">
-              {formatMoney(summary.totalGoalsSaved, currency)}
-            </div>
+            <span className="w-8 h-8 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+              <Target className="w-4 h-4" />
+            </span>
           </button>
           <button
             type="button"
             onClick={() => navigate('/goals')}
-            className="text-start p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs"
+            className="text-start p-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex items-center justify-between gap-2"
           >
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Net IOUs
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Net IOUs
+              </div>
+              <div className="text-base font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
+                {formatMoney(summary.totalLent - summary.totalBorrowed, currency, { showSign: true })}
+              </div>
             </div>
-            <div className="text-base font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
-              {formatMoney(summary.totalLent - summary.totalBorrowed, currency, { showSign: true })}
-            </div>
+            <span className="w-8 h-8 rounded-xl bg-amber-500/12 text-[var(--warning)] flex items-center justify-center shrink-0">
+              <HandHeart className="w-4 h-4" />
+            </span>
           </button>
         </div>
 
@@ -5864,7 +5999,7 @@ export function PersonalFinancePage({
                   setWalletFilter(account.id);
                   navigate('/transactions');
                 }}
-                className="shrink-0 flex items-center gap-2 px-3 py-2 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] text-xs"
+                className="shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs shadow-xs"
               >
                 <Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
                 <span className="font-medium text-[var(--text-secondary)]">{account.name}</span>
