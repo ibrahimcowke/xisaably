@@ -34,68 +34,68 @@ public class DailyReminderReceiver extends BroadcastReceiver {
 
     private static final String[][] MESSAGES = new String[][] {
         {
-            "Did you make any transaction today?",
-            "Take 10 seconds to log today's Cash In or Cash Out so your balance stays accurate."
+            "☕ Shaah, lunch, or a bajaj ride today?",
+            "Don't let tiny spends sneak away! Tap to log today's Cash Out in 5 seconds."
         },
         {
-            "Quick evening check-in",
-            "Did you pay with EVC Plus, JEEB, e-Dahab, or Cash today? Tap to record it before you forget!"
+            "💸 Did money move today?",
+            "EVC Plus, JEEB, e-Dahab, Salaam Bank, or Cash — keep your cashbook 100% honest!"
         },
         {
-            "Keep your cashbook up to date",
-            "Any coffee, groceries, transport, or income from today? Log it now in Hisaably."
+            "🔥 Keep your money streak alive!",
+            "One quick entry today keeps your monthly Income & Expense report crystal clear."
         },
         {
-            "Don't lose track of today's spending",
-            "A quick entry today makes your monthly Income & Expense report much smarter."
+            "🎉 Got paid or received a transfer?",
+            "Awesome! Drop it into Cash In and watch your Net Worth & savings rate climb."
         },
         {
-            "Small expenses add up fast",
-            "Grabbed tea, snacks, airtime, or a ride today? Record it while it's fresh in your mind."
+            "🧠 Future You says thank you!",
+            "10 seconds right now saves 10 minutes of guessing where your cash went this week."
         },
         {
-            "Got paid today?",
-            "Salary, freelance, business sale, or transfer received? Add it to Cash In and watch your savings grow."
+            "🕵️‍♂️ Where did today's dollars go?",
+            "Snacks, airtime, groceries, or coffee — catch the small leaks before they add up."
         },
         {
-            "Before you close your day",
-            "Double-check your Salaam Bank, EVC Plus, e-Dahab, and JEEB balances with a quick entry."
+            "🎯 How are your budgets looking?",
+            "Log today's spending so Hisaably can warn you before any category hits 80%."
         },
         {
-            "10 seconds to peace of mind",
-            "Future you will thank you for logging today's transactions right now."
+            "🤖 Ask Finance AI misses you!",
+            "Fresh today entries = smarter AI tips on how to save 20% more this month."
         },
         {
-            "How did your wallet move today?",
-            "Open Hisaably to record anything you spent, received, or transferred today."
+            "🌙 Quick bedtime wallet check",
+            "Before you sleep: anything left in EVC Plus, JEEB, e-Dahab, or your pocket to record?"
         },
         {
-            "Stay ahead of your budget",
-            "Keeping today's expenses updated helps catch overspending before the month ends."
+            "🧾 Any bills, rent, or family support today?",
+            "Electricity, Wi-Fi, water, or helping someone out — capture it cleanly in one tap."
         },
         {
-            "Missing an entry from today?",
-            "Even a $1 purchase counts! Tap to keep your running balance exact."
+            "🪙 Every $1 tracked is a $1 mastered",
+            "Even a tiny purchase counts! Tap to keep your running wallet balance exact."
         },
         {
-            "Wrap up today's cashbook",
-            "Log your last receipt or bill payment so tomorrow starts fresh and organized."
+            "📊 Weekend or workday — cash never sleeps",
+            "Log today's Cash In & Cash Out so your 7-day trend chart stays spot on."
         },
         {
-            "Your AI advisor needs fresh data",
-            "Add today's income and expenses so Ask Finance AI can give you sharper insights."
+            "⚡ 10-second money check-in",
+            "No stress, no spreadsheets — just tap, pick a category, and you're done for today!"
         },
         {
-            "Track every dollar, save more",
-            "Check your pockets and mobile wallets — anything left to record from today?"
+            "🏆 Savings goal check!",
+            "Did you put anything aside today, or trim an extra spend? Update your progress now."
         },
         {
-            "Any bills or transfers today?",
-            "Rent, electricity, internet, water, or family support — capture it in one tap."
+            "🤝 Lent or borrowed money today?",
+            "Record IOUs in Goals & IOUs so nobody forgets — friendly and stress-free."
         },
         {
-            "Daily money habit check",
-            "Consistency builds wealth. Log today's transactions in Hisaably before heading to bed."
+            "✨ Fresh slate for tomorrow!",
+            "Wrap up today's receipts in Hisaably and start tomorrow organized and ahead."
         },
     };
 
