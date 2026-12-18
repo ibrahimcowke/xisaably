@@ -476,6 +476,7 @@ export function PersonalFinancePage({
   const [reportDonutMode, setReportDonutMode] = useState<'expense' | 'income'>('expense');
   const [mobileHomeChart, setMobileHomeChart] = useState<'trend' | 'donut'>('trend');
   const [mobileReportTab, setMobileReportTab] = useState<'overview' | 'categories' | 'wallets'>('overview');
+  const [mobileGoalsTab, setMobileGoalsTab] = useState<'goals' | 'ious'>('goals');
   const [txSort, setTxSort] = useState<'newest' | 'oldest' | 'highest'>('newest');
   const [txFiltersOpen, setTxFiltersOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'account' | 'books' | 'wallets' | 'appearance' | 'data'>('account');
@@ -3497,31 +3498,66 @@ export function PersonalFinancePage({
 
     return (
       <div className="space-y-4 sm:space-y-5">
-        <PageHeader
-          title="Monthly Budgets"
-          subtitle={`Spending limits for ${thisMonth} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {unbudgetedTopCats.length > 0 && (
-                <Button size="sm" variant="secondary" onClick={() => void handleAutoSuggestBudgets()}>
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
-                  Auto-Suggest ({unbudgetedTopCats.length})
-                </Button>
-              )}
-              <Button size="sm" onClick={() => openNewBudgetModal()}>
-                <Plus className="w-4 h-4" />
-                Set Budget
-              </Button>
+        {/* Mobile Budgets Header (< sm) */}
+        <div className="sm:hidden flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
+              <PiggyBank className="w-3 h-3 shrink-0" />
+              <span>{thisMonth} · {daysLeft}d left</span>
             </div>
-          }
-        />
+            <h1 className="font-display text-xl font-bold text-[var(--text)] tracking-tight truncate">
+              Budgets
+            </h1>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {unbudgetedTopCats.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleAutoSuggestBudgets()}
+                className="h-9 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--primary)] inline-flex items-center gap-1 shadow-xs active:scale-95 transition-transform"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Auto ({unbudgetedTopCats.length})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => openNewBudgetModal()}
+              className="h-9 px-3 rounded-xl bg-[var(--primary)] text-white text-xs font-bold inline-flex items-center gap-1 shadow-xs active:scale-95 transition-transform"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Set Budget
+            </button>
+          </div>
+        </div>
+
+        <div className="hidden sm:block">
+          <PageHeader
+            title="Monthly Budgets"
+            subtitle={`Spending limits for ${thisMonth} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                {unbudgetedTopCats.length > 0 && (
+                  <Button size="sm" variant="secondary" onClick={() => void handleAutoSuggestBudgets()}>
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    Auto-Suggest ({unbudgetedTopCats.length})
+                  </Button>
+                )}
+                <Button size="sm" onClick={() => openNewBudgetModal()}>
+                  <Plus className="w-4 h-4" />
+                  Set Budget
+                </Button>
+              </div>
+            }
+          />
+        </div>
 
         {activeBudgets.length > 0 && (
           <div
-            className="rounded-2xl border border-[var(--border)] p-4 sm:p-5 shadow-xs space-y-3"
+            className="rounded-3xl sm:rounded-2xl border border-[var(--border)] p-4 sm:p-5 shadow-xs space-y-3"
             style={{
               background:
-                'linear-gradient(135deg, color-mix(in srgb, var(--primary) 10%, var(--surface)), var(--surface))',
+                'radial-gradient(circle at top right, color-mix(in srgb, var(--primary) 16%, transparent), transparent 60%), linear-gradient(135deg, color-mix(in srgb, var(--primary) 10%, var(--surface)), var(--surface))',
             }}
           >
             <div className="flex items-center justify-between gap-2">
@@ -3744,26 +3780,65 @@ export function PersonalFinancePage({
       .reduce((s, d) => s + Math.max(0, d.amount - d.paidAmount), 0);
 
     return (
-      <div className="space-y-5">
-        <PageHeader
-          title="Savings Goals & Personal IOUs"
-          subtitle="Track reserve targets and money lent or borrowed"
-          actions={
-            <>
-              <Button variant="secondary" onClick={() => setDebtOpen(true)}>
-                <Plus className="w-4 h-4" />
-                Add IOU / Loan
-              </Button>
-              <Button onClick={() => setGoalOpen(true)}>
-                <Target className="w-4 h-4" />
-                New Goal
-              </Button>
-            </>
-          }
-        />
+      <div className="space-y-4 sm:space-y-5">
+        {/* Mobile Goals & IOUs Header (< sm) */}
+        <div className="sm:hidden flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
+              <Target className="w-3 h-3 shrink-0" />
+              <span>Reserves &amp; Loans</span>
+            </div>
+            <h1 className="font-display text-xl font-bold text-[var(--text)] tracking-tight truncate">
+              Goals &amp; IOUs
+            </h1>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setDebtOpen(true)}
+              className="h-9 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--text)] inline-flex items-center gap-1 shadow-xs active:scale-95 transition-transform"
+            >
+              <Plus className="w-3.5 h-3.5 text-[var(--warning)]" />
+              IOU
+            </button>
+            <button
+              type="button"
+              onClick={() => setGoalOpen(true)}
+              className="h-9 px-3 rounded-xl bg-[var(--primary)] text-white text-xs font-bold inline-flex items-center gap-1 shadow-xs active:scale-95 transition-transform"
+            >
+              <Target className="w-3.5 h-3.5" />
+              New Goal
+            </button>
+          </div>
+        </div>
+
+        <div className="hidden sm:block">
+          <PageHeader
+            title="Savings Goals & Personal IOUs"
+            subtitle="Track reserve targets and money lent or borrowed"
+            actions={
+              <>
+                <Button variant="secondary" onClick={() => setDebtOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  Add IOU / Loan
+                </Button>
+                <Button onClick={() => setGoalOpen(true)}>
+                  <Target className="w-4 h-4" />
+                  New Goal
+                </Button>
+              </>
+            }
+          />
+        </div>
 
         {/* Goals & IOUs Summary Bento Strip */}
-        <div className="grid grid-cols-3 divide-x divide-[var(--border)] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-xs">
+        <div
+          className="grid grid-cols-3 divide-x divide-[var(--border)] rounded-3xl sm:rounded-2xl border border-[var(--border)] p-3.5 sm:p-4 shadow-xs"
+          style={{
+            background:
+              'linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, var(--surface)), var(--surface))',
+          }}
+        >
           <div className="pe-2 sm:pe-4">
             <div className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Goals Saved
@@ -3795,6 +3870,35 @@ export function PersonalFinancePage({
           </div>
         </div>
 
+        {/* Mobile Segmented Switcher for Goals vs IOUs */}
+        <div className="sm:hidden grid grid-cols-2 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
+          <button
+            type="button"
+            onClick={() => setMobileGoalsTab('goals')}
+            className={`py-1.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+              mobileGoalsTab === 'goals'
+                ? 'bg-[var(--primary)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            <Target className="w-3.5 h-3.5" />
+            Goals ({personalGoals.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileGoalsTab('ious')}
+            className={`py-1.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+              mobileGoalsTab === 'ious'
+                ? 'bg-[var(--primary)] text-white shadow-xs'
+                : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            <HandHeart className="w-3.5 h-3.5" />
+            IOUs ({personalDebts.length})
+          </button>
+        </div>
+
+        <div className={mobileGoalsTab === 'goals' ? 'block' : 'hidden sm:block'}>
         {personalGoals.length === 0 ? (
           <FinancialCard>
             <div className="py-8 text-center space-y-3">
@@ -3889,7 +3993,9 @@ export function PersonalFinancePage({
             })}
           </div>
         )}
+        </div>
 
+        <div className={mobileGoalsTab === 'ious' ? 'block' : 'hidden sm:block'}>
         <FinancialCard title="Personal Debts & IOUs (Lent vs Borrowed)">
           {personalDebts.length === 0 ? (
             <p className="text-sm text-[var(--text-muted)] py-6 text-center">No IOUs recorded.</p>
@@ -3986,6 +4092,7 @@ export function PersonalFinancePage({
             </div>
           )}
         </FinancialCard>
+        </div>
         {modals}
       </div>
     );

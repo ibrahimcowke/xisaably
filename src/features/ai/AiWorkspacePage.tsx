@@ -67,6 +67,7 @@ export function AiWorkspacePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const autoPromptSentRef = useRef(false);
+  const [mobileAiTab, setMobileAiTab] = useState<'chat' | 'quick'>('chat');
   const { setMode } = useTheme();
   const { activeBusiness } = useAuth();
   const {
@@ -328,39 +329,82 @@ export function AiWorkspacePage() {
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <PageHeader
-        title="Hisaably AI Workspace"
-        subtitle={`Live financial coaching & multi-entry AI quick add for ${financialCtx.bookName}`}
-        actions={
-          <div className="flex items-center gap-2">
-            {messages.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMessages([]);
-                  setChatNote(null);
-                }}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text)]"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                New Chat
-              </button>
-            )}
+      {/* Mobile AI Header (< sm) */}
+      <div className="sm:hidden flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
+            <Sparkles className="w-3 h-3 shrink-0" />
+            <span className="truncate">{financialCtx.bookName}</span>
+          </div>
+          <h1 className="font-display text-xl font-bold text-[var(--text)] tracking-tight truncate">
+            Hisaably AI
+          </h1>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {messages.length > 0 && (
             <button
               type="button"
-              onClick={() => setConfigOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold transition-colors ${
-                configOpen
-                  ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-              }`}
+              onClick={() => {
+                setMessages([]);
+                setChatNote(null);
+              }}
+              aria-label="New Chat"
+              className="h-9 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1 shadow-xs active:scale-95 transition-transform"
             >
-              <Settings2 className="w-3.5 h-3.5" />
-              AI Settings
+              <RotateCcw className="w-3.5 h-3.5" />
+              New
             </button>
-          </div>
-        }
-      />
+          )}
+          <button
+            type="button"
+            onClick={() => setConfigOpen((v) => !v)}
+            aria-label="AI Settings"
+            className={`w-9 h-9 rounded-xl border inline-flex items-center justify-center shadow-xs active:scale-95 transition-transform ${
+              configOpen
+                ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]'
+            }`}
+          >
+            <Settings2 className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="hidden sm:block">
+        <PageHeader
+          title="Hisaably AI Workspace"
+          subtitle={`Live financial coaching & multi-entry AI quick add for ${financialCtx.bookName}`}
+          actions={
+            <div className="flex items-center gap-2">
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMessages([]);
+                    setChatNote(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text)]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  New Chat
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setConfigOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-semibold transition-colors ${
+                  configOpen
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text)]'
+                }`}
+              >
+                <Settings2 className="w-3.5 h-3.5" />
+                AI Settings
+              </button>
+            </div>
+          }
+        />
+      </div>
 
       {/* Collapsible AI Provider Config Bar */}
       {configOpen && (
@@ -468,45 +512,82 @@ export function AiWorkspacePage() {
       )}
 
       {/* Live Cashbook Context Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xs">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5 shadow-xs">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Net Balance
           </div>
-          <div className="text-lg font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
+          <div className="text-base sm:text-lg font-bold font-mono-num text-[var(--text)] mt-0.5 truncate">
             {financialCtx.netCashText}
           </div>
         </div>
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xs">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5 shadow-xs">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Month Cash In
           </div>
-          <div className="text-lg font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
+          <div className="text-base sm:text-lg font-bold font-mono-num text-[var(--success)] mt-0.5 truncate">
             +{financialCtx.monthInText}
           </div>
         </div>
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xs">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5 shadow-xs">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Month Cash Out
           </div>
-          <div className="text-lg font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
+          <div className="text-base sm:text-lg font-bold font-mono-num text-[var(--danger)] mt-0.5 truncate">
             -{financialCtx.monthOutText}
           </div>
         </div>
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xs">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5 shadow-xs">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Savings Rate
           </div>
-          <div className="text-lg font-bold font-mono-num text-[var(--primary)] mt-0.5 truncate">
+          <div className="text-base sm:text-lg font-bold font-mono-num text-[var(--primary)] mt-0.5 truncate">
             {financialCtx.savingsRate}% · {financialCtx.dailyAvgSpendText}/d
           </div>
         </div>
       </div>
 
+      {/* Mobile & Tablet Segmented Switcher (< xl) */}
+      <div className="xl:hidden grid grid-cols-2 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
+        <button
+          type="button"
+          onClick={() => setMobileAiTab('chat')}
+          className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+            mobileAiTab === 'chat'
+              ? 'bg-[var(--primary)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)]'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          Ask Finance AI
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileAiTab('quick')}
+          className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+            mobileAiTab === 'quick'
+              ? 'bg-[var(--primary)] text-white shadow-xs'
+              : 'text-[var(--text-secondary)]'
+          }`}
+        >
+          <Wand2 className="w-3.5 h-3.5" />
+          AI Quick Entry
+          {drafts.length > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-[10px] font-bold">
+              {drafts.length}
+            </span>
+          )}
+        </button>
+      </div>
+
       {/* Desktop 2-Column Split Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* Left (7 cols): Ask Finance AI Chat */}
-        <div className="xl:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex flex-col min-h-[480px] max-h-[680px] overflow-hidden">
+        <div
+          className={`${
+            mobileAiTab === 'chat' ? 'flex' : 'hidden xl:flex'
+          } xl:col-span-7 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs flex-col min-h-[440px] sm:min-h-[480px] max-h-[680px] overflow-hidden`}
+        >
           <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
@@ -650,7 +731,11 @@ export function AiWorkspacePage() {
         </div>
 
         {/* Right (5 cols): AI Quick Entry Panel */}
-        <div className="xl:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs space-y-3.5">
+        <div
+          className={`${
+            mobileAiTab === 'quick' ? 'block' : 'hidden xl:block'
+          } xl:col-span-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs space-y-3.5`}
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
