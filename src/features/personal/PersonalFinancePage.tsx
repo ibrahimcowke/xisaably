@@ -2852,7 +2852,7 @@ export function PersonalFinancePage({
               type="button"
               onClick={() => setTxFiltersOpen((v) => !v)}
               aria-expanded={txFiltersOpen}
-              className={`sm:hidden inline-flex items-center gap-1.5 h-9 px-2.5 rounded-[6px] border text-xs font-semibold shrink-0 transition-colors ${txFiltersOpen || activeFilterCount > 0
+              className={`lg:hidden inline-flex items-center gap-1.5 h-9 px-2.5 rounded-[6px] border text-xs font-semibold shrink-0 transition-colors ${txFiltersOpen || activeFilterCount > 0
                 ? 'border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]'
                 : 'border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)]'
                 }`}
@@ -2867,7 +2867,7 @@ export function PersonalFinancePage({
             </button>
 
             {/* Desktop Type Segmented Control */}
-            <div className="hidden sm:inline-flex items-center p-0.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-elevated)] shrink-0">
+            <div className="hidden lg:inline-flex items-center p-0.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-elevated)] shrink-0">
               {(['all', 'income', 'expense', 'transfer'] as const).map((k) => (
                 <button
                   key={k}
@@ -2888,7 +2888,7 @@ export function PersonalFinancePage({
                 type="button"
                 onClick={resetTxFilters}
                 title="Reset filters"
-                className="hidden sm:inline-flex items-center gap-1 h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] shrink-0"
+                className="hidden lg:inline-flex items-center gap-1 h-9 px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text)] shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset
@@ -2897,7 +2897,7 @@ export function PersonalFinancePage({
           </div>
 
           {/* Mobile 1-Tap Type Filter Pills */}
-          <div className="sm:hidden flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-0.5">
             {([
               { id: 'all', label: 'All' },
               { id: 'income', label: 'Cash In (+)' },
@@ -2924,7 +2924,7 @@ export function PersonalFinancePage({
 
           {/* Mobile Active Filter Summary Pills when drawer is collapsed */}
           {!txFiltersOpen && activeFilterCount > 0 && (
-            <div className="sm:hidden flex items-center gap-1.5 flex-wrap pt-0.5">
+            <div className="lg:hidden flex items-center gap-1.5 flex-wrap pt-0.5">
               {preset !== 'all' && (
                 <span className="px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] text-[11px] font-medium text-[var(--text-secondary)]">
                   {presetLabels[preset]}
@@ -2956,7 +2956,7 @@ export function PersonalFinancePage({
           )}
 
           {/* Filter Controls (Collapsible on mobile, clean single row on desktop) */}
-          <div className={`${txFiltersOpen ? 'block' : 'hidden'} sm:block pt-1 sm:pt-0 border-t border-[var(--border)]/60 sm:border-t-0 space-y-2.5 sm:space-y-0`}>
+          <div className={`${txFiltersOpen ? 'block' : 'hidden'} lg:block pt-1 lg:pt-0 border-t border-[var(--border)]/60 lg:border-t-0 space-y-2.5 lg:space-y-0`}>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select
                 aria-label="Date range"
@@ -3021,7 +3021,7 @@ export function PersonalFinancePage({
             )}
 
             {/* Mobile Type Segmented Control + Reset */}
-            <div className="sm:hidden space-y-2 pt-0.5">
+            <div className="lg:hidden space-y-2 pt-0.5">
               <div className="grid grid-cols-4 p-0.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-elevated)]">
                 {(['all', 'income', 'expense', 'transfer'] as const).map((k) => (
                   <button
@@ -3560,8 +3560,8 @@ export function PersonalFinancePage({
 
     return (
       <div className="space-y-4 sm:space-y-5">
-        {/* Mobile Budgets Header (< sm) */}
-        <div className="sm:hidden flex items-center justify-between gap-2">
+        {/* Mobile Budgets Header (< lg) */}
+        <div className="lg:hidden flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
               <PiggyBank className="w-3 h-3 shrink-0" />
@@ -3593,7 +3593,7 @@ export function PersonalFinancePage({
           </div>
         </div>
 
-        <div className="hidden sm:block">
+        <div className="hidden lg:block">
           <PageHeader
             title="Monthly Budgets"
             subtitle={`Spending limits for ${thisMonth} · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
@@ -3843,8 +3843,8 @@ export function PersonalFinancePage({
 
     return (
       <div className="space-y-4 sm:space-y-5">
-        {/* Mobile Goals & IOUs Header (< sm) */}
-        <div className="sm:hidden flex items-center justify-between gap-2">
+        {/* Mobile Goals & IOUs Header (< lg) */}
+        <div className="lg:hidden flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
               <Target className="w-3 h-3 shrink-0" />
@@ -3874,7 +3874,7 @@ export function PersonalFinancePage({
           </div>
         </div>
 
-        <div className="hidden sm:block">
+        <div className="hidden lg:block">
           <PageHeader
             title="Savings Goals & Personal IOUs"
             subtitle="Track reserve targets and money lent or borrowed"
@@ -3933,7 +3933,7 @@ export function PersonalFinancePage({
         </div>
 
         {/* Mobile Segmented Switcher for Goals vs IOUs */}
-        <div className="sm:hidden grid grid-cols-2 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
+        <div className="lg:hidden grid grid-cols-2 p-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
           <button
             type="button"
             onClick={() => setMobileGoalsTab('goals')}
@@ -3960,7 +3960,7 @@ export function PersonalFinancePage({
           </button>
         </div>
 
-        <div className={mobileGoalsTab === 'goals' ? 'block' : 'hidden sm:block'}>
+        <div className={mobileGoalsTab === 'goals' ? 'block' : 'hidden lg:block'}>
         {personalGoals.length === 0 ? (
           <FinancialCard>
             <div className="py-8 text-center space-y-3">
@@ -4057,7 +4057,7 @@ export function PersonalFinancePage({
         )}
         </div>
 
-        <div className={mobileGoalsTab === 'ious' ? 'block' : 'hidden sm:block'}>
+        <div className={mobileGoalsTab === 'ious' ? 'block' : 'hidden lg:block'}>
         <FinancialCard title="Personal Debts & IOUs (Lent vs Borrowed)">
           {personalDebts.length === 0 ? (
             <p className="text-sm text-[var(--text-muted)] py-6 text-center">No IOUs recorded.</p>
@@ -4440,8 +4440,8 @@ export function PersonalFinancePage({
             </div>
           )}
 
-          {/* Mobile Reports Hero Card + Segmented Tab Switcher (< sm) */}
-          <div className="sm:hidden space-y-3 no-print">
+          {/* Mobile Reports Hero Card + Segmented Tab Switcher (< lg) */}
+          <div className="lg:hidden space-y-3 no-print">
             <div
               className="rounded-3xl border border-[var(--primary)]/25 p-4 shadow-sm space-y-3"
               style={{
@@ -4529,7 +4529,7 @@ export function PersonalFinancePage({
             </div>
           </div>
 
-          <div className="hidden sm:grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+          <div className="hidden lg:grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)]">Period Income</span>
@@ -4601,7 +4601,7 @@ export function PersonalFinancePage({
             </div>
           </div>
 
-          <div className={`${mobileReportTab === 'overview' ? 'grid' : 'hidden sm:grid'} grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3`}>
+          <div className={`${mobileReportTab === 'overview' ? 'grid' : 'hidden lg:grid'} grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3`}>
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xs">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Avg Daily Income
@@ -4666,7 +4666,7 @@ export function PersonalFinancePage({
             </button>
           </div>
 
-          <div className={`${mobileReportTab === 'overview' ? 'grid' : 'hidden sm:grid'} grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5`}>
+          <div className={`${mobileReportTab === 'overview' ? 'grid' : 'hidden lg:grid'} grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5`}>
             <FinancialCard title="6-Month Cash Flow" subtitle="Monthly income vs expenses">
               <TrendChart data={rMonthlyTrend} currency={currency} />
             </FinancialCard>
@@ -4712,7 +4712,7 @@ export function PersonalFinancePage({
             </FinancialCard>
           </div>
 
-          <div className={`${mobileReportTab === 'categories' ? 'grid' : 'hidden sm:grid'} grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5`}>
+          <div className={`${mobileReportTab === 'categories' ? 'grid' : 'hidden lg:grid'} grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5`}>
             <FinancialCard title="Income by Source">
               {incomeList.length === 0 ? (
                 <p className="text-sm text-[var(--text-muted)] py-4 text-center">
@@ -4811,7 +4811,7 @@ export function PersonalFinancePage({
           </div>
 
           {walletList.length > 0 && (
-            <div className={mobileReportTab === 'wallets' ? 'block' : 'hidden sm:block'}>
+            <div className={mobileReportTab === 'wallets' ? 'block' : 'hidden lg:block'}>
               <FinancialCard title="Cash Flow by Wallet">
                 <div className="divide-y divide-[var(--border)]">
                   {walletList.map((w) => {
@@ -4839,7 +4839,7 @@ export function PersonalFinancePage({
             </div>
           )}
           {walletList.length === 0 && mobileReportTab === 'wallets' && (
-            <div className="sm:hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-xs text-[var(--text-muted)]">
+            <div className="lg:hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-xs text-[var(--text-muted)]">
               No wallet activity recorded in this period.
             </div>
           )}
@@ -4910,7 +4910,7 @@ export function PersonalFinancePage({
 
     return (
       <div className="space-y-4 sm:space-y-5">
-        <div className="hidden sm:block">
+        <div className="hidden lg:block">
           <PageHeader
             title="Profile & Settings"
             subtitle="Your account profile, multi-books, cloud sync, themes, and backups"
@@ -6020,7 +6020,7 @@ export function PersonalFinancePage({
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Unified Desktop Welcome & Quick Action Panel */}
-      <div className="hidden sm:block rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs space-y-3.5">
+      <div className="hidden lg:block rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-xs space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
@@ -6175,8 +6175,8 @@ export function PersonalFinancePage({
         </div>
       </div>
 
-      {/* Mobile Dashboard Redesign (< sm) */}
-      <div className="sm:hidden space-y-3.5">
+      {/* Mobile Dashboard Redesign (< lg) */}
+      <div className="lg:hidden space-y-3.5">
         {/* Elevated Hero Balance Card */}
         <div
           className="relative overflow-hidden rounded-3xl border border-[var(--border)] p-4 shadow-sm"
@@ -6186,7 +6186,7 @@ export function PersonalFinancePage({
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--surface)]/85 backdrop-blur-xs border border-[var(--border)] text-[11px] font-semibold text-[var(--primary)] truncate">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--surface)]/85 backdrop-blur-xs border border-[var(--border)] text-[11px] font-semibold text-[var(--primary)] min-w-0">
               <BookOpen className="w-3 h-3 shrink-0" />
               <span className="truncate">{activeBookTitle}</span>
             </span>
@@ -6559,7 +6559,7 @@ export function PersonalFinancePage({
       )}
 
       {/* Desktop Chart + Category Breakdown */}
-      <div className="hidden sm:grid grid-cols-1 xl:grid-cols-12 gap-5">
+      <div className="hidden lg:grid grid-cols-1 xl:grid-cols-12 gap-5">
         <FinancialCard
           title="7-Day Income vs Expenses"
           subtitle="Daily personal cash flow"
@@ -6667,11 +6667,11 @@ export function PersonalFinancePage({
       {/* Mobile Bottom-Right Floating Action Button (+) for Income & Expense */}
       {fabOpen && (
         <div
-          className="sm:hidden fixed inset-0 z-20 bg-black/20 no-print"
+          className="lg:hidden fixed inset-0 z-20 bg-black/20 no-print"
           onClick={() => setFabOpen(false)}
         />
       )}
-      <div className="sm:hidden fixed right-4 bottom-[calc(82px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
+      <div className="lg:hidden fixed right-4 bottom-[calc(82px+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 no-print">
         {fabOpen && (
           <div className="flex flex-col items-end gap-2 animate-fade-slide">
             <button

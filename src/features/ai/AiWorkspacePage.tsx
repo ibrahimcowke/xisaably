@@ -329,8 +329,8 @@ export function AiWorkspacePage() {
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Mobile AI Header (< sm) */}
-      <div className="sm:hidden flex items-center justify-between gap-2">
+      {/* Mobile AI Header (< lg) */}
+      <div className="lg:hidden flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
             <Sparkles className="w-3 h-3 shrink-0" />
@@ -369,7 +369,7 @@ export function AiWorkspacePage() {
         </div>
       </div>
 
-      <div className="hidden sm:block">
+      <div className="hidden lg:block">
         <PageHeader
           title="Hisaably AI Workspace"
           subtitle={`Live financial coaching & multi-entry AI quick add for ${financialCtx.bookName}`}
